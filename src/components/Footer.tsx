@@ -140,7 +140,7 @@ export function Footer({ config }: Props) {
                 </li>
               ))}
               <li>
-                <span className="text-[#8A7A6E]">Email: </span>
+                <span className="text-[#685E57]">Email: </span>
                 <a href={`mailto:${correo}`} className="hover:text-[#2C2420] transition-colors">
                   {correo}
                 </a>
@@ -208,7 +208,7 @@ export function Footer({ config }: Props) {
 
         {/* Franja de Medios de Pago & Seguridad */}
         <div className="mt-14 pt-8 border-t border-[#E8DDD0]/60 flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2 text-xs font-body text-[#8A7A6E]">
+          <div className="flex items-center gap-2 text-xs font-body text-[#685E57]">
             <span>Pagos seguros con:</span>
             <div className="flex items-center gap-2">
               <span className="px-2 py-0.5 border border-[#E8DDD0] rounded text-[10px] font-medium text-[#2C2420] bg-[#FAF8F5]">

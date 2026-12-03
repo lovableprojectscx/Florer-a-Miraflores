@@ -12,7 +12,7 @@ import { PopupModal } from "@/components/PopupModal";
 import { HomeTestimonios } from "@/components/HomeTestimonios";
 import { HomeRecuerdos } from "@/components/HomeRecuerdos";
 import type { TagSeccion } from "@/components/Novedades";
-import { imagenUrl, imagenSrcSet } from "@/lib/image-utils";
+import { imagenUrl, imagenSrcSet, revertirMiniatura } from "@/lib/image-utils";
 import { safeJsonLd } from "@/lib/utils";
 
 import {
@@ -80,15 +80,44 @@ export const Route = createFileRoute("/")({
 
   head: ({ loaderData }) => {
     const firstBanner = loaderData?.banners?.[0];
-    const heroPreloadHref = firstBanner?.imagen_mobile_url
-      ? firstBanner.imagen_mobile_url
+    const heroDesktopHref = firstBanner?.imagen_url
+      ? revertirMiniatura(firstBanner.imagen_url)
+      : null;
+    const heroMobileHref = firstBanner?.imagen_mobile_url
+      ? imagenUrl(firstBanner.imagen_mobile_url)
       : firstBanner?.imagen_url
         ? imagenUrl(firstBanner.imagen_url, 960)
         : null;
-    const heroPreloadSrcSet =
+    const heroMobileSrcSet =
       firstBanner?.imagen_url && !firstBanner?.imagen_mobile_url
-        ? imagenSrcSet(firstBanner.imagen_url, { original: 2560, anchos: [960] })
+        ? imagenSrcSet(firstBanner.imagen_url, { original: 3840, anchos: [960] })
         : undefined;
+
+    const preloadLinks = [
+      ...(heroMobileHref
+        ? [
+            {
+              rel: "preload",
+              as: "image",
+              media: "(max-width: 767px)",
+              href: heroMobileHref,
+              ...(heroMobileSrcSet ? { imageSrcSet: heroMobileSrcSet, imageSizes: "100vw" } : {}),
+              fetchPriority: "high" as const,
+            },
+          ]
+        : []),
+      ...(heroDesktopHref
+        ? [
+            {
+              rel: "preload",
+              as: "image",
+              media: "(min-width: 768px)",
+              href: heroDesktopHref,
+              fetchPriority: "high" as const,
+            },
+          ]
+        : []),
+    ];
 
     return {
       meta: [
@@ -113,17 +142,7 @@ export const Route = createFileRoute("/")({
         { name: "geo.position", content: "-12.1217;-77.0298" },
         { name: "ICBM", content: "-12.1217, -77.0298" },
       ],
-      links: heroPreloadHref
-        ? [
-            {
-              rel: "preload",
-              as: "image",
-              href: heroPreloadHref,
-              ...(heroPreloadSrcSet ? { imageSrcSet: heroPreloadSrcSet, imageSizes: "100vw" } : {}),
-              fetchPriority: "high",
-            },
-          ]
-        : [],
+      links: preloadLinks,
     };
   },
   component: HomePage,
@@ -223,12 +242,22 @@ function HomePage() {
             sinFallback
           />
         )}
-        <HomeTestimonios testimonios={testimonios} config={config} />
-        <HomeRecuerdos recuerdos={recuerdos} categorias={categorias} distritos={distritos} />
-        <DeliveryZones />
-        <Faq />
+        <div className="home-deferred-section">
+          <HomeTestimonios testimonios={testimonios} config={config} />
+        </div>
+        <div className="home-deferred-section">
+          <HomeRecuerdos recuerdos={recuerdos} categorias={categorias} distritos={distritos} />
+        </div>
+        <div className="home-deferred-section">
+          <DeliveryZones />
+        </div>
+        <div className="home-deferred-section">
+          <Faq />
+        </div>
       </main>
-      <Footer config={config} />
+      <div className="home-deferred-section">
+        <Footer config={config} />
+      </div>
       <WhatsappFab config={config} />
       <PopupModal popup={popup} config={config} />
     </div>

@@ -86,7 +86,7 @@ export function DeliveryZones() {
                   <span className="w-2 h-2 rounded-full bg-[#A7A18C] group-hover:bg-[#2C2420] transition-colors" />
                   <p className="font-body font-medium text-[#2C2420] text-sm sm:text-base">{z}</p>
                 </div>
-                <span className="text-[10px] tracking-wider uppercase font-body font-light text-[#8A7A6E] opacity-0 group-hover:opacity-100 transition-opacity hidden sm:inline">
+                <span className="text-[10px] tracking-wider uppercase font-body font-light text-[#685E57] opacity-0 group-hover:opacity-100 transition-opacity hidden sm:inline">
                   Activo
                 </span>
               </div>

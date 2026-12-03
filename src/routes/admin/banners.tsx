@@ -55,7 +55,7 @@ const EMPTY_FORM: FormState = {
 // --- Helpers ---
 
 async function subirImagen(file: File): Promise<string> {
-  return subirImagenConMiniaturas(file, BUCKET, 2560);
+  return subirImagenConMiniaturas(file, BUCKET, 3840);
 }
 
 async function subirImagenMobile(file: File): Promise<string> {
@@ -241,7 +241,7 @@ function BannerForm({ initial, saving, onClose, onSave, titulo }: BannerFormProp
                       Subir imagen de Banner
                     </span>
                     <span className="font-body text-[10px] text-[#C4956A] mt-1 text-center px-4">
-                      Medida recomendada: 2560x960 px.
+                      Medida recomendada: 3840x1440 px (4K, proporción 8:3).
                     </span>
                     <span className="font-body text-[9px] text-[#8A7A6E] mt-0.5 text-center px-4 leading-normal">
                       Sube la imagen con el diseño y texto ya incorporados. En móviles y PC se

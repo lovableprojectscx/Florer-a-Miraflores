@@ -4,6 +4,26 @@ export type ImageWidth = 480 | 960;
 
 const SUPABASE_STORAGE_REGEX = /(\/storage\/v1\/object\/public\/[^/]+)\/(?:thumbs\/\d+\/)?(.+)/;
 
+function getConfiguredCdnBase(): string {
+  const env = (import.meta as { env?: Record<string, string | undefined> }).env;
+  const raw = env?.VITE_CDN_IMAGE_BASE_URL?.trim() ?? "";
+  return raw.replace(/\/+$/, "");
+}
+
+/**
+ * Reescribe el origen de una URL pública de Supabase Storage al Pull Zone de CDN
+ * (ej. Bunny CDN) cuando `VITE_CDN_IMAGE_BASE_URL` está configurada.
+ */
+export function applyCdnBase(url: string, cdnBaseOverride?: string): string {
+  const trimmed = url.trim();
+  if (!trimmed || !SUPABASE_STORAGE_REGEX.test(trimmed)) return trimmed;
+
+  const base = (cdnBaseOverride ?? getConfiguredCdnBase()).trim().replace(/\/+$/, "");
+  if (!base) return trimmed;
+
+  return trimmed.replace(/^https?:\/\/[^/]+/i, base);
+}
+
 /**
  * Determina si una URL pertenece a Supabase Storage (objeto público).
  */
@@ -14,7 +34,8 @@ export function isSupabaseStorageUrl(url: string | null | undefined): boolean {
 
 /**
  * Genera la URL de miniatura (480 o 960 px) para imágenes en Supabase Storage.
- * Si no es de Supabase Storage o no se especifica ancho, devuelve la URL original intacta.
+ * Si no es de Supabase Storage o no se especifica ancho, devuelve la URL original intacta
+ * (reescrita al CDN si `VITE_CDN_IMAGE_BASE_URL` está configurada).
  *
  * @param url URL de la imagen
  * @param ancho Ancho objetivo: 480 o 960 px
@@ -24,7 +45,6 @@ export function imagenUrl(url: string | null | undefined, ancho?: ImageWidth): s
 
   const trimmed = url.trim();
   if (!trimmed) return "";
-  if (!ancho) return trimmed;
 
   const match = trimmed.match(SUPABASE_STORAGE_REGEX);
   if (!match) {
@@ -32,8 +52,12 @@ export function imagenUrl(url: string | null | undefined, ancho?: ImageWidth): s
     return trimmed;
   }
 
+  if (!ancho) return applyCdnBase(trimmed);
+
   const [, basePath, filePath] = match;
-  return trimmed.replace(SUPABASE_STORAGE_REGEX, `${basePath}/thumbs/${ancho}/${filePath}`);
+  return applyCdnBase(
+    trimmed.replace(SUPABASE_STORAGE_REGEX, `${basePath}/thumbs/${ancho}/${filePath}`),
+  );
 }
 
 export interface ImagenSrcSetOptions {
@@ -75,7 +99,7 @@ export function imagenSrcSet(
  */
 export function revertirMiniatura(url: string | null | undefined): string {
   if (!url || typeof url !== "string") return "";
-  return url.replace(/\/thumbs\/\d+\//, "/");
+  return applyCdnBase(url.replace(/\/thumbs\/\d+\//, "/"));
 }
 
 /**

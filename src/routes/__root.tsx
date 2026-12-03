@@ -1,3 +1,4 @@
+import { lazy, Suspense, useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -9,8 +10,12 @@ import {
 } from "@tanstack/react-router";
 
 import appCss from "../styles.css?url";
-import { CartDrawer } from "../components/CartDrawer";
 import { Toaster } from "@/components/ui/sonner";
+import { useCartStore } from "@/store/cart";
+
+const LazyCartDrawer = lazy(() =>
+  import("../components/CartDrawer").then((m) => ({ default: m.CartDrawer })),
+);
 
 function NotFoundComponent() {
   return (
@@ -77,6 +82,10 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
 
 const supabaseUrl =
   (import.meta.env.VITE_SUPABASE_URL as string) || "https://sdrkiomeesoctsxeidmu.supabase.co";
+const cdnImageBaseUrl = ((import.meta.env.VITE_CDN_IMAGE_BASE_URL as string) || "").replace(
+  /\/+$/,
+  "",
+);
 const siteUrl = (
   (import.meta.env.VITE_SITE_URL as string) || "https://floreriamiraflores.com"
 ).replace(/\/+$/, "");
@@ -122,22 +131,25 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       ],
       links: [
         {
-          rel: "preconnect",
-          href: "https://fonts.googleapis.com",
+          rel: "preload",
+          as: "font",
+          type: "font/woff2",
+          href: "/fonts/dm-sans-normal-latin.woff2",
+          crossOrigin: "anonymous",
         },
-        {
-          rel: "preconnect",
-          href: "https://fonts.gstatic.com",
-          crossOrigin: "",
-        },
+        ...(cdnImageBaseUrl
+          ? [
+              {
+                rel: "preconnect",
+                href: cdnImageBaseUrl,
+                crossOrigin: "" as const,
+              },
+            ]
+          : []),
         {
           rel: "preconnect",
           href: supabaseUrl,
           crossOrigin: "",
-        },
-        {
-          rel: "stylesheet",
-          href: "https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300..700;1,9..40,400;1,9..40,600&display=swap",
         },
         {
           rel: "stylesheet",
@@ -206,11 +218,23 @@ function RootShell({ children }: { children: React.ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const isCartOpen = useCartStore((s) => s.isOpen);
+  const [cartMounted, setCartMounted] = useState(false);
+
+  useEffect(() => {
+    if (isCartOpen && !cartMounted) {
+      setCartMounted(true);
+    }
+  }, [isCartOpen, cartMounted]);
 
   return (
     <QueryClientProvider client={queryClient}>
       <Outlet />
-      <CartDrawer />
+      {cartMounted && (
+        <Suspense fallback={null}>
+          <LazyCartDrawer />
+        </Suspense>
+      )}
       <Toaster position="top-right" richColors />
     </QueryClientProvider>
   );

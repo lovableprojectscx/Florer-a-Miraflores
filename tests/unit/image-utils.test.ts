@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import {
+  applyCdnBase,
   imagenUrl,
   imagenSrcSet,
   revertirMiniatura,
@@ -147,6 +148,38 @@ describe("image-utils (Fase 06-B)", () => {
 
       // No debe hacer nada porque fallbackTried ya es "true"
       expect(img.removeAttribute).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("4K Banners & Bunny CDN hook (applyCdnBase)", () => {
+    it("genera srcset 4K de 3840w para banners sin degradar el root", () => {
+      const bannerRoot =
+        "https://sdrkiomeesoctsxeidmu.supabase.co/storage/v1/object/public/banners/banner-4k.webp";
+      const banner960 =
+        "https://sdrkiomeesoctsxeidmu.supabase.co/storage/v1/object/public/banners/thumbs/960/banner-4k.webp";
+
+      const srcset = imagenSrcSet(bannerRoot, { anchos: [960], original: 3840 });
+      expect(srcset).toBe(`${banner960} 960w, ${bannerRoot} 3840w`);
+    });
+
+    it("reescribe URL pública de Supabase al CDN Pull Zone cuando se provee cdnBase", () => {
+      const cdn = "https://floreriamiraflores.b-cdn.net";
+      expect(applyCdnBase(original, cdn)).toBe(
+        "https://floreriamiraflores.b-cdn.net/storage/v1/object/public/productos/1779228953235-zv9s9dw0ul.webp",
+      );
+      expect(applyCdnBase(expected480, `${cdn}/`)).toBe(
+        "https://floreriamiraflores.b-cdn.net/storage/v1/object/public/productos/thumbs/480/1779228953235-zv9s9dw0ul.webp",
+      );
+    });
+
+    it("mantiene intactas URLs locales, externas o cuando cdnBase está vacío", () => {
+      expect(applyCdnBase(original, "")).toBe(original);
+      expect(applyCdnBase("/assets/hero-flowers.webp", "https://cdn.example.com")).toBe(
+        "/assets/hero-flowers.webp",
+      );
+      expect(applyCdnBase("https://images.unsplash.com/photo-1", "https://cdn.example.com")).toBe(
+        "https://images.unsplash.com/photo-1",
+      );
     });
   });
 });

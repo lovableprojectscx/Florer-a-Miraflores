@@ -53,7 +53,7 @@ export function HomeTestimonios({ testimonios, config }: HomeTestimoniosProps) {
                 Experiencias Reales
               </span>
               {googleSummary && (
-                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#1A73E8] bg-[#4285F4]/10 px-2 py-0.5 rounded-full">
+                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#1A56DB] bg-[#4285F4]/10 px-2 py-0.5 rounded-full">
                   <Star className="w-3 h-3 fill-[#E0A96D] text-[#E0A96D]" />
                   {googleSummary}
                 </span>

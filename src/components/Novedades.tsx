@@ -345,6 +345,7 @@ function TagSection({ tag, productos }: TagSeccion) {
         <Link
           to="/tag/$key"
           params={{ key: tag.clave }}
+          aria-label={`Ver más productos de ${tag.nombre}`}
           className="inline-flex items-center justify-center px-8 py-2.5 bg-[#2C2420] hover:bg-[#433934] text-white text-[11px] tracking-[0.18em] uppercase font-body font-medium rounded-md transition-colors duration-300 shadow-xs"
         >
           Ver más productos

@@ -40,7 +40,7 @@ export function AnnouncementBar({ config }: Props) {
         <button
           onClick={handlePrev}
           aria-label="Anuncio anterior"
-          className="p-1 text-[#2C2420]/60 hover:text-[#2C2420] hover:bg-black/5 rounded-full transition-colors cursor-pointer flex-shrink-0"
+          className="p-1 text-[#2C2420]/80 hover:text-[#2C2420] hover:bg-black/5 rounded-full transition-colors cursor-pointer flex-shrink-0"
         >
           <ChevronLeft className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={1.5} />
         </button>
@@ -58,7 +58,7 @@ export function AnnouncementBar({ config }: Props) {
         <button
           onClick={handleNext}
           aria-label="Siguiente anuncio"
-          className="p-1 text-[#2C2420]/60 hover:text-[#2C2420] hover:bg-black/5 rounded-full transition-colors cursor-pointer flex-shrink-0"
+          className="p-1 text-[#2C2420]/80 hover:text-[#2C2420] hover:bg-black/5 rounded-full transition-colors cursor-pointer flex-shrink-0"
         >
           <ChevronRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={1.5} />
         </button>

@@ -3,6 +3,7 @@ import heroImg from "@/assets/hero-flowers.webp";
 import type { BannerRow } from "@/types/database";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { ResponsiveImage } from "@/components/ResponsiveImage";
+import { imagenUrl, revertirMiniatura } from "@/lib/image-utils";
 
 interface Props {
   banners: BannerRow[];
@@ -13,6 +14,14 @@ export function Hero({ banners }: Props) {
   const [touchStart, setTouchStart] = useState<number | null>(null);
   const [touchEnd, setTouchEnd] = useState<number | null>(null);
   const [isHovered, setIsHovered] = useState(false);
+  const [prefetchSecondary, setPrefetchSecondary] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setPrefetchSecondary(true);
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const displayBanners =
     banners.length > 0
@@ -99,20 +108,28 @@ export function Hero({ banners }: Props) {
               ? "aspect-[4/5] md:aspect-[2560/960]"
               : "aspect-[2560/960]";
 
+            const desktopHighResUrl = ban.imagen_url
+              ? revertirMiniatura(ban.imagen_url)
+              : undefined;
+            const mobileBannerUrl = ban.imagen_mobile_url
+              ? imagenUrl(ban.imagen_mobile_url)
+              : undefined;
+
             const img = (
               <picture className="w-full h-full block">
-                {hasMobileImg && (
-                  <source media="(max-width: 767px)" srcSet={ban.imagen_mobile_url!} />
+                {mobileBannerUrl && <source media="(max-width: 767px)" srcSet={mobileBannerUrl} />}
+                {desktopHighResUrl && desktopHighResUrl !== heroImg && (
+                  <source media="(min-width: 768px)" srcSet={desktopHighResUrl} />
                 )}
                 <ResponsiveImage
                   url={ban.imagen_url}
                   fallbackUrl={ban.imagen_url ?? heroImg}
                   anchoMiniatura={960}
-                  originalWidth={2560}
+                  originalWidth={3840}
                   anchosMiniatura={[960]}
                   sizes="100vw"
-                  fetchPriority={isFirst ? "high" : "auto"}
-                  loading={isFirst ? "eager" : "lazy"}
+                  fetchPriority={isFirst ? "high" : "low"}
+                  loading={isFirst || prefetchSecondary ? "eager" : "lazy"}
                   alt={ban.titulo ?? "Banner Florería Miraflores"}
                   className="w-full h-full object-cover object-center block select-none"
                 />

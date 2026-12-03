@@ -118,7 +118,8 @@ export function CategoryShowcase({ colecciones }: Props) {
                       : "(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
                   }
                   alt={cat.nombre}
-                  loading={i < 2 ? "eager" : "lazy"}
+                  loading="lazy"
+                  fetchPriority="low"
                   className="absolute inset-0 w-full h-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-105 will-change-transform"
                 />
 
