@@ -84,7 +84,7 @@ function LibroReclamaciones() {
         </table>
         
         <p style="font-size: 12px; margin-top: -15px; margin-bottom: 20px;">
-          <strong>Grupo Flowerstore SAC</strong> &middot; RUC: 20613383159 &middot; Establecimiento: Tienda virtual &mdash; florer-a-miraflores.vercel.app &mdash; Lima, Per&uacute;
+          <strong>Grupo Flowerstore SAC</strong> &middot; RUC: 20613383159 &middot; Establecimiento: Tienda virtual &mdash; floreriamiraflores.com &mdash; Lima, Per&uacute;
         </p>
         
         <div class="section-title">1. Identificación del consumidor</div>
@@ -333,7 +333,7 @@ Fecha de registro: ${claimData.fecha}
 
 RAZÓN SOCIAL: Grupo Flowerstore SAC
 RUC: 20613383159
-ESTABLECIMIENTO: Tienda virtual — florer-a-miraflores.vercel.app — Lima, Perú
+ESTABLECIMIENTO: Tienda virtual — floreriamiraflores.com — Lima, Perú
 --------------------------------------------------
 
 1. IDENTIFICACIÓN DEL CONSUMIDOR:
@@ -499,7 +499,7 @@ no mayor a quince (15) días hábiles improrrogables.
               <strong className="font-medium">Razón social:</strong> Grupo Flowerstore SAC ·{" "}
               <strong className="font-medium">RUC:</strong> 20613383159 ·{" "}
               <strong className="font-medium">Establecimiento:</strong> Tienda virtual —
-              florer-a-miraflores.vercel.app — Lima, Perú
+              floreriamiraflores.com — Lima, Perú
             </p>
 
             {error && (

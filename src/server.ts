@@ -2,6 +2,7 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { resolveLegacyRedirect } from "./lib/legacy-redirects";
 import { generateSitemapXml } from "./lib/sitemap";
 
 type ServerEntry = {
@@ -78,6 +79,17 @@ export default {
           headers: {
             "Content-Type": "application/xml; charset=utf-8",
             "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400",
+          },
+        });
+      }
+
+      const redirectTarget = resolveLegacyRedirect(url.pathname);
+      if (redirectTarget) {
+        return new Response(null, {
+          status: 301,
+          headers: {
+            Location: new URL(redirectTarget, url.origin).toString(),
+            "Cache-Control": "public, max-age=86400, s-maxage=86400",
           },
         });
       }

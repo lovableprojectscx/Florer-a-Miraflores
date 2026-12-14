@@ -23,15 +23,28 @@ export type CategoriaRedirectTarget =
 export const CATEGORY_SLUG_ALIASES: Record<string, string> = {
   amor: "amor-aniversario",
   aniversario: "amor-aniversario",
+  "amor-y-aniversario": "amor-aniversario",
   cumple: "cumpleanos",
+  "arreglos-de-cumpleanos": "cumpleanos",
   "san-valentin": "amor-aniversario",
   floreros: "jarrones",
   orquideasparaprom: "orquideas",
   "orquideas-para-prom": "orquideas",
+  "orquideas-toda-ocasion-delivery-gratis-barranco-miraflores": "orquideas",
   "orquideas-prom": "orquideas-fiesta-prom",
   "fiesta-prom": "orquideas-fiesta-prom",
   "centro-de-mesa": "centros-de-mesa",
   "centros-mesa": "centros-de-mesa",
+  "arreglos-con-rosas": "arreglos-florales",
+  "arreglos-con-rosas-lima-surco-miraflores": "arreglos-florales",
+  "arreglos-florales-lima": "arreglos-florales",
+  "arreglos-de-tulipanes-miraflores-surco-lima": "tulipanes",
+  bonsais: "arreglos-florales",
+  "coronas-funebres-miraflores-lima": "coronas-funebres",
+  "cruces-funebres-miraflores-lima": "cruces",
+  "lagrimas-con-pedestal-lima-surco-miraflores": "lagrima-pedestal",
+  "lagrimas-de-piso-velorio-surco-lima": "lagrimas",
+  "ofertas-flores-surco-miraflores-lima": "ofertas",
 };
 
 /**

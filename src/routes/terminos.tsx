@@ -80,9 +80,9 @@ function TerminosPage() {
                 2. Aceptación
               </h2>
               <p>
-                Al realizar un pedido en florer-a-miraflores.vercel.app aceptas estos Términos y
-                condiciones y nuestra Política de cambios y devoluciones. Te pedimos marcarlo
-                expresamente antes de confirmar tu compra.
+                Al realizar un pedido en floreriamiraflores.com aceptas estos Términos y condiciones
+                y nuestra Política de cambios y devoluciones. Te pedimos marcarlo expresamente antes
+                de confirmar tu compra.
               </p>
             </section>
 
