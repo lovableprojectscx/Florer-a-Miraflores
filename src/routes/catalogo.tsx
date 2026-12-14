@@ -6,12 +6,15 @@ import { Footer } from "@/components/Footer";
 import { WhatsappFab } from "@/components/WhatsappFab";
 import { ProductGrid } from "@/components/ProductGrid";
 import { FilterSelect, ProductFiltersBar, useProductFilters } from "@/components/ProductFilters";
-import { getCategorias, getConfig, getProductosActivos } from "@/lib/queries";
+import { clearQueryCache, getCategorias, getConfig, getProductosActivos } from "@/lib/queries";
 import type { CategoriaRow, ProductoRow } from "@/types/database";
 
 export const Route = createFileRoute("/catalogo")({
-  staleTime: 120_000, // 2 minutos de frescura en cliente: evita re-fetch masivo en navegación interna
-  loader: async () => {
+  staleTime: 30_000, // 30 segundos de frescura en cliente
+  loader: async ({ location }) => {
+    if (location.searchStr?.includes("fresh=1")) {
+      clearQueryCache();
+    }
     const [productos, categorias, config] = await Promise.all([
       getProductosActivos().catch(() => []),
       getCategorias(),

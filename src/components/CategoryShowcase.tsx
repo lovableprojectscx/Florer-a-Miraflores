@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { ColeccionConCategoria } from "@/types/database";
 import { ResponsiveImage } from "@/components/ResponsiveImage";
+import { isSupabaseStorageUrl, revertirMiniatura } from "@/lib/image-utils";
 
 import amor from "@/assets/product-box-romantico.webp";
 import cumple from "@/assets/product-arreglo-especial.webp";
@@ -106,22 +107,27 @@ export function CategoryShowcase({ colecciones }: Props) {
 
             const inner = (
               <>
-                <ResponsiveImage
-                  url={img}
-                  fallbackUrl={img || FALLBACK_IMGS[i % FALLBACK_IMGS.length]}
-                  anchoMiniatura={isHero ? 960 : 480}
-                  anchosMiniatura={isHero ? [960] : [480, 960]}
-                  originalWidth={isHero ? 2048 : undefined}
-                  sizes={
-                    isHero
-                      ? "(max-width: 1024px) 100vw, 66vw"
-                      : "(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-                  }
-                  alt={cat.nombre}
-                  loading="lazy"
-                  fetchPriority="low"
-                  className="absolute inset-0 w-full h-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-105 will-change-transform"
-                />
+                <picture className="w-full h-full block">
+                  {isSupabaseStorageUrl(img) && (
+                    <source media="(min-width: 1024px)" srcSet={revertirMiniatura(img)} />
+                  )}
+                  <ResponsiveImage
+                    url={img}
+                    fallbackUrl={img || FALLBACK_IMGS[i % FALLBACK_IMGS.length]}
+                    anchoMiniatura={960}
+                    anchosMiniatura={[960]}
+                    originalWidth={2048}
+                    sizes={
+                      isHero
+                        ? "(max-width: 1024px) 100vw, 66vw"
+                        : "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                    }
+                    alt={cat.nombre}
+                    loading="lazy"
+                    fetchPriority="low"
+                    className="absolute inset-0 w-full h-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-105 will-change-transform"
+                  />
+                </picture>
 
                 {/* Degradado suave SOLO en el tercio inferior (de negro ~55% abajo a transparente) */}
                 <div

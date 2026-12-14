@@ -41,6 +41,8 @@ vi.mock("@/lib/supabase", () => ({
 import {
   clearQueryCache,
   invalidateProductCache,
+  fetchAllRows,
+  SSR_TTL_MS,
   getCategorias,
   getConfig,
   getDistritos,
@@ -261,5 +263,49 @@ describe("Caché en memoria de consultas estáticas (src/lib/queries.ts)", () =>
 
     await getProductosActivos();
     expect(queryCalls).toBeGreaterThan(calls1);
+  });
+
+  it("fetchAllRows pagina correctamente catálogos > 1,000 filas sin truncar", async () => {
+    const page1 = Array.from({ length: 1000 }, (_, i) => ({ id: `p-${i}` }));
+    const page2 = Array.from({ length: 245 }, (_, i) => ({ id: `p-${1000 + i}` }));
+
+    const rangeMock = vi.fn(async (from: number) => ({
+      data: from === 0 ? page1 : page2,
+      error: null,
+    }));
+
+    const rows = await fetchAllRows<{ id: string }>(() => ({
+      range: rangeMock,
+      then: (resolve) => Promise.resolve({ data: [], error: null }).then(resolve),
+    }));
+
+    expect(rows).toHaveLength(1245);
+    expect(rangeMock).toHaveBeenCalledTimes(2);
+    expect(rangeMock).toHaveBeenNthCalledWith(1, 0, 999);
+    expect(rangeMock).toHaveBeenNthCalledWith(2, 1000, 1999);
+  });
+
+  it("en entorno SSR (window indefinido) el caché expira tras SSR_TTL_MS (15s) para reflejar cambios Admin rápido", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("window", undefined);
+    try {
+      tableResults["config"] = { id: "conf-ssr", whatsapp: "+51 999 600 482" };
+
+      await getConfig();
+      const callsAfterFirst = queryCalls;
+
+      // Dentro de la ventana SSR (10s < 15s) responde desde caché para absorber picos
+      vi.advanceTimersByTime(10_000);
+      await getConfig();
+      expect(queryCalls).toBe(callsAfterFirst);
+
+      // Pasado SSR_TTL_MS (15s), vuelve a consultar Supabase
+      vi.advanceTimersByTime(SSR_TTL_MS);
+      await getConfig();
+      expect(queryCalls).toBeGreaterThan(callsAfterFirst);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
   });
 });

@@ -1,6 +1,47 @@
 import { supabase } from "@/lib/supabase";
 
 /**
+ * Calcula dimensiones destino WebP respetando proporción original.
+ * Con `limitByWidthOnly = true`, asegura que el ancho no baje del mínimo (evita thumbs verticales angostos).
+ */
+export function calcularDimensionesWebP(
+  srcWidth: number,
+  srcHeight: number,
+  maxDimension: number,
+  limitByWidthOnly = false,
+): { width: number; height: number } {
+  if (srcWidth <= 0 || srcHeight <= 0) {
+    return { width: srcWidth, height: srcHeight };
+  }
+
+  if (limitByWidthOnly) {
+    if (srcWidth <= maxDimension) {
+      return { width: srcWidth, height: srcHeight };
+    }
+    return {
+      width: maxDimension,
+      height: Math.round((srcHeight * maxDimension) / srcWidth),
+    };
+  }
+
+  if (srcWidth <= maxDimension && srcHeight <= maxDimension) {
+    return { width: srcWidth, height: srcHeight };
+  }
+
+  if (srcWidth > srcHeight) {
+    return {
+      width: maxDimension,
+      height: Math.round((srcHeight * maxDimension) / srcWidth),
+    };
+  }
+
+  return {
+    width: Math.round((srcWidth * maxDimension) / srcHeight),
+    height: maxDimension,
+  };
+}
+
+/**
  * Convierte un archivo de imagen (jpg, jpeg, png, etc.) a formato WebP
  * utilizando el Canvas del navegador de forma cliente-side.
  * Mantiene una alta calidad visual pero reduce drásticamente el tamaño del archivo.
@@ -12,6 +53,7 @@ export async function convertToWebP(
   file: File,
   quality = 0.92,
   maxDimension = 2000,
+  limitByWidthOnly = false,
 ): Promise<File> {
   // Si no es un formato de imagen estándar, retornamos el archivo tal cual
   if (!file.type.startsWith("image/")) {
@@ -27,17 +69,12 @@ export async function convertToWebP(
           const canvas = document.createElement("canvas");
 
           // Redimensionar si supera el límite especificado (manteniendo la relación de aspecto)
-          let width = img.width;
-          let height = img.height;
-          if (width > maxDimension || height > maxDimension) {
-            if (width > height) {
-              height = Math.round((height * maxDimension) / width);
-              width = maxDimension;
-            } else {
-              width = Math.round((width * maxDimension) / height);
-              height = maxDimension;
-            }
-          }
+          const { width, height } = calcularDimensionesWebP(
+            img.width,
+            img.height,
+            maxDimension,
+            limitByWidthOnly,
+          );
           canvas.width = width;
           canvas.height = height;
 
@@ -101,8 +138,8 @@ export async function generarMiniaturasWebP(
   file: File,
 ): Promise<{ thumb480: File; thumb960: File }> {
   const [thumb480, thumb960] = await Promise.all([
-    convertToWebP(file, 0.86, 480),
-    convertToWebP(file, 0.88, 960),
+    convertToWebP(file, 0.86, 480, true),
+    convertToWebP(file, 0.88, 960, true),
   ]);
   return { thumb480, thumb960 };
 }

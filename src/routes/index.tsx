@@ -16,6 +16,7 @@ import { imagenUrl, imagenSrcSet, revertirMiniatura } from "@/lib/image-utils";
 import { safeJsonLd } from "@/lib/utils";
 
 import {
+  clearQueryCache,
   getCategorias,
   getConfig,
   getColecciones,
@@ -29,8 +30,11 @@ import {
 } from "@/lib/queries";
 
 export const Route = createFileRoute("/")({
-  staleTime: 120_000, // 2 minutos de frescura en cliente: evita re-fetch masivo en navegación interna
-  loader: async () => {
+  staleTime: 30_000, // 30 segundos en cliente para navegar fluido pero reflejar cambios rápidos
+  loader: async ({ location }) => {
+    if (location.searchStr?.includes("fresh=1")) {
+      clearQueryCache();
+    }
     // Fetch paralelo — todos los datos del home en una sola ronda
     const [
       categorias,

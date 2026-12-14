@@ -38,6 +38,7 @@ vi.mock("@tanstack/react-router", () => ({
 import { Hero } from "@/components/Hero";
 import { CategoryShowcase } from "@/components/CategoryShowcase";
 import { Novedades } from "@/components/Novedades";
+import { calcularDimensionesWebP } from "@/lib/image-optimizer";
 
 const mockBanners: BannerRow[] = [
   {
@@ -142,14 +143,36 @@ describe("SDD PageSpeed, Banners 4K y Accesibilidad", () => {
     expect(mobileSources[0].getAttribute("srcset")).toContain("banner-1-mob.webp");
   });
 
-  it("CategoryShowcase usa loading='lazy' en todas las colecciones para no competir con el Hero LCP", () => {
+  it("CategoryShowcase usa loading='lazy' y sirve alta resolución (960w/2048w + desktop root, nunca thumbs/480) en todas las colecciones", () => {
     const { container } = render(<CategoryShowcase colecciones={mockColecciones} />);
     const imgs = container.querySelectorAll("img");
+    const desktopSources = container.querySelectorAll('source[media="(min-width: 1024px)"]');
 
     expect(imgs.length).toBeGreaterThanOrEqual(2);
+    expect(desktopSources.length).toBeGreaterThanOrEqual(2);
+
     imgs.forEach((img) => {
       expect(img.getAttribute("loading")).toBe("lazy");
       expect(img.getAttribute("fetchpriority")).toBe("low");
+      expect(img.getAttribute("src")).toContain("/thumbs/960/");
+      expect(img.getAttribute("srcset")).toContain("960w");
+      expect(img.getAttribute("srcset")).toContain("2048w");
+      expect(img.getAttribute("srcset")).not.toContain("thumbs/480");
+    });
+
+    desktopSources.forEach((srcEl) => {
+      expect(srcEl.getAttribute("srcset")).not.toContain("/thumbs/");
+    });
+  });
+
+  it("calcularDimensionesWebP preserva ancho mínimo de miniaturas en imágenes verticales", () => {
+    // Vertical 1493x2000: con limitByWidthOnly=true no baja a 358px, mantiene width exacto 480 / 960
+    expect(calcularDimensionesWebP(1493, 2000, 480, true)).toEqual({ width: 480, height: 643 });
+    expect(calcularDimensionesWebP(1493, 2000, 960, true)).toEqual({ width: 960, height: 1286 });
+    // Con limitByWidthOnly=false (raíz), respeta tope máximo en el lado mayor
+    expect(calcularDimensionesWebP(2986, 4000, 2048, false)).toEqual({
+      width: 1529,
+      height: 2048,
     });
   });
 

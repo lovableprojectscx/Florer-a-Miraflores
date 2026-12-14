@@ -13,6 +13,7 @@ import { WhatsappFab } from "@/components/WhatsappFab";
 import { ProductGrid } from "@/components/ProductGrid";
 import { ProductFiltersBar, useProductFilters } from "@/components/ProductFilters";
 import {
+  clearQueryCache,
   getCategoriaPorSlug,
   getCategorias,
   getConfig,
@@ -23,8 +24,11 @@ import { safeJsonLd } from "@/lib/utils";
 import type { CategoriaRow, ProductoRow } from "@/types/database";
 
 export const Route = createFileRoute("/categoria/$slug")({
-  staleTime: 120_000, // 2 minutos de frescura en cliente: evita re-fetch masivo en navegación interna
-  loader: async ({ params }) => {
+  staleTime: 30_000, // 30 segundos de frescura en cliente
+  loader: async ({ params, location }) => {
+    if (location.searchStr?.includes("fresh=1")) {
+      clearQueryCache();
+    }
     const normSlug = normalizarSlugCategoria(params.slug);
     const [cat, categorias, config] = await Promise.all([
       getCategoriaPorSlug(normSlug),

@@ -26,15 +26,11 @@ import {
 import { supabase } from "@/lib/supabase";
 import { ensureAdminSession } from "@/lib/admin-auth";
 import type { ProductoRow, ProductoTag, CategoriaRow, TagRow } from "@/types/database";
-import {
-  convertToWebP,
-  subirImagenConMiniaturas,
-  eliminarImagenConMiniaturas,
-} from "@/lib/image-optimizer";
+import { subirImagenConMiniaturas, eliminarImagenConMiniaturas } from "@/lib/image-optimizer";
 import { findTagByClave, resolverClavesTag } from "@/lib/tag-utils";
 import { armarOpcionesCategoriaSelect } from "@/lib/categorias-utils";
 import { slugify, formatProductMarkdown } from "@/lib/utils";
-import { invalidateProductCache, invalidateCategoryCache } from "@/lib/queries";
+import { fetchAllRows, invalidateProductCache, invalidateCategoryCache } from "@/lib/queries";
 
 export const Route = createFileRoute("/admin/productos")({
   head: () => ({ meta: [{ title: "Productos | Admin Florería Miraflores" }] }),
@@ -90,7 +86,7 @@ function buildFormFromProducto(p: ProductoRow): FormState {
 }
 
 async function subirImagen(file: File): Promise<string> {
-  return subirImagenConMiniaturas(file, BUCKET);
+  return subirImagenConMiniaturas(file, BUCKET, 2048);
 }
 
 async function eliminarImagenStorage(url: string) {
@@ -947,6 +943,7 @@ function SortHeader({
 // --- Importador en Lote ---
 
 interface BulkImportModalProps {
+  categorias: CategoriaRow[];
   onClose: () => void;
   onImportSuccess: () => Promise<void>;
 }
@@ -958,11 +955,13 @@ interface BulkFileItem {
   errorMsg?: string;
 }
 
-function BulkImportModal({ onClose, onImportSuccess }: BulkImportModalProps) {
+function BulkImportModal({ categorias, onClose, onImportSuccess }: BulkImportModalProps) {
   const [files, setFiles] = useState<BulkFileItem[]>([]);
   const [processing, setProcessing] = useState(false);
   const [dragOver, setDragOver] = useState(false);
+  const [categoriaDestinoId, setCategoriaDestinoId] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const gruposCategoria = armarOpcionesCategoriaSelect(categorias);
 
   function addFiles(selectedFiles: FileList | null) {
     if (!selectedFiles) return;
@@ -991,30 +990,12 @@ function BulkImportModal({ onClose, onImportSuccess }: BulkImportModalProps) {
     const itemsToProcess = files.filter((f) => f.status === "idle");
 
     for (const item of itemsToProcess) {
-      // 1. Optimizing
-      setFiles((prev) => prev.map((f) => (f.id === item.id ? { ...f, status: "optimizing" } : f)));
-
-      let optimizedFile: File;
-      try {
-        optimizedFile = await convertToWebP(item.file);
-      } catch (err) {
-        console.error("Error al optimizar imagen:", err);
-        setFiles((prev) =>
-          prev.map((f) =>
-            f.id === item.id
-              ? { ...f, status: "error", errorMsg: "Error al optimizar imagen." }
-              : f,
-          ),
-        );
-        continue;
-      }
-
-      // 2. Uploading
+      // 1 & 2. Optimizing & Uploading once cleanly to 2048px WebP + thumbs
       setFiles((prev) => prev.map((f) => (f.id === item.id ? { ...f, status: "uploading" } : f)));
 
       let publicUrl = "";
       try {
-        publicUrl = await subirImagen(optimizedFile);
+        publicUrl = await subirImagen(item.file);
       } catch (err) {
         console.error("Error al subir imagen:", err);
         const msg = err instanceof Error ? err.message : "Error al subir la imagen.";
@@ -1035,7 +1016,7 @@ function BulkImportModal({ onClose, onImportSuccess }: BulkImportModalProps) {
           nombre: `Borrador - ${cleanName}`,
           precio: 1.0,
           descripcion: null,
-          categoria_id: null,
+          categoria_id: categoriaDestinoId || null,
           tags: [],
           activo: false,
           imagenes: [publicUrl],
@@ -1124,6 +1105,28 @@ function BulkImportModal({ onClose, onImportSuccess }: BulkImportModalProps) {
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-4 min-h-[300px] flex flex-col">
+          <div className="bg-[#FDFAF6] border border-[#E8DDD0] p-3">
+            <label className="block font-body text-[10px] tracking-widest uppercase text-[#8A7A6E] mb-1.5">
+              Categoría destino (opcional — se guardan como borrador a S/ 1 para editar luego)
+            </label>
+            <select
+              value={categoriaDestinoId}
+              onChange={(e) => setCategoriaDestinoId(e.target.value)}
+              disabled={processing}
+              className="w-full h-9 px-3 bg-white border border-[#E8DDD0] font-body text-xs text-[#2C2420] outline-none focus:border-[#C4956A]"
+            >
+              <option value="">Sin categoría (asignar después)</option>
+              {gruposCategoria.map((grupo) => (
+                <optgroup key={grupo.groupLabel} label={grupo.groupLabel}>
+                  {grupo.options.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </div>
           {totalFiles === 0 ? (
             /* Drag and Drop Zone */
             <div
@@ -1395,11 +1398,13 @@ function ProductosPage() {
       if (tagsError) throw tagsError;
       setTags((dbTags ?? []) as TagRow[]);
 
-      const { data: prods, error: prodsError } = await supabase
-        .from("productos")
-        .select("*")
-        .order("nombre", { ascending: true });
-      if (prodsError) throw prodsError;
+      const prods = await fetchAllRows<ProductoRow>(() =>
+        supabase
+          .from("productos")
+          .select("*")
+          .order("nombre", { ascending: true })
+          .order("id", { ascending: true }),
+      );
 
       // Auto-migración silenciosa de tags históricos en la base de datos
       const legacyTagProds = (prods ?? []).filter((p: ProductoRow) =>
@@ -1483,6 +1488,7 @@ function ProductosPage() {
     if (filterEstado !== "todos") {
       if (filterEstado === "activos" && !producto.activo) return false;
       if (filterEstado === "inactivos" && producto.activo) return false;
+      if (filterEstado === "precio_bajo" && Number(producto.precio) > 5) return false;
     }
 
     // 4. Filtro de Tags
@@ -1758,6 +1764,15 @@ function ProductosPage() {
           <h1 className="font-display text-3xl md:text-4xl text-[#2C2420]">Productos</h1>
         </div>
         <div className="flex flex-wrap gap-3 self-start sm:self-auto">
+          <a
+            href="/?fresh=1"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-1.5 h-10 px-4 border border-[#E8DDD0] bg-white hover:border-[#C4956A] text-[#2C2420] font-body text-[11px] tracking-widest uppercase transition-colors"
+          >
+            <ExternalLink className="h-3.5 w-3.5 text-[#C4956A]" strokeWidth={1.5} />
+            Ver tienda
+          </a>
           <button
             onClick={() => setShowBulkImport(true)}
             className="flex items-center gap-2 h-10 px-5 border border-[#2C2420] hover:bg-[#2C2420]/5 text-[#2C2420] font-body text-[11px] tracking-widest uppercase transition-colors"
@@ -1838,6 +1853,7 @@ function ProductosPage() {
                 <option value="todos">Estado (Todos)</option>
                 <option value="activos">Publicados</option>
                 <option value="inactivos">Borradores</option>
+                <option value="precio_bajo">Precio &lt;= S/ 5 (por revisar)</option>
               </select>
             </div>
 
@@ -2079,6 +2095,17 @@ function ProductosPage() {
                     <p className="font-body text-sm text-[#2C2420]">
                       S/ {Number(producto.precio).toFixed(2)}
                     </p>
+                    {Number(producto.precio) <= 5 && (
+                      <span
+                        className={`inline-block mt-1 px-1.5 py-0.5 text-[10px] font-body rounded-sm ${
+                          producto.activo
+                            ? "bg-amber-100 text-amber-900 border border-amber-300"
+                            : "bg-neutral-100 text-neutral-600"
+                        }`}
+                      >
+                        {producto.activo ? "⚠ Revisar precio publicado" : "Precio borrador"}
+                      </span>
+                    )}
                   </td>
 
                   {/* Categoria */}
@@ -2326,7 +2353,11 @@ function ProductosPage() {
         />
       )}
       {showBulkImport && (
-        <BulkImportModal onClose={() => setShowBulkImport(false)} onImportSuccess={cargarDatos} />
+        <BulkImportModal
+          categorias={categoriasParaForm}
+          onClose={() => setShowBulkImport(false)}
+          onImportSuccess={cargarDatos}
+        />
       )}
       {editando && (
         <ProductoForm

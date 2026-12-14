@@ -53,8 +53,46 @@ interface CacheEntry<T> {
 
 const memoryCache = new Map<string, CacheEntry<unknown>>();
 const DEFAULT_TTL_MS = 60 * 1000; // 60 segundos de vida en memoria por defecto
-const STATIC_TTL_MS = 5 * 60 * 1000; // 5 minutos para tablas maestras estáticas (categorias, banners, distritos, config, tags)
-const CATALOG_TTL_MS = 3 * 60 * 1000; // 3 minutos para listados de catálogo y productos por categoría
+const STATIC_TTL_MS = 5 * 60 * 1000; // 5 minutos en navegador para tablas maestras
+const CATALOG_TTL_MS = 3 * 60 * 1000; // 3 minutos en navegador para listados de catálogo
+export const SSR_TTL_MS = 15 * 1000; // 15 segundos en servidor SSR: absorbe picos y refleja cambios Admin rápido
+
+const SUPABASE_PAGE_SIZE = 1000;
+
+export interface RangeableQuery<T> extends PromiseLike<{
+  data: T[] | null;
+  error: { message: string } | null;
+}> {
+  range?: (from: number, to: number) => RangeableQuery<T>;
+}
+
+/**
+ * Pagina consultas masivas de Supabase en bloques de 1,000 filas para evitar
+ * truncado silencioso cuando el catálogo supere los 1,000 productos.
+ */
+export async function fetchAllRows<T>(buildQuery: () => RangeableQuery<T>): Promise<T[]> {
+  const firstQuery = buildQuery();
+  if (typeof firstQuery.range !== "function") {
+    const { data, error } = await firstQuery;
+    return throwOnError(data, error);
+  }
+
+  const allRows: T[] = [];
+  let from = 0;
+
+  while (true) {
+    const query = buildQuery();
+    const { data, error } = await query.range!(from, from + SUPABASE_PAGE_SIZE - 1);
+    const batch = throwOnError(data, error);
+    allRows.push(...batch);
+    if (batch.length < SUPABASE_PAGE_SIZE) {
+      break;
+    }
+    from += SUPABASE_PAGE_SIZE;
+  }
+
+  return allRows;
+}
 
 export function clearQueryCache(prefixOrKey?: string): void {
   if (!prefixOrKey) {
@@ -106,9 +144,10 @@ async function withMemoryCache<T>(
   fetcher: () => Promise<T>,
   ttlMs = DEFAULT_TTL_MS,
 ): Promise<T> {
+  const effectiveTtl = typeof window === "undefined" ? Math.min(ttlMs, SSR_TTL_MS) : ttlMs;
   const now = Date.now();
   const cached = memoryCache.get(key) as CacheEntry<T> | undefined;
-  if (cached && now - cached.timestamp < ttlMs) {
+  if (cached && now - cached.timestamp < effectiveTtl) {
     return cached.data;
   }
   const fresh = await fetcher();
@@ -136,12 +175,14 @@ export async function getTodasCategoriasActivas(): Promise<CategoriaRow[]> {
  * Devuelve los `categoria_id` de todos los productos activos.
  */
 export async function getCategoriaIdsConProductosActivos(): Promise<string[]> {
-  const { data, error } = await supabase
-    .from("productos")
-    .select("categoria_id")
-    .eq("activo", true);
+  const rows = await fetchAllRows<{ categoria_id: string | null }>(() =>
+    supabase
+      .from("productos")
+      .select("categoria_id")
+      .eq("activo", true)
+      .order("id", { ascending: true }),
+  );
 
-  const rows = throwOnError(data, error) as { categoria_id: string | null }[];
   return rows.map((r) => r.categoria_id).filter((id): id is string => Boolean(id));
 }
 
@@ -258,15 +299,15 @@ export async function getProductosPorCategorias(categoriaIds: string[]): Promise
 export async function getProductosActivos(): Promise<ProductoRow[]> {
   return withMemoryCache(
     "productos_activos",
-    async () => {
-      const { data, error } = await supabase
-        .from("productos")
-        .select("id, nombre, precio, imagenes, tags, categoria_id, activo, orden, created_at")
-        .eq("activo", true)
-        .order("orden", { ascending: true });
-
-      return throwOnError(data as ProductoRow[], error);
-    },
+    async () =>
+      fetchAllRows<ProductoRow>(() =>
+        supabase
+          .from("productos")
+          .select("id, nombre, precio, imagenes, tags, categoria_id, activo, orden, created_at")
+          .eq("activo", true)
+          .order("orden", { ascending: true })
+          .order("id", { ascending: true }),
+      ),
     CATALOG_TTL_MS,
   );
 }

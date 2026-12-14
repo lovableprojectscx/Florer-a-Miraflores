@@ -1,11 +1,14 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   Plus,
   Pencil,
   Trash2,
   ChevronUp,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
   X,
   ImageOff,
   Loader2,
@@ -22,7 +25,7 @@ import {
 } from "@/lib/image-optimizer";
 import { toast } from "sonner";
 import { ensureAdminSession } from "@/lib/admin-auth";
-import { invalidateCategoryCache } from "@/lib/queries";
+import { fetchAllRows, invalidateCategoryCache } from "@/lib/queries";
 import {
   buscarConflictoSlugCategoria,
   calcularConteoProductosPorCategoria,
@@ -244,13 +247,13 @@ function CategoriaForm({ initial, parents, saving, onClose, onSave, titulo }: Ca
             {errors.slug && <p className="mt-1 font-body text-xs text-red-500">{errors.slug}</p>}
           </div>
 
-          {/* Relación Padre (Jerarquía) */}
+          {/* Relación Padre (Ubicación en menú) */}
           <div>
             <label
               htmlFor="parent_id"
               className="block font-body text-xs tracking-widest uppercase text-[#8A7A6E] mb-1.5"
             >
-              Dependencia (Jerarquía)
+              Ubicación en la barra superior (Tira)
             </label>
             <select
               id="parent_id"
@@ -258,15 +261,16 @@ function CategoriaForm({ initial, parents, saving, onClose, onSave, titulo }: Ca
               onChange={(e) => setField("parent_id", e.target.value)}
               className="w-full h-10 px-3 bg-[#FDFAF6] border border-[#E8DDD0] font-body text-sm text-[#2C2420] outline-none focus:border-[#C4956A] transition-colors"
             >
-              <option value="">Categoría Principal (Padre)</option>
+              <option value="">Categoría Principal (Sale directo en la tira de arriba)</option>
               {parents.map((cat) => (
                 <option key={cat.id} value={cat.id}>
-                  {cat.nombre} (Principal)
+                  Dentro de "{cat.nombre}" (Submenú desplegable)
                 </option>
               ))}
             </select>
             <p className="mt-1.5 font-body text-[10px] text-[#8A7A6E] leading-relaxed">
-              Si eliges una categoría principal, esta categoría se comportará como una subcategoría.
+              Elige "Categoría Principal" para que salga directo en la barra de arriba, o anídala
+              dentro de otra categoría (ej. Ocasión).
             </p>
           </div>
 
@@ -413,6 +417,9 @@ function CategoriasPage() {
   const [conteosProductos, setConteosProductos] = useState<
     Record<string, { directos: number; hijas: number; total: number }>
   >({});
+  const [conteosInactivos, setConteosInactivos] = useState<
+    Record<string, { directos: number; hijas: number; total: number }>
+  >({});
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
   const [editando, setEditando] = useState<CategoriaRow | null>(null);
@@ -423,24 +430,28 @@ function CategoriasPage() {
   const cargarDatos = useCallback(async () => {
     setLoading(true);
     try {
-      const [catsRes, prodsRes] = await Promise.all([
+      const [catsRes, allProdMeta] = await Promise.all([
         supabase
           .from("categorias")
           .select("*")
           .order("orden", { ascending: true })
           .order("nombre", { ascending: true }),
-        supabase.from("productos").select("categoria_id").eq("activo", true),
+        fetchAllRows<{ categoria_id: string | null; activo: boolean }>(() =>
+          supabase
+            .from("productos")
+            .select("categoria_id, activo")
+            .order("id", { ascending: true }),
+        ),
       ]);
 
       if (catsRes.error) throw catsRes.error;
-      if (prodsRes.error) throw prodsRes.error;
 
       const cats = (catsRes.data ?? []) as CategoriaRow[];
-      const prodCatIds = (prodsRes.data ?? []).map(
-        (p: { categoria_id: string | null }) => p.categoria_id,
-      );
+      const activeCatIds = allProdMeta.filter((p) => p.activo).map((p) => p.categoria_id);
+      const inactiveCatIds = allProdMeta.filter((p) => !p.activo).map((p) => p.categoria_id);
       setCategorias(cats);
-      setConteosProductos(calcularConteoProductosPorCategoria(cats, prodCatIds));
+      setConteosProductos(calcularConteoProductosPorCategoria(cats, activeCatIds));
+      setConteosInactivos(calcularConteoProductosPorCategoria(cats, inactiveCatIds));
     } catch (err) {
       console.error("Error al cargar categorías:", err);
       toast.error("Error al cargar las categorías.");
@@ -666,22 +677,99 @@ function CategoriasPage() {
     }
   }
 
+  const tiraPrincipal = parentCategories.filter((c) => {
+    const conteo = conteosProductos[c.id]?.total ?? 0;
+    return c.activo && (conteo > 0 || c.slug === "complementos" || c.slug === "orquideas");
+  });
+
   return (
     <div className="p-4 sm:p-8 md:p-10">
       {/* Encabezado */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
         <div>
           <p className="font-body text-xs tracking-widest uppercase text-[#8A7A6E] mb-1">Admin</p>
           <h1 className="font-display text-3xl md:text-4xl text-[#2C2420]">Categorías</h1>
         </div>
-        <button
-          onClick={() => setShowCreate(true)}
-          className="flex items-center gap-2 h-10 px-5 bg-[#2C2420] hover:bg-[#2C2420]/80 text-white font-body text-[11px] tracking-widest uppercase transition-colors self-start sm:self-auto"
-        >
-          <Plus className="h-4 w-4" strokeWidth={1.5} />
-          Nueva categoría
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+          <a
+            href="/?fresh=1"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-1.5 h-10 px-4 border border-[#E8DDD0] bg-white hover:border-[#C4956A] text-[#2C2420] font-body text-[11px] tracking-widest uppercase transition-colors"
+          >
+            <ExternalLink className="h-3.5 w-3.5 text-[#C4956A]" strokeWidth={1.5} />
+            Ver tienda actualizada
+          </a>
+          <button
+            onClick={() => setShowCreate(true)}
+            className="flex items-center gap-2 h-10 px-5 bg-[#2C2420] hover:bg-[#2C2420]/80 text-white font-body text-[11px] tracking-widest uppercase transition-colors"
+          >
+            <Plus className="h-4 w-4" strokeWidth={1.5} />
+            Nueva categoría
+          </button>
+        </div>
       </div>
+
+      {/* Vista previa visual en vivo de la Tira Superior */}
+      {!loading && (
+        <div className="mb-6 bg-white border border-[#E8DDD0] p-4 sm:p-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 className="font-body text-xs tracking-widest uppercase font-semibold text-[#2C2420]">
+                Vista previa de tu tira superior en la web ({tiraPrincipal.length} visibles)
+              </h2>
+              <p className="font-body text-xs text-[#685E57] mt-0.5">
+                Usa ← → para cambiar el orden en el menú principal. Las categorías apagadas o con 0
+                productos activos no salen en la web.
+              </p>
+            </div>
+          </div>
+          {tiraPrincipal.length === 0 ? (
+            <p className="font-body text-xs text-amber-800 bg-amber-50 border border-amber-200 px-3 py-2">
+              No hay categorías principales visibles todavía.
+            </p>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              {tiraPrincipal.map((cat, idx) => {
+                const subCount = categorias.filter(
+                  (h) => h.parent_id === cat.id && h.activo,
+                ).length;
+                return (
+                  <div
+                    key={cat.id}
+                    className="inline-flex items-center gap-1.5 bg-[#FAF8F5] border border-[#E8DDD0] px-2.5 py-1.5 rounded-sm"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleReorder(cat, "up")}
+                      disabled={idx === 0}
+                      title="Mover a la izquierda"
+                      className="p-0.5 text-[#685E57] hover:text-[#2C2420] disabled:opacity-25 cursor-pointer"
+                    >
+                      <ChevronLeft className="h-3.5 w-3.5" />
+                    </button>
+                    <span className="font-body text-[11px] uppercase tracking-wider text-[#2C2420] font-medium">
+                      {cat.nombre}
+                      {subCount > 0 && (
+                        <span className="text-[#8A7A6E] font-normal ml-1">({subCount})</span>
+                      )}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleReorder(cat, "down")}
+                      disabled={idx === tiraPrincipal.length - 1}
+                      title="Mover a la derecha"
+                      className="p-0.5 text-[#685E57] hover:text-[#2C2420] disabled:opacity-25 cursor-pointer"
+                    >
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       {!loading && (
         <p className="font-body text-xs text-[#8A7A6E] mb-4">
@@ -735,8 +823,21 @@ function CategoriasPage() {
                   ? categorias.find((c) => c.id === cat.parent_id)?.nombre
                   : null;
                 const conteo = conteosProductos[cat.id] ?? { directos: 0, hijas: 0, total: 0 };
+                const inactivos = conteosInactivos[cat.id] ?? { directos: 0, hijas: 0, total: 0 };
                 const tieneSubcategorias =
                   !isChild && categorias.some((c) => c.parent_id === cat.id);
+                const padreCat = isChild
+                  ? categorias.find((c) => c.id === cat.parent_id)
+                  : undefined;
+                const exenta =
+                  padreCat?.slug === "complementos" ||
+                  padreCat?.slug === "orquideas" ||
+                  cat.slug === "complementos" ||
+                  cat.slug === "orquideas";
+                const visibleEnWeb =
+                  cat.activo &&
+                  (!isChild || Boolean(padreCat?.activo)) &&
+                  (conteo.total > 0 || exenta);
 
                 // Encontrar index en su propio nivel para habilitar/deshabilitar reordenar
                 const levelCats = categorias.filter((c) => c.parent_id === cat.parent_id);
@@ -805,15 +906,39 @@ function CategoriasPage() {
                         <span>
                           <strong>{conteo.total}</strong>{" "}
                           {conteo.total === 1 ? "activo" : "activos"}
+                          {inactivos.total > 0 && (
+                            <span className="text-[#8A7A6E] ml-1">
+                              ({inactivos.total} inactivos)
+                            </span>
+                          )}
                           {tieneSubcategorias && (
                             <span className="text-[#8A7A6E] ml-1">
-                              ({conteo.directos} directos + {conteo.hijas} hijas)
+                              · {conteo.directos} directos + {conteo.hijas} hijas
                             </span>
                           )}
                         </span>
-                        {conteo.total === 0 && (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-sm bg-amber-50 border border-amber-200 text-amber-800 font-body text-[11px] font-medium">
-                            No se ve en la web: 0 productos
+                        {!cat.activo ? (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-sm bg-neutral-100 border border-neutral-300 text-neutral-700 font-body text-[11px] font-medium">
+                            Apagada manualmente (oculta)
+                          </span>
+                        ) : !visibleEnWeb ? (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-sm bg-amber-50 border border-amber-200 text-amber-800 font-body text-[11px] font-medium">
+                              Oculta: 0 activos
+                              {inactivos.total > 0 ? ` (${inactivos.total} borradores)` : ""}
+                            </span>
+                            {inactivos.total > 0 && (
+                              <Link
+                                to="/admin/productos"
+                                className="text-[11px] underline text-[#A34E55] hover:text-[#2C2420]"
+                              >
+                                Revisar
+                              </Link>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-sm bg-[#EEF5EC] border border-[#CDE3C8] text-[#35632B] font-body text-[11px] font-medium">
+                            {isChild ? "Visible en desplegable" : "Visible en tira"}
                           </span>
                         )}
                       </div>
@@ -844,7 +969,7 @@ function CategoriasPage() {
                       <button
                         onClick={() => handleToggleActivo(cat)}
                         disabled={togglingId === cat.id}
-                        className="transition-colors disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
                         title={cat.activo ? "Desactivar" : "Activar"}
                       >
                         {togglingId === cat.id ? (
@@ -853,9 +978,15 @@ function CategoriasPage() {
                             strokeWidth={1.5}
                           />
                         ) : cat.activo ? (
-                          <ToggleRight className="h-6 w-6 text-[#C4956A]" strokeWidth={1.5} />
+                          <>
+                            <ToggleRight className="h-6 w-6 text-[#C4956A]" strokeWidth={1.5} />
+                            <span className="font-body text-[11px] text-[#35632B]">Activa</span>
+                          </>
                         ) : (
-                          <ToggleLeft className="h-6 w-6 text-[#8A7A6E]" strokeWidth={1.5} />
+                          <>
+                            <ToggleLeft className="h-6 w-6 text-[#8A7A6E]" strokeWidth={1.5} />
+                            <span className="font-body text-[11px] text-[#685E57]">Oculta</span>
+                          </>
                         )}
                       </button>
                     </td>
@@ -913,6 +1044,7 @@ function CategoriasPage() {
               ? categorias.find((c) => c.id === cat.parent_id)?.nombre
               : null;
             const conteo = conteosProductos[cat.id] ?? { directos: 0, hijas: 0, total: 0 };
+            const inactivos = conteosInactivos[cat.id] ?? { directos: 0, hijas: 0, total: 0 };
             const tieneSubcategorias = !isChild && categorias.some((c) => c.parent_id === cat.id);
 
             // Encontrar index en su propio nivel para habilitar/deshabilitar reordenar
@@ -969,12 +1101,21 @@ function CategoriasPage() {
                             : ""}
                         </span>
                       </div>
-                      {conteo.total === 0 && (
+                      {!cat.activo ? (
                         <div className="mt-1.5">
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-sm bg-amber-50 border border-amber-200 text-amber-800 font-body text-[10px] font-medium">
-                            No se ve en la web: 0 productos
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-sm bg-neutral-100 border border-neutral-300 text-neutral-700 font-body text-[10px] font-medium">
+                            Apagada manualmente (oculta)
                           </span>
                         </div>
+                      ) : (
+                        conteo.total === 0 && (
+                          <div className="mt-1.5">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-sm bg-amber-50 border border-amber-200 text-amber-800 font-body text-[10px] font-medium">
+                              Oculta: 0 activos
+                              {inactivos.total > 0 ? ` (${inactivos.total} borradores)` : ""}
+                            </span>
+                          </div>
+                        )
                       )}
                     </div>
                   </div>
