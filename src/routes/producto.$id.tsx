@@ -80,11 +80,25 @@ export const Route = createFileRoute("/producto/$id")({
     };
   },
   notFoundComponent: () => (
-    <div className="min-h-screen flex flex-col items-center justify-center p-8 text-center">
-      <h1 className="font-display text-4xl mb-4 text-[#2C2420]">Producto no encontrado</h1>
-      <Link to="/" className="text-[#C4956A] underline">
-        Volver al inicio
-      </Link>
+    <div className="min-h-screen bg-[#FDFAF6] flex flex-col items-center justify-center p-8 text-center">
+      <h1 className="font-display text-4xl mb-3 text-[#2C2420]">Producto no encontrado</h1>
+      <p className="font-body font-light text-sm text-[#5C4D42] mb-6 max-w-md">
+        Este arreglo ya no está disponible o cambió de enlace. Explora nuestras colecciones activas.
+      </p>
+      <div className="flex flex-wrap items-center justify-center gap-4">
+        <Link
+          to="/catalogo"
+          className="px-6 py-3 bg-[#2C2420] text-white text-xs uppercase tracking-widest font-body rounded-md hover:bg-[#1A1513] transition-colors"
+        >
+          Ver catálogo
+        </Link>
+        <Link
+          to="/"
+          className="text-xs uppercase tracking-widest font-body text-[#5C4D42] underline underline-offset-4 hover:text-[#2C2420]"
+        >
+          Volver al inicio
+        </Link>
+      </div>
     </div>
   ),
   errorComponent: ({ error }) => (

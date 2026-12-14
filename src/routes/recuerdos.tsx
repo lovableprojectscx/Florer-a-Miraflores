@@ -134,7 +134,7 @@ function RecuerdosIndexPage() {
                 {recuerdosFiltrados.length}
               </span>
               <span className="block text-[11px] font-body tracking-wider uppercase text-[#8A7A6E]">
-                {recuerdosFiltrados.length === 1 ? "Recuerdo mostrado" : "Recuerdos mostrados"}
+                {recuerdosFiltrados.length === 1 ? "Recuerdo publicado" : "Recuerdos publicados"}
               </span>
             </div>
           </div>

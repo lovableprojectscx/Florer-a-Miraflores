@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { X, CheckCircle2, ShoppingBag } from "lucide-react";
+import { X, CheckCircle2, ShoppingBag, ChevronDown } from "lucide-react";
 
 import { AnnouncementBar } from "@/components/AnnouncementBar";
 import { Header } from "@/components/Header";
@@ -227,20 +227,26 @@ function CheckoutPage() {
                   >
                     Distrito <span className="text-[#C4956A]">*</span>
                   </label>
-                  <select
-                    id="distrito_id"
-                    {...register("distrito_id")}
-                    className={`w-full h-12 px-4 bg-white border font-body text-sm text-[#2C2420] outline-none transition-colors focus:border-[#2C2420] appearance-none cursor-pointer rounded-md shadow-xs ${
-                      errors.distrito_id ? "border-red-400" : "border-[#E8DDD0]"
-                    }`}
-                  >
-                    <option value="">Selecciona tu distrito</option>
-                    {distritos.map((d: DistritoRow) => (
-                      <option key={d.id} value={d.id}>
-                        {d.nombre} — delivery S/ {Number(d.precio_delivery).toFixed(2)}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="relative">
+                    <select
+                      id="distrito_id"
+                      {...register("distrito_id")}
+                      className={`w-full h-12 pl-4 pr-10 bg-white border font-body text-sm text-[#2C2420] outline-none transition-colors focus:border-[#2C2420] appearance-none cursor-pointer rounded-md shadow-xs ${
+                        errors.distrito_id ? "border-red-400" : "border-[#E8DDD0]"
+                      }`}
+                    >
+                      <option value="">Selecciona tu distrito</option>
+                      {distritos.map((d: DistritoRow) => (
+                        <option key={d.id} value={d.id}>
+                          {d.nombre} — delivery S/ {Number(d.precio_delivery).toFixed(2)}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown
+                      className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#8A7A6E]"
+                      strokeWidth={1.5}
+                    />
+                  </div>
                   {errors.distrito_id && (
                     <p className="mt-1.5 text-xs font-body text-red-500">
                       {errors.distrito_id.message}
@@ -324,18 +330,24 @@ function CheckoutPage() {
                     >
                       Hora de entrega <span className="text-[#C4956A]">*</span>
                     </label>
-                    <select
-                      id="hora_entrega"
-                      {...register("hora_entrega")}
-                      className={`w-full h-12 px-4 bg-white border font-body text-sm text-[#2C2420] outline-none transition-colors focus:border-[#2C2420] appearance-none cursor-pointer rounded-md shadow-xs ${
-                        errors.hora_entrega ? "border-red-400" : "border-[#E8DDD0]"
-                      }`}
-                    >
-                      <option value="">Selecciona un horario</option>
-                      <option value="manana">Mañana · 9 am – 12 pm</option>
-                      <option value="tarde">Tarde · 12 pm – 5 pm</option>
-                      <option value="noche">Noche · 5 pm – 9 pm</option>
-                    </select>
+                    <div className="relative">
+                      <select
+                        id="hora_entrega"
+                        {...register("hora_entrega")}
+                        className={`w-full h-12 pl-4 pr-10 bg-white border font-body text-sm text-[#2C2420] outline-none transition-colors focus:border-[#2C2420] appearance-none cursor-pointer rounded-md shadow-xs ${
+                          errors.hora_entrega ? "border-red-400" : "border-[#E8DDD0]"
+                        }`}
+                      >
+                        <option value="">Selecciona un horario</option>
+                        <option value="manana">Mañana · 9 am – 12 pm</option>
+                        <option value="tarde">Tarde · 12 pm – 5 pm</option>
+                        <option value="noche">Noche · 5 pm – 9 pm</option>
+                      </select>
+                      <ChevronDown
+                        className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#8A7A6E]"
+                        strokeWidth={1.5}
+                      />
+                    </div>
                     {errors.hora_entrega && (
                       <p className="mt-1.5 text-xs font-body text-red-500">
                         {errors.hora_entrega.message}

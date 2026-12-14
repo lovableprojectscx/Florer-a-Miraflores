@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import ReactMarkdown from "react-markdown";
-import { ShoppingBag, Zap, Minus, Plus, MapPin } from "lucide-react";
+import { ShoppingBag, Zap, Minus, Plus, MapPin, Share2, Check } from "lucide-react";
+import { toast } from "sonner";
 import { AnnouncementBar } from "@/components/AnnouncementBar";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
@@ -10,7 +11,7 @@ import { ProductGrid } from "@/components/ProductGrid";
 import { ResponsiveImage } from "@/components/ResponsiveImage";
 import { useCartStore } from "@/store/cart";
 import { getTagBadgeInfo } from "@/lib/tag-utils";
-import { formatProductMarkdown } from "@/lib/utils";
+import { formatProductMarkdown, slugify } from "@/lib/utils";
 import fallbackImg from "@/assets/product-box-romantico.webp";
 import type { ProductoRow, CategoriaRow, TagRow, ConfigRow } from "@/types/database";
 
@@ -38,6 +39,37 @@ export function ProductDetailView({
 
   const [cantidad, setCantidad] = useState(1);
   const [activeImg, setActiveImg] = useState(0);
+  const [copied, setCopied] = useState(false);
+
+  const handleCompartir = async () => {
+    const shareUrl =
+      typeof window !== "undefined"
+        ? window.location.href
+        : `https://floreriamiraflores.com/producto/${slugify(product.nombre)}-${product.id}`;
+
+    if (typeof navigator !== "undefined" && navigator.share) {
+      try {
+        await navigator.share({
+          title: `${product.nombre} | Florería Miraflores`,
+          text: `Mira este arreglo floral "${product.nombre}" en Florería Miraflores:`,
+          url: shareUrl,
+        });
+        return;
+      } catch (err) {
+        if (err instanceof Error && err.name === "AbortError") return;
+      }
+    }
+
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      } catch {
+        toast.error("No se pudo copiar el enlace al portapapeles");
+      }
+    }
+  };
 
   const firstTag = product.tags?.[0];
   const badgeInfo = getTagBadgeInfo(tags, firstTag);
@@ -73,7 +105,7 @@ export function ProductDetailView({
       <AnnouncementBar config={config} />
       <Header categorias={categorias} config={config} />
 
-      <main className="max-w-[1536px] mx-auto px-5 md:px-12 lg:px-16 py-8 md:py-14">
+      <main className="max-w-[1536px] mx-auto px-5 md:px-12 lg:px-16 pt-8 pb-24 md:py-14">
         {/* Breadcrumb */}
         <nav className="text-[11px] tracking-widest uppercase font-body font-light text-[#5C4D42] mb-8 flex flex-wrap items-center gap-1.5">
           <Link to="/" className="hover:text-[#2C2420] transition-colors">
@@ -256,13 +288,34 @@ export function ProductDetailView({
                 <ShoppingBag className="h-4 w-4" strokeWidth={1.5} />
                 Agregar al carrito
               </button>
-              <button
-                onClick={handleComprarAhora}
-                className="flex items-center justify-center gap-2 w-full h-14 border border-[#2C2420] text-[#2C2420] hover:bg-[#FAF8F5] text-[11px] sm:text-xs tracking-widest uppercase font-body font-medium rounded-md transition-all duration-300 cursor-pointer"
-              >
-                <Zap className="h-4 w-4" strokeWidth={1.5} />
-                Comprar ahora
-              </button>
+              <div className="flex gap-3">
+                <button
+                  onClick={handleComprarAhora}
+                  className="flex-1 flex items-center justify-center gap-2 h-14 border border-[#2C2420] text-[#2C2420] hover:bg-[#FAF8F5] text-[11px] sm:text-xs tracking-widest uppercase font-body font-medium rounded-md transition-all duration-300 cursor-pointer"
+                >
+                  <Zap className="h-4 w-4" strokeWidth={1.5} />
+                  Comprar ahora
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCompartir}
+                  aria-label="Compartir producto"
+                  title={copied ? "¡Enlace copiado!" : "Compartir producto"}
+                  className="h-14 px-4 sm:px-5 shrink-0 flex items-center justify-center gap-2 border border-[#E8DDD0] hover:border-[#2C2420] text-[#2C2420] bg-white hover:bg-[#FAF8F5] text-[11px] tracking-widest uppercase font-body font-medium rounded-md transition-all duration-300 cursor-pointer"
+                >
+                  {copied ? (
+                    <>
+                      <Check className="h-4 w-4 text-[#4E7A43]" strokeWidth={2} />
+                      <span className="hidden sm:inline">¡Copiado!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Share2 className="h-4 w-4" strokeWidth={1.5} />
+                      <span className="hidden sm:inline">Compartir</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
 
             {/* Tarjeta informativa de delivery */}
