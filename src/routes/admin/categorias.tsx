@@ -48,6 +48,7 @@ interface FormState {
   imagen_url: string;
   parent_id: string;
   activo: boolean;
+  mostrar_en_menu: boolean;
 }
 
 const EMPTY_FORM: FormState = {
@@ -56,7 +57,15 @@ const EMPTY_FORM: FormState = {
   imagen_url: "",
   parent_id: "",
   activo: true,
+  mostrar_en_menu: true,
 };
+
+function isMissingMenuColumnError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const e = err as { code?: string; message?: string };
+  const msg = (e.message ?? "").toLowerCase();
+  return e.code === "42703" || msg.includes("mostrar_en_menu");
+}
 
 // --- Helpers ---
 
@@ -277,7 +286,7 @@ function CategoriaForm({ initial, parents, saving, onClose, onSave, titulo }: Ca
           {/* Activo */}
           <div className="flex items-center justify-between">
             <label className="font-body text-xs tracking-widest uppercase text-[#8A7A6E]">
-              Activo
+              Activo en tienda
             </label>
             <button
               type="button"
@@ -285,6 +294,30 @@ function CategoriaForm({ initial, parents, saving, onClose, onSave, titulo }: Ca
               className="transition-colors"
             >
               {form.activo ? (
+                <ToggleRight className="h-7 w-7 text-[#C4956A]" strokeWidth={1.5} />
+              ) : (
+                <ToggleLeft className="h-7 w-7 text-[#8A7A6E]" strokeWidth={1.5} />
+              )}
+            </button>
+          </div>
+
+          {/* Mostrar en barra superior de PC */}
+          <div className="flex items-start justify-between gap-4 bg-[#FAF8F5] border border-[#E8DDD0] p-3">
+            <div>
+              <label className="block font-body text-xs tracking-widest uppercase text-[#2C2420]">
+                Mostrar en tira superior (PC)
+              </label>
+              <p className="font-body text-[10px] text-[#685E57] mt-0.5 leading-relaxed">
+                Si lo apagas, no aparece en la barra superior de PC pero su enlace, colecciones y
+                menú celular siguen activos.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setField("mostrar_en_menu", !form.mostrar_en_menu)}
+              className="transition-colors flex-shrink-0"
+            >
+              {form.mostrar_en_menu ? (
                 <ToggleRight className="h-7 w-7 text-[#C4956A]" strokeWidth={1.5} />
               ) : (
                 <ToggleLeft className="h-7 w-7 text-[#8A7A6E]" strokeWidth={1.5} />
@@ -507,19 +540,34 @@ function CategoriasPage() {
       const sameLevel = categorias.filter((c) => c.parent_id === (form.parent_id || null));
       const maxOrden = sameLevel.reduce((max, c) => Math.max(max, c.orden), 0);
 
-      const { error } = await supabase.from("categorias").insert({
+      const payloadBase = {
         nombre: form.nombre.trim(),
         slug: form.slug.trim(),
         imagen_url: form.imagen_url || null,
         parent_id: form.parent_id || null,
         activo: form.activo,
         orden: maxOrden + 1,
+      };
+
+      let { error } = await supabase.from("categorias").insert({
+        ...payloadBase,
+        mostrar_en_menu: form.mostrar_en_menu,
       });
+
+      let pendingSql017 = false;
+      if (error && isMissingMenuColumnError(error)) {
+        pendingSql017 = true;
+        ({ error } = await supabase.from("categorias").insert(payloadBase));
+      }
 
       if (error) throw error;
       invalidateCategoryCache(form.slug);
       setShowCreate(false);
-      toast.success("Categoría creada correctamente.");
+      toast.success(
+        pendingSql017
+          ? "Categoría creada (ejecuta la migración SQL 017 para activar el switch de barra PC)."
+          : "Categoría creada correctamente.",
+      );
       await cargarDatos();
     } catch (err) {
       console.error(err);
@@ -552,16 +600,27 @@ function CategoriasPage() {
 
     setSaving(true);
     try {
-      const { error } = await supabase
+      const payloadBase = {
+        nombre: form.nombre.trim(),
+        slug: form.slug.trim(),
+        imagen_url: form.imagen_url || null,
+        parent_id: form.parent_id || null,
+        activo: form.activo,
+      };
+
+      let { error } = await supabase
         .from("categorias")
         .update({
-          nombre: form.nombre.trim(),
-          slug: form.slug.trim(),
-          imagen_url: form.imagen_url || null,
-          parent_id: form.parent_id || null,
-          activo: form.activo,
+          ...payloadBase,
+          mostrar_en_menu: form.mostrar_en_menu,
         })
         .eq("id", editando.id);
+
+      let pendingSql017 = false;
+      if (error && isMissingMenuColumnError(error)) {
+        pendingSql017 = true;
+        ({ error } = await supabase.from("categorias").update(payloadBase).eq("id", editando.id));
+      }
 
       if (error) throw error;
       invalidateCategoryCache(form.slug);
@@ -569,7 +628,11 @@ function CategoriasPage() {
         invalidateCategoryCache(editando.slug);
       }
       setEditando(null);
-      toast.success("Categoría actualizada correctamente.");
+      toast.success(
+        pendingSql017
+          ? "Categoría actualizada (ejecuta la migración SQL 017 para activar el switch de barra PC)."
+          : "Categoría actualizada correctamente.",
+      );
       await cargarDatos();
     } catch (err) {
       console.error(err);
@@ -640,6 +703,42 @@ function CategoriasPage() {
     }
   }
 
+  async function handleToggleMenu(cat: CategoriaRow) {
+    const sessionCheck = await ensureAdminSession();
+    if (!sessionCheck.ok) {
+      toast.error("Tu sesión ha expirado.");
+      return;
+    }
+
+    const nextMenuState = !(cat.mostrar_en_menu !== false);
+    setTogglingId(cat.id);
+    try {
+      const { error } = await supabase
+        .from("categorias")
+        .update({ mostrar_en_menu: nextMenuState })
+        .eq("id", cat.id);
+
+      if (error) {
+        if (isMissingMenuColumnError(error)) {
+          toast.error(
+            "Ejecuta docs/sql/017-categorias-mostrar-en-menu.sql en Supabase para usar el switch de barra PC.",
+          );
+          return;
+        }
+        throw error;
+      }
+      invalidateCategoryCache(cat.slug);
+      setCategorias((prev) =>
+        prev.map((c) => (c.id === cat.id ? { ...c, mostrar_en_menu: nextMenuState } : c)),
+      );
+    } catch (err) {
+      console.error(err);
+      toast.error("No se pudo actualizar la visibilidad en barra PC.");
+    } finally {
+      setTogglingId(null);
+    }
+  }
+
   async function handleReorder(cat: CategoriaRow, direction: "up" | "down") {
     const sessionCheck = await ensureAdminSession();
     if (!sessionCheck.ok) return;
@@ -679,7 +778,11 @@ function CategoriasPage() {
 
   const tiraPrincipal = parentCategories.filter((c) => {
     const conteo = conteosProductos[c.id]?.total ?? 0;
-    return c.activo && (conteo > 0 || c.slug === "complementos" || c.slug === "orquideas");
+    return (
+      c.activo &&
+      c.mostrar_en_menu !== false &&
+      (conteo > 0 || c.slug === "complementos" || c.slug === "orquideas")
+    );
   });
 
   return (
@@ -732,7 +835,7 @@ function CategoriasPage() {
             <div className="flex flex-wrap items-center gap-2 pt-1">
               {tiraPrincipal.map((cat, idx) => {
                 const subCount = categorias.filter(
-                  (h) => h.parent_id === cat.id && h.activo,
+                  (h) => h.parent_id === cat.id && h.activo && h.mostrar_en_menu !== false,
                 ).length;
                 return (
                   <div
@@ -802,6 +905,9 @@ function CategoriasPage() {
               <th className="px-4 py-3 text-center font-body text-xs tracking-widest uppercase text-[#8A7A6E]">
                 Activo
               </th>
+              <th className="px-4 py-3 text-center font-body text-xs tracking-widest uppercase text-[#8A7A6E]">
+                Barra PC
+              </th>
               <th className="px-4 py-3 text-right font-body text-xs tracking-widest uppercase text-[#8A7A6E]">
                 Acciones
               </th>
@@ -812,7 +918,7 @@ function CategoriasPage() {
               <TableSkeleton />
             ) : treeData.length === 0 ? (
               <tr>
-                <td colSpan={8} className="px-4 py-12 text-center font-body text-sm text-[#8A7A6E]">
+                <td colSpan={9} className="px-4 py-12 text-center font-body text-sm text-[#8A7A6E]">
                   No hay categorías aún. Crea la primera con el botón de arriba.
                 </td>
               </tr>
@@ -936,6 +1042,10 @@ function CategoriasPage() {
                               </Link>
                             )}
                           </div>
+                        ) : cat.mostrar_en_menu === false ? (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-sm bg-blue-50 border border-blue-200 text-blue-800 font-body text-[11px] font-medium">
+                            Solo enlace/móvil (oculta en PC)
+                          </span>
                         ) : (
                           <span className="inline-flex items-center px-2 py-0.5 rounded-sm bg-[#EEF5EC] border border-[#CDE3C8] text-[#35632B] font-body text-[11px] font-medium">
                             {isChild ? "Visible en desplegable" : "Visible en tira"}
@@ -986,6 +1096,32 @@ function CategoriasPage() {
                           <>
                             <ToggleLeft className="h-6 w-6 text-[#8A7A6E]" strokeWidth={1.5} />
                             <span className="font-body text-[11px] text-[#685E57]">Oculta</span>
+                          </>
+                        )}
+                      </button>
+                    </td>
+
+                    {/* Toggle Barra PC */}
+                    <td className="px-4 py-3 text-center">
+                      <button
+                        onClick={() => handleToggleMenu(cat)}
+                        disabled={togglingId === cat.id}
+                        className="inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                        title={
+                          cat.mostrar_en_menu !== false
+                            ? "Ocultar solo de la barra superior PC"
+                            : "Mostrar en barra superior PC"
+                        }
+                      >
+                        {cat.mostrar_en_menu !== false ? (
+                          <>
+                            <ToggleRight className="h-6 w-6 text-[#2C2420]" strokeWidth={1.5} />
+                            <span className="font-body text-[11px] text-[#2C2420]">Sí</span>
+                          </>
+                        ) : (
+                          <>
+                            <ToggleLeft className="h-6 w-6 text-[#8A7A6E]" strokeWidth={1.5} />
+                            <span className="font-body text-[11px] text-[#685E57]">No</span>
                           </>
                         )}
                       </button>
@@ -1142,25 +1278,41 @@ function CategoriasPage() {
                       </button>
                     </div>
 
-                    {/* Toggle activo */}
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-body text-xs text-[#8A7A6E]">Activo:</span>
-                      <button
-                        onClick={() => handleToggleActivo(cat)}
-                        disabled={togglingId === cat.id}
-                        className="transition-colors disabled:opacity-50"
-                      >
-                        {togglingId === cat.id ? (
-                          <Loader2
-                            className="h-5 w-5 text-[#C4956A] animate-spin"
-                            strokeWidth={1.5}
-                          />
-                        ) : cat.activo ? (
-                          <ToggleRight className="h-6 w-6 text-[#C4956A]" strokeWidth={1.5} />
-                        ) : (
-                          <ToggleLeft className="h-6 w-6 text-[#8A7A6E]" strokeWidth={1.5} />
-                        )}
-                      </button>
+                    {/* Toggle activo + Barra PC */}
+                    <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-body text-xs text-[#8A7A6E]">Activo:</span>
+                        <button
+                          onClick={() => handleToggleActivo(cat)}
+                          disabled={togglingId === cat.id}
+                          className="transition-colors disabled:opacity-50"
+                        >
+                          {togglingId === cat.id ? (
+                            <Loader2
+                              className="h-5 w-5 text-[#C4956A] animate-spin"
+                              strokeWidth={1.5}
+                            />
+                          ) : cat.activo ? (
+                            <ToggleRight className="h-6 w-6 text-[#C4956A]" strokeWidth={1.5} />
+                          ) : (
+                            <ToggleLeft className="h-6 w-6 text-[#8A7A6E]" strokeWidth={1.5} />
+                          )}
+                        </button>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-body text-xs text-[#8A7A6E]">PC:</span>
+                        <button
+                          onClick={() => handleToggleMenu(cat)}
+                          disabled={togglingId === cat.id}
+                          className="transition-colors disabled:opacity-50"
+                        >
+                          {cat.mostrar_en_menu !== false ? (
+                            <ToggleRight className="h-6 w-6 text-[#2C2420]" strokeWidth={1.5} />
+                          ) : (
+                            <ToggleLeft className="h-6 w-6 text-[#8A7A6E]" strokeWidth={1.5} />
+                          )}
+                        </button>
+                      </div>
                     </div>
                   </div>
 
@@ -1208,6 +1360,7 @@ function CategoriasPage() {
             imagen_url: editando.imagen_url ?? "",
             parent_id: editando.parent_id ?? "",
             activo: editando.activo,
+            mostrar_en_menu: editando.mostrar_en_menu !== false,
           }}
           parents={parentCategories.filter((c) => c.id !== editando.id)} // Evitar auto-dependencia
           saving={saving}

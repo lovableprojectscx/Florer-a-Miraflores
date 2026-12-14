@@ -71,6 +71,7 @@ export interface CategoriaRow {
   parent_id: string | null;
   orden: number;
   activo: boolean;
+  mostrar_en_menu?: boolean;
 }
 
 export type CategoriaInsert = Omit<CategoriaRow, "id">;

@@ -34,6 +34,7 @@ export function Header({ categorias, config }: Props) {
   const itemCount = totalItems();
 
   const padres = categorias.filter((c) => !c.parent_id);
+  const padresDesktop = padres.filter((c) => c.mostrar_en_menu !== false);
   const hijasMap = categorias.reduce<Record<string, CategoriaRow[]>>((acc, c) => {
     if (c.parent_id) acc[c.parent_id] = [...(acc[c.parent_id] ?? []), c];
     return acc;
@@ -157,8 +158,8 @@ export function Header({ categorias, config }: Props) {
       {/* Desktop Nav (Bottom Tier) */}
       <nav className="hidden lg:block border-t border-[#E8DDD0]/60 bg-[#FFFFFF]">
         <ul className="max-w-[1440px] mx-auto px-4 lg:px-5 xl:px-6 flex flex-wrap gap-x-3.5 lg:gap-x-4 xl:gap-x-5 2xl:gap-x-6 gap-y-1.5 justify-center items-center py-2.5 min-h-12 text-[10.5px] lg:text-[11px] xl:text-[11.5px] 2xl:text-[12px] tracking-[0.04em] xl:tracking-[0.06em] uppercase font-body font-light">
-          {padres.map((c) => {
-            const hijas = hijasMap[c.id] ?? [];
+          {padresDesktop.map((c) => {
+            const hijas = (hijasMap[c.id] ?? []).filter((s) => s.mostrar_en_menu !== false);
             const hasSub = hijas.length > 0;
 
             return (

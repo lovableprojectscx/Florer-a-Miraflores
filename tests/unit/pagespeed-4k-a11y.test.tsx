@@ -1,7 +1,7 @@
 import React from "react";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { BannerRow, ColeccionConCategoria, ProductoRow } from "@/types/database";
+import type { BannerRow, CategoriaRow, ColeccionConCategoria, ProductoRow } from "@/types/database";
 
 afterEach(() => {
   cleanup();
@@ -13,14 +13,17 @@ vi.mock("@tanstack/react-router", () => ({
     className,
     to,
     params,
+    activeProps: _activeProps,
     ...rest
   }: {
     children: React.ReactNode;
     className?: string;
     to: string;
     params?: Record<string, string>;
+    activeProps?: unknown;
     [key: string]: unknown;
   }) => {
+    void _activeProps;
     let href = to;
     if (params) {
       for (const [k, v] of Object.entries(params)) {
@@ -36,6 +39,7 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 
 import { Hero } from "@/components/Hero";
+import { Header } from "@/components/Header";
 import { CategoryShowcase } from "@/components/CategoryShowcase";
 import { Novedades } from "@/components/Novedades";
 import { calcularDimensionesWebP } from "@/lib/image-optimizer";
@@ -221,5 +225,52 @@ describe("SDD PageSpeed, Banners 4K y Accesibilidad", () => {
     expect(link1).toHaveTextContent("Ver más productos");
     expect(link2).toHaveAttribute("href", "/tag/mas_vendido");
     expect(link2).toHaveTextContent("Ver más productos");
+  });
+
+  it("Header oculta de la barra PC categorías con mostrar_en_menu=false manteniendolas accesibles en móvil", () => {
+    const cats: CategoriaRow[] = [
+      {
+        id: "p1",
+        nombre: "Ramos",
+        slug: "ramos",
+        imagen_url: null,
+        parent_id: null,
+        orden: 1,
+        activo: true,
+        mostrar_en_menu: true,
+      },
+      {
+        id: "p2",
+        nombre: "Condolencias",
+        slug: "defuncion",
+        imagen_url: null,
+        parent_id: null,
+        orden: 2,
+        activo: true,
+        mostrar_en_menu: false,
+      },
+      {
+        id: "p3",
+        nombre: "Navidad",
+        slug: "navidad",
+        imagen_url: null,
+        parent_id: null,
+        orden: 3,
+        activo: true,
+      },
+    ];
+
+    const { container } = render(<Header categorias={cats} />);
+
+    // Tira desktop: muestra Ramos (true) y Navidad (undefined -> true), oculta Condolencias (false)
+    const desktopNav = container.querySelector("header nav");
+    expect(desktopNav).toBeTruthy();
+    expect(desktopNav?.textContent).toContain("Ramos");
+    expect(desktopNav?.textContent).toContain("Navidad");
+    expect(desktopNav?.textContent).not.toContain("Condolencias");
+
+    // Abrir drawer móvil: Condolencias sigue accesible ordenadamente en móvil
+    fireEvent.click(screen.getByRole("button", { name: "Abrir menú" }));
+    expect(screen.getByText("Condolencias")).toBeInTheDocument();
   });
 });
