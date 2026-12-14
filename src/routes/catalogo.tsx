@@ -9,7 +9,18 @@ import { FilterSelect, ProductFiltersBar, useProductFilters } from "@/components
 import { clearQueryCache, getCategorias, getConfig, getProductosActivos } from "@/lib/queries";
 import type { CategoriaRow, ProductoRow } from "@/types/database";
 
+function normalizarTextoBusqueda(texto: string): string {
+  return texto
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
 export const Route = createFileRoute("/catalogo")({
+  validateSearch: (search: Record<string, unknown>): { q?: string } => ({
+    q: typeof search.q === "string" && search.q.trim() ? search.q.trim() : undefined,
+  }),
   staleTime: 30_000, // 30 segundos de frescura en cliente
   loader: async ({ location }) => {
     if (location.searchStr?.includes("fresh=1")) {
@@ -43,6 +54,14 @@ export const Route = createFileRoute("/catalogo")({
 
 function CatalogoPage() {
   const { productos, categorias, config } = Route.useLoaderData();
+  const { q: queryParam } = Route.useSearch();
+  const queryNorm = normalizarTextoBusqueda(queryParam ?? "");
+
+  // Mapa id -> nombre de categoría para incluir categoría en la búsqueda textual
+  const categoriaNombrePorId = useMemo(
+    () => new Map(categorias.map((c: CategoriaRow) => [c.id, c.nombre])),
+    [categorias],
+  );
 
   // Categorías padre (colecciones) y subcategorías de "Ocasión"
   const padres = categorias.filter((c: CategoriaRow) => !c.parent_id);
@@ -61,9 +80,17 @@ function CatalogoPage() {
     return categorias.filter((c: CategoriaRow) => c.parent_id === catFiltro && c.activo);
   }, [catFiltro, categorias]);
 
-  // Filtro por categoría y subcategoría
+  // Filtro por búsqueda textual (?q=), categoría y subcategoría
   const porCategoria = useMemo(() => {
     let out = productos;
+
+    if (queryNorm) {
+      out = out.filter((p: ProductoRow) => {
+        const catNombre = p.categoria_id ? (categoriaNombrePorId.get(p.categoria_id) ?? "") : "";
+        const haystack = normalizarTextoBusqueda(`${p.nombre} ${p.descripcion ?? ""} ${catNombre}`);
+        return haystack.includes(queryNorm);
+      });
+    }
 
     if (catFiltro !== "todas") {
       if (subFiltro !== "todas") {
@@ -82,7 +109,7 @@ function CatalogoPage() {
     }
 
     return out;
-  }, [productos, categorias, catFiltro, subFiltro, ocasionFiltro]);
+  }, [productos, categorias, categoriaNombrePorId, queryNorm, catFiltro, subFiltro, ocasionFiltro]);
 
   const { filtrados, orden, setOrden, rango, setRango } = useProductFilters(porCategoria);
 
@@ -157,6 +184,21 @@ function CatalogoPage() {
           ) : null}
         </ProductFiltersBar>
 
+        {/* Indicador de búsqueda activa (?q=) */}
+        {queryParam && (
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E8DDD0] bg-white px-4 py-2.5 text-xs font-body text-[#2C2420]">
+            <span>
+              Resultados para <strong>“{queryParam}”</strong> ({filtrados.length})
+            </span>
+            <Link
+              to="/catalogo"
+              className="text-[11px] uppercase tracking-widest text-[#8A7A6E] underline underline-offset-4 hover:text-[#2C2420]"
+            >
+              Limpiar búsqueda
+            </Link>
+          </div>
+        )}
+
         {/* Grid de productos */}
         {filtrados.length > 0 ? (
           <ProductGrid products={filtrados} tamanoLote={24} />
@@ -164,17 +206,28 @@ function CatalogoPage() {
           <section className="border border-[#E8DDD0] p-8 md:p-16 bg-[#F5EFE6]/40 text-center">
             <p className="font-italic-serif text-rose-accent mb-2">— sin resultados</p>
             <p className="font-body font-light text-[#2C2420]/75 max-w-md mx-auto">
-              No encontramos productos con esos filtros. Prueba con otra combinación o escríbenos
-              para una pieza personalizada.
+              {queryParam
+                ? `No encontramos arreglos para “${queryParam}”. Prueba con otro nombre o flor, o consulta por un diseño personalizado.`
+                : "No encontramos productos con esos filtros. Prueba con otra combinación o escríbenos para una pieza personalizada."}
             </p>
-            <a
-              href={`https://wa.me/${(config?.whatsapp ?? "+51 999 600 482").replace(/\D/g, "")}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-6 inline-block h-12 px-8 bg-[#2C2420] text-white text-[11px] tracking-widest uppercase font-body font-light leading-[3rem]"
-            >
-              Consultar por WhatsApp
-            </a>
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+              {queryParam && (
+                <Link
+                  to="/catalogo"
+                  className="inline-block h-12 px-8 border border-[#2C2420] text-[#2C2420] text-[11px] tracking-widest uppercase font-body font-medium leading-[3rem] hover:bg-[#2C2420] hover:text-white transition-colors"
+                >
+                  Ver todo el catálogo
+                </Link>
+              )}
+              <a
+                href={`https://wa.me/${(config?.whatsapp ?? "+51 999 600 482").replace(/\D/g, "")}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-block h-12 px-8 bg-[#2C2420] text-white text-[11px] tracking-widest uppercase font-body font-light leading-[3rem]"
+              >
+                Consultar por WhatsApp
+              </a>
+            </div>
           </section>
         )}
       </main>

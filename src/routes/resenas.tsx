@@ -78,7 +78,7 @@ function ResenasPage() {
                   data-testid="google-summary"
                 >
                   <Star className="w-4 h-4 fill-[#E0A96D] text-[#E0A96D]" />
-                  <span>{googleSummary}</span>
+                  <span>{googleSummary.replace(/^★\s*/, "")}</span>
                 </div>
               )}
 

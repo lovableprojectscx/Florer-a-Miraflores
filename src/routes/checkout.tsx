@@ -418,7 +418,8 @@ function CheckoutPage() {
             </button>
 
             <p className="text-center font-body text-xs text-[#8A7A6E]">
-              Tus datos están protegidos. Pago 100% seguro.
+              Tus datos están protegidos. Coordinarás tu pago (Yape, Plin, transferencia o tarjeta)
+              directamente por WhatsApp.
             </p>
           </form>
 

@@ -135,7 +135,7 @@ test.describe("Problema 4 — Tarjetas de producto 1:1 y carrusel de borde a bor
     }
   });
 
-  test("Celular 390: se ven 2 tarjetas completas y parte de la tercera, foto 1:1", async ({
+  test("Celular 390: tarjeta protagonista más grande (72vw) y parte de la segunda, foto 1:1", async ({
     page,
   }, testInfo) => {
     test.skip(
@@ -151,26 +151,22 @@ test.describe("Problema 4 — Tarjetas de producto 1:1 y carrusel de borde a bor
 
     const cards = novedades.locator("article");
     const count = await cards.count();
-    expect(count).toBeGreaterThanOrEqual(3);
+    expect(count).toBeGreaterThanOrEqual(2);
 
     const card1 = await cards.nth(0).boundingBox();
     const card2 = await cards.nth(1).boundingBox();
-    const card3 = await cards.nth(2).boundingBox();
 
     expect(card1).not.toBeNull();
     expect(card2).not.toBeNull();
-    expect(card3).not.toBeNull();
 
-    // Primera tarjeta a <= 16px
+    // Primera tarjeta a <= 16px y protagonista >= 260px
     expect(card1!.x).toBeLessThanOrEqual(16);
-
-    // Tarjeta 1 y 2 totalmente dentro del viewport (390px)
+    expect(card1!.width).toBeGreaterThanOrEqual(260);
     expect(card1!.x + card1!.width).toBeLessThanOrEqual(390);
-    expect(card2!.x + card2!.width).toBeLessThanOrEqual(390);
 
-    // Tarjeta 3 empieza dentro pero se corta en el borde derecho
-    expect(card3!.x).toBeLessThan(390);
-    expect(card3!.x + card3!.width).toBeGreaterThan(390);
+    // Segunda tarjeta empieza dentro (asoma) pero se corta en el borde derecho
+    expect(card2!.x).toBeLessThan(390);
+    expect(card2!.x + card2!.width).toBeGreaterThan(390);
 
     // Foto 1:1
     const img1 = cards.nth(0).locator("img").first();

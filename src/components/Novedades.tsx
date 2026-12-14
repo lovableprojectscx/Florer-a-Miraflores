@@ -162,7 +162,7 @@ function ProductCard({ producto }: { producto: ProductoRow }) {
   const srcSet = imagenSrcSet(imgSrc);
 
   return (
-    <article className="group flex-shrink-0 w-[calc((100vw-32px)/2.2)] sm:w-[calc((100vw-32px)/2.6)] md:w-[calc((100vw-32px)/3.2)] lg:w-[calc((100vw-32px)/4.2)] select-none flex flex-col justify-between bg-[#F7F7F7] overflow-hidden transition-all duration-300 hover:shadow-md rounded-lg border border-[#E8DDD0]/50">
+    <article className="group flex-shrink-0 w-[72vw] max-w-[290px] sm:max-w-none sm:w-[calc((100vw-32px)/2.6)] md:w-[calc((100vw-32px)/3.2)] lg:w-[calc((100vw-32px)/4.2)] select-none flex flex-col justify-between bg-[#F7F7F7] overflow-hidden transition-all duration-300 hover:shadow-md rounded-lg border border-[#E8DDD0]/50">
       <Link
         to="/producto/$id"
         params={{ id: `${slugify(producto.nombre)}-${producto.id}` }}
@@ -175,7 +175,7 @@ function ProductCard({ producto }: { producto: ProductoRow }) {
             fallbackUrl={imgSrc}
             anchoMiniatura={480}
             anchosMiniatura={[480, 960]}
-            sizes="(min-width: 1280px) 280px, (min-width: 1024px) 260px, (min-width: 768px) 30vw, 45vw"
+            sizes="(min-width: 1280px) 280px, (min-width: 1024px) 260px, (min-width: 768px) 30vw, 72vw"
             alt={producto.nombre}
             loading="lazy"
             style={

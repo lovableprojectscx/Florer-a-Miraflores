@@ -42,8 +42,10 @@ export function Header({ categorias, config }: Props) {
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!searchQuery.trim()) return;
-    window.location.href = `/catalogo`;
+    const trimmed = searchQuery.trim();
+    if (!trimmed) return;
+    setSearchOpen(false);
+    window.location.href = `/catalogo?q=${encodeURIComponent(trimmed)}`;
   };
 
   return (
@@ -158,9 +160,15 @@ export function Header({ categorias, config }: Props) {
       {/* Desktop Nav (Bottom Tier) */}
       <nav className="hidden lg:block border-t border-[#E8DDD0]/60 bg-[#FFFFFF]">
         <ul className="max-w-[1440px] mx-auto px-4 lg:px-5 xl:px-6 flex flex-wrap gap-x-3.5 lg:gap-x-4 xl:gap-x-5 2xl:gap-x-6 gap-y-1.5 justify-center items-center py-2.5 min-h-12 text-[10.5px] lg:text-[11px] xl:text-[11.5px] 2xl:text-[12px] tracking-[0.04em] xl:tracking-[0.06em] uppercase font-body font-light">
-          {padresDesktop.map((c) => {
+          {padresDesktop.map((c, idx) => {
             const hijas = (hijasMap[c.id] ?? []).filter((s) => s.mostrar_en_menu !== false);
             const hasSub = hijas.length > 0;
+            const dropdownAlignClass =
+              idx <= 1
+                ? "left-0"
+                : idx >= padresDesktop.length - 2
+                  ? "right-0"
+                  : "left-1/2 -translate-x-1/2";
 
             return (
               <li
@@ -183,7 +191,9 @@ export function Header({ categorias, config }: Props) {
 
                 {/* Dropdown for subcategories */}
                 {hasSub && hoveredCat === c.id && (
-                  <div className="absolute top-full left-1/2 -translate-x-1/2 min-w-[210px] bg-white border border-[#E8DDD0] shadow-xl py-2 z-50 animate-fadeIn rounded-sm">
+                  <div
+                    className={`absolute top-full ${dropdownAlignClass} min-w-[210px] bg-white border border-[#E8DDD0] shadow-xl py-2 z-50 animate-fadeIn rounded-sm`}
+                  >
                     {hijas.map((sub) => (
                       <Link
                         key={sub.id}

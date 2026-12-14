@@ -566,7 +566,15 @@ no mayor a quince (15) días hábiles improrrogables.
               <form onSubmit={handleSubmit} className="mt-8 space-y-10">
                 <Fieldset title="1. Identificación del consumidor">
                   <Field label="Nombre completo" name="nombre" required />
-                  <Field label="DNI / CE" name="documento" required />
+                  <Field
+                    label="DNI / CE"
+                    name="documento"
+                    required
+                    minLength={6}
+                    maxLength={20}
+                    pattern="[A-Za-z0-9\-]{6,20}"
+                    title="Ingresa tu DNI (8 dígitos), Carné de Extranjería o Pasaporte (mínimo 6 caracteres)"
+                  />
                   <Field label="Domicilio" name="domicilio" />
                   <Field label="Correo electrónico" name="email" type="email" required />
                   <Field label="Teléfono" name="telefono" type="tel" required />
@@ -632,12 +640,20 @@ function Field({
   type = "text",
   required,
   textarea,
+  minLength,
+  maxLength,
+  pattern,
+  title,
 }: {
   label: string;
   name: string;
   type?: string;
   required?: boolean;
   textarea?: boolean;
+  minLength?: number;
+  maxLength?: number;
+  pattern?: string;
+  title?: string;
 }) {
   const cls =
     "w-full bg-transparent border-b border-foreground/25 focus:border-rose-accent outline-none py-2 font-body font-light text-foreground placeholder:text-muted-foreground/60 transition-colors";
@@ -649,7 +665,16 @@ function Field({
       {textarea ? (
         <textarea name={name} required={required} rows={3} className={cls + " resize-none mt-2"} />
       ) : (
-        <input name={name} type={type} required={required} className={cls + " mt-2"} />
+        <input
+          name={name}
+          type={type}
+          required={required}
+          minLength={minLength}
+          maxLength={maxLength}
+          pattern={pattern}
+          title={title}
+          className={cls + " mt-2"}
+        />
       )}
     </label>
   );
