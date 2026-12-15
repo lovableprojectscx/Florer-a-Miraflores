@@ -14,9 +14,9 @@ describe("whatsapp-pedido helpers", () => {
   ];
 
   it("normaliza el número de WhatsApp y usa fallback por defecto", () => {
-    expect(formatWhatsappPhone("+51 999 600 482")).toBe("51999600482");
-    expect(formatWhatsappPhone(null)).toBe("51999600482");
-    expect(formatWhatsappPhone("")).toBe("51999600482");
+    expect(formatWhatsappPhone("+51 939 777 654")).toBe("51939777654");
+    expect(formatWhatsappPhone(null)).toBe("51939777654");
+    expect(formatWhatsappPhone("")).toBe("51939777654");
   });
 
   it("arma el mensaje y URL del carrito con productos y subtotal", () => {
@@ -73,7 +73,7 @@ describe("whatsapp-pedido helpers", () => {
       total: 335,
     });
 
-    expect(url).toContain("https://wa.me/51999600482?text=");
+    expect(url).toContain("https://wa.me/51939777654?text=");
     expect(decodeURIComponent(url)).toContain("FM-123456");
   });
 });

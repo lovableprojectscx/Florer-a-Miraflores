@@ -73,7 +73,7 @@ function CambiosDevolucionesPage() {
                 <strong className="font-semibold text-[#2C2420]">
                   dentro de las 2 horas siguientes a la entrega
                 </strong>
-                , por WhatsApp (+51 999 600 482), enviando{" "}
+                , por WhatsApp (+51 939 777 654), enviando{" "}
                 <strong className="font-semibold text-[#2C2420]">
                   foto o video del arreglo tal como llegó
                 </strong>

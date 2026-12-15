@@ -67,7 +67,7 @@ function ConfirmacionPage() {
     }
   }, [numero]);
 
-  const whatsapp = config?.whatsapp ?? "+51 999 600 482";
+  const whatsapp = config?.whatsapp ?? "+51 939 777 654";
   const whatsappMsg = encodeURIComponent(`Hola, mi pedido es ${numero}`);
   const whatsappUrl = pedidoResumen
     ? buildWhatsappPedidoUrl({ ...pedidoResumen, whatsapp })

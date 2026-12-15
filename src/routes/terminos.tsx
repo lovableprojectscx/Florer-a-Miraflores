@@ -70,7 +70,7 @@ function TerminosPage() {
                 exclusivamente en línea en Lima, Perú. No contamos con tienda física.
               </p>
               <p>
-                Contacto: pedidos@floreriamiraflores.com · WhatsApp +51 999 600 482 · Atención de
+                Contacto: pedidos@floreriamiraflores.com · WhatsApp +51 939 777 654 · Atención de
                 9:00 a. m. a 9:00 p. m., todos los días.
               </p>
             </section>

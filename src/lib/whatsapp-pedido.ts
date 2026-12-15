@@ -11,7 +11,7 @@ import type { CartItem } from "@/store/cart";
  */
 export const TEMPORAL_WHATSAPP_CHECKOUT = true;
 
-const DEFAULT_WHATSAPP = "+51 999 600 482";
+const DEFAULT_WHATSAPP = "+51 939 777 654";
 
 const FRANJA_HORARIA_LABEL: Record<string, string> = {
   manana: "Mañana (9 am – 12 pm)",
@@ -21,7 +21,7 @@ const FRANJA_HORARIA_LABEL: Record<string, string> = {
 
 export function formatWhatsappPhone(raw?: string | null): string {
   const digits = (raw || DEFAULT_WHATSAPP).replace(/\D/g, "");
-  return digits || "51999600482";
+  return digits || "51939777654";
 }
 
 function formatCartItemsLines(items: CartItem[]): string {

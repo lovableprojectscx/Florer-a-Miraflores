@@ -176,7 +176,7 @@ function PopupModalInner({ popup, config }: Props) {
     }
   };
 
-  const floristPhone = (config?.whatsapp ?? "+51 999 600 482").replace(/\D/g, "");
+  const floristPhone = (config?.whatsapp ?? "+51 939 777 654").replace(/\D/g, "");
   const waHelpMessage = encodeURIComponent(
     "Hola Florería Miraflores! Deseo recibir novedades y promociones por WhatsApp.",
   );

@@ -149,7 +149,7 @@ describe("crearPedido", () => {
       });
 
     await expect(crearPedido(sampleInput)).rejects.toThrow(
-      /No pudimos generar un número de pedido único tras 3 intentos.*WhatsApp.*\+51 999 600 482/,
+      /No pudimos generar un número de pedido único tras 3 intentos.*WhatsApp.*\+51 939 777 654/,
     );
     expect(insertMock).toHaveBeenCalledTimes(3);
   });

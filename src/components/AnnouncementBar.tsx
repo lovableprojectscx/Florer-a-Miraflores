@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 const FALLBACK_MESSAGES = [
   "Pide hasta las 6 PM y recibelo el mismo dia!",
   "Delivery en Miraflores, Surco, Barranco, Lince y San Isidro",
-  "Consulta por WhatsApp +51 999 600 482",
+  "Consulta por WhatsApp +51 939 777 654",
 ];
 
 interface Props {

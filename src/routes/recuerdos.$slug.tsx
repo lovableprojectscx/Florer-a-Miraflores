@@ -133,7 +133,7 @@ function RecuerdoDetailPage() {
     siteUrl: CANONICAL_SITE_URL,
   });
 
-  const whatsappNum = (config?.whatsapp ?? "+51 999 600 482").replace(/\D/g, "");
+  const whatsappNum = (config?.whatsapp ?? "+51 939 777 654").replace(/\D/g, "");
   const whatsappUrl = `https://wa.me/${whatsappNum}?text=${encodeURIComponent(whatsappMsg)}`;
 
   return (

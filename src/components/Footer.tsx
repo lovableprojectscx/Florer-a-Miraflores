@@ -25,7 +25,7 @@ function esUrlValida(url?: string | null): boolean {
 }
 
 export function Footer({ config }: Props) {
-  const whatsapp = config?.whatsapp ?? "+51 999 600 482";
+  const whatsapp = config?.whatsapp ?? "+51 939 777 654";
   const correo = config?.correo ?? "pedidos@floreriamiraflores.com";
   const horario = config?.horario ?? "Lunes a Domingo, 8:00 am a 8:00 pm";
   const instagram = esUrlValida(config?.instagram_url)

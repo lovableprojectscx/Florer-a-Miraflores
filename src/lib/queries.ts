@@ -824,7 +824,7 @@ export async function crearPedido(input: CrearPedidoInput): Promise<string> {
 
   // Si tras 3 intentos seguidos persiste colisión de clave única:
   throw new Error(
-    "No pudimos generar un número de pedido único tras 3 intentos. Por favor contáctanos por WhatsApp al +51 999 600 482 para registrar tu pedido directamente.",
+    "No pudimos generar un número de pedido único tras 3 intentos. Por favor contáctanos por WhatsApp al +51 939 777 654 para registrar tu pedido directamente.",
   );
 }
 

@@ -31,7 +31,7 @@ export function Novias() {
               de anticipación.
             </p>
             <a
-              href="https://wa.me/51999999999"
+              href="https://wa.me/51939777654"
               className="mt-6 inline-flex items-center justify-center h-12 px-8 bg-foreground text-primary-foreground text-[11px] tracking-wider-2 uppercase font-body font-light hover:bg-foreground/90 transition-colors duration-300"
             >
               Reservar asesoría

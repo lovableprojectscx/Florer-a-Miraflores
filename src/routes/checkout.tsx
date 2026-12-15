@@ -647,7 +647,7 @@ function CheckoutPage() {
               href={
                 pedidoResumen
                   ? buildWhatsappPedidoUrl(pedidoResumen)
-                  : `https://wa.me/${(config?.whatsapp ?? "+51 999 600 482").replace(/\D/g, "")}?text=Hola!%20Mi%20pedido%20es%20${numeroPedido}`
+                  : `https://wa.me/${(config?.whatsapp ?? "+51 939 777 654").replace(/\D/g, "")}?text=Hola!%20Mi%20pedido%20es%20${numeroPedido}`
               }
               target="_blank"
               rel="noopener noreferrer"

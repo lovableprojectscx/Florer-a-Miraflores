@@ -180,7 +180,7 @@ function HomePage() {
     "@type": "Florist",
     name: "Florería Miraflores",
     image: "https://floreriamiraflores.com/Logo.webp",
-    telephone: "+51999600482",
+    telephone: "+51939777654",
     url: "https://floreriamiraflores.com",
     priceRange: "S/.",
     address: {

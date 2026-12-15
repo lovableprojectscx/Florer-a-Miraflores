@@ -45,7 +45,7 @@ export const Route = createFileRoute("/nosotros")({
 function NosotrosPage() {
   const { categorias, config } = Route.useLoaderData();
 
-  const floristPhone = (config?.whatsapp ?? "+51 999 600 482").replace(/\D/g, "");
+  const floristPhone = (config?.whatsapp ?? "+51 939 777 654").replace(/\D/g, "");
   const waUrl = `https://wa.me/${floristPhone}?text=${encodeURIComponent(
     "¡Hola Florería Miraflores! Me gustaría consultar por un arreglo floral personalizado 🌸",
   )}`;
