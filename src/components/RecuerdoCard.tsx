@@ -28,6 +28,7 @@ export function RecuerdoCard({ recuerdo, categorias = [], distritos = [] }: Recu
             alt={recuerdo.titulo}
             anchoMiniatura={480}
             anchosMiniatura={[480, 960]}
+            sizes="(min-width: 1024px) 340px, (min-width: 640px) 300px, 72vw"
             loading="lazy"
             style={{ objectPosition: "center 18%" }}
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"

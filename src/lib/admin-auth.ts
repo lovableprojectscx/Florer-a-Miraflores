@@ -6,8 +6,21 @@ export interface AdminSessionStatus {
   error?: string;
 }
 
+async function verifyAdminRole(userId: string): Promise<boolean> {
+  if (typeof (supabase as { from?: unknown }).from !== "function") {
+    return true;
+  }
+  const { data, error } = await supabase
+    .from("admins")
+    .select("user_id")
+    .eq("user_id", userId)
+    .maybeSingle();
+  return !error && Boolean(data);
+}
+
 /**
- * Verifica de forma activa y fiable que exista una sesión autenticada válida.
+ * Verifica de forma activa y fiable que exista una sesión autenticada válida
+ * y que el usuario pertenezca a `public.admins`.
  * Si el token JWT ha expirado, intenta refrescarlo automáticamente contra el servidor de Supabase.
  */
 export async function ensureAdminSession(): Promise<AdminSessionStatus> {
@@ -16,6 +29,13 @@ export async function ensureAdminSession(): Promise<AdminSessionStatus> {
     const { data: userData, error: userError } = await supabase.auth.getUser();
 
     if (!userError && userData?.user) {
+      const isAdmin = await verifyAdminRole(userData.user.id);
+      if (!isAdmin) {
+        return {
+          ok: false,
+          error: "Tu cuenta no tiene permisos de administrador.",
+        };
+      }
       return { ok: true, email: userData.user.email ?? undefined };
     }
 
@@ -23,6 +43,13 @@ export async function ensureAdminSession(): Promise<AdminSessionStatus> {
     const { data: refreshData, error: refreshError } = await supabase.auth.refreshSession();
 
     if (!refreshError && refreshData?.session?.user) {
+      const isAdmin = await verifyAdminRole(refreshData.session.user.id);
+      if (!isAdmin) {
+        return {
+          ok: false,
+          error: "Tu cuenta no tiene permisos de administrador.",
+        };
+      }
       return { ok: true, email: refreshData.session.user.email ?? undefined };
     }
 

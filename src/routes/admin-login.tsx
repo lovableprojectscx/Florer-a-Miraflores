@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/lib/supabase";
+import { ensureAdminSession } from "@/lib/admin-auth";
 import logoImg from "@/assets/logo-miraflores.webp";
 
 export const Route = createFileRoute("/admin-login")({
@@ -19,19 +20,15 @@ function AdminLoginPage() {
   const [loading, setLoading] = useState(false);
   const [checking, setChecking] = useState(true);
 
-  // Si ya hay sesión activa → ir al dashboard
+  // Si ya hay sesión admin verificada → ir al dashboard
   useEffect(() => {
-    supabase.auth
-      .getSession()
-      .then(
-        ({ data: { session } }: { data: { session: { user?: { email?: string } } | null } }) => {
-          if (session) {
-            navigate({ to: "/admin/dashboard" });
-          } else {
-            setChecking(false);
-          }
-        },
-      );
+    ensureAdminSession().then((status) => {
+      if (status.ok) {
+        navigate({ to: "/admin/dashboard" });
+      } else {
+        setChecking(false);
+      }
+    });
   }, [navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -44,10 +41,18 @@ function AdminLoginPage() {
       password,
     });
 
+    if (authError) {
+      setLoading(false);
+      setError("Credenciales incorrectas. Verifica tu email y contraseña.");
+      return;
+    }
+
+    const adminStatus = await ensureAdminSession();
     setLoading(false);
 
-    if (authError) {
-      setError("Credenciales incorrectas. Verifica tu email y contraseña.");
+    if (!adminStatus.ok) {
+      await supabase.auth.signOut().catch(() => {});
+      setError(adminStatus.error ?? "Tu cuenta no tiene permisos de administrador.");
       return;
     }
 

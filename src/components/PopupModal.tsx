@@ -370,7 +370,7 @@ function PopupModalInner({ popup, config }: Props) {
                           href={waHelpUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="w-full h-8 sm:h-9 bg-[#25D366] hover:bg-[#20BD5A] text-white font-body text-[11px] tracking-wider uppercase font-medium rounded-lg shadow-sm transition-all flex items-center justify-center gap-1.5 active:scale-[0.99]"
+                          className="w-full h-8 sm:h-9 bg-[#167A3A] hover:bg-[#126630] text-white font-body text-[11px] tracking-wider uppercase font-medium rounded-lg shadow-sm transition-all flex items-center justify-center gap-1.5 active:scale-[0.99]"
                         >
                           <svg
                             viewBox="0 0 24 24"
@@ -388,7 +388,7 @@ function PopupModalInner({ popup, config }: Props) {
                     <button
                       type="submit"
                       disabled={isSubmitting}
-                      className="w-full h-9 sm:h-10 bg-gradient-to-r from-[#C4848A] to-[#B76E79] hover:opacity-95 text-white font-body text-[11px] sm:text-xs tracking-widest uppercase font-medium rounded-xl shadow-md shadow-[#C4848A]/25 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 active:scale-[0.99] mt-1"
+                      className="w-full h-9 sm:h-10 bg-[#9B4850] hover:bg-[#82383F] text-white font-body text-[11px] sm:text-xs tracking-widest uppercase font-medium rounded-xl shadow-md shadow-[#9B4850]/25 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 active:scale-[0.99] mt-1"
                     >
                       {isSubmitting ? (
                         <>

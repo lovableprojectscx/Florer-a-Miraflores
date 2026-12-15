@@ -156,7 +156,8 @@ export function generateRecuerdoSchema({
   siteUrl?: string;
 }) {
   const url = `${siteUrl.replace(/\/$/, "")}/recuerdos/${recuerdo.slug}`;
-  const imageUrl = recuerdo.imagen_portada_url || `${siteUrl}/brand/logo.png`;
+  const fallbackLogoUrl = `${siteUrl.replace(/\/$/, "")}/android-chrome-512x512.png`;
+  const imageUrl = recuerdo.imagen_portada_url || fallbackLogoUrl;
 
   return {
     "@context": "https://schema.org",
@@ -176,7 +177,7 @@ export function generateRecuerdoSchema({
       name: "Florería Miraflores",
       logo: {
         "@type": "ImageObject",
-        url: `${siteUrl}/brand/logo.png`,
+        url: fallbackLogoUrl,
       },
     },
     mainEntityOfPage: {

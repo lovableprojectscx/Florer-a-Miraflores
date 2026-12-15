@@ -129,9 +129,9 @@ export function CategoryShowcase({ colecciones }: Props) {
                   />
                 </picture>
 
-                {/* Degradado suave SOLO en el tercio inferior (de negro ~55% abajo a transparente) */}
+                {/* Degradado inferior para legibilidad WCAG AA sobre fotografías claras */}
                 <div
-                  className="absolute inset-x-0 bottom-0 h-[45%] bg-gradient-to-t from-black/60 via-black/25 to-transparent pointer-events-none"
+                  className="absolute inset-x-0 bottom-0 h-[55%] bg-gradient-to-t from-black/80 via-black/40 to-transparent pointer-events-none"
                   aria-hidden="true"
                 />
 

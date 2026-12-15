@@ -108,3 +108,52 @@ export function safeJsonLd(data: unknown): string {
     .replace(/>/g, "\\u003e")
     .replace(/&/g, "\\u0026");
 }
+
+/**
+ * Escapa caracteres HTML especiales para prevenir XSS en plantillas HTML impresas.
+ */
+export function escapeHtml(value: unknown): string {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/**
+ * Neutraliza fórmulas CSV (=, +, -, @, tab, CR) para prevenir CWE-1236 al abrir en Excel.
+ */
+export function sanitizeCsvCell(value: unknown): string {
+  const str = String(value ?? "").replace(/"/g, '""');
+  if (/^[=+\-@\t\r]/.test(str)) {
+    return `"'${str}"`;
+  }
+  return `"${str}"`;
+}
+
+/**
+ * Formatea una fecha en zona horaria America/Lima (DD/MM/YYYY) de forma determinística
+ * entre SSR (Node UTC) y navegador cliente para evitar errores de hidratación React #418.
+ */
+export function formatLimaDate(dateInput: Date | string = new Date()): string {
+  const date = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  if (isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("es-PE", {
+    timeZone: "America/Lima",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).format(date);
+}
+
+/**
+ * Recorta descripciones largas (y remueve sufijos repetitivos de palabras clave) a <= maxLen chars.
+ */
+export function truncateMetaDescription(text: string | null | undefined, maxLen = 158): string {
+  const clean = (text ?? "").replace(/\s+/g, " ").trim();
+  if (clean.length <= maxLen) return clean;
+  const sliced = clean.slice(0, maxLen - 1);
+  const lastSpace = sliced.lastIndexOf(" ");
+  return `${(lastSpace > 80 ? sliced.slice(0, lastSpace) : sliced).trimEnd()}…`;
+}

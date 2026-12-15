@@ -19,6 +19,8 @@ import { ProductGrid } from "@/components/ProductGrid";
 import { ResponsiveImage } from "@/components/ResponsiveImage";
 import { useCartStore } from "@/store/cart";
 import { getRecuerdoPorSlug, getCategorias, getConfig } from "@/lib/queries";
+import { imagenUrl } from "@/lib/image-utils";
+import { safeJsonLd, truncateMetaDescription } from "@/lib/utils";
 import {
   formatRecuerdoDate,
   construirMensajeWhatsAppRecuerdo,
@@ -53,11 +55,16 @@ export const Route = createFileRoute("/recuerdos/$slug")({
     const { recuerdo, distrito } = loaderData;
     const pageTitle =
       recuerdo.meta_title?.trim() ||
-      `${recuerdo.titulo} ${distrito ? `en ${distrito.nombre}` : ""} | Florería Miraflores`;
-    const pageDesc =
+      `${recuerdo.titulo}${distrito ? ` en ${distrito.nombre}` : ""} | Florería Miraflores`;
+    const pageDesc = truncateMetaDescription(
       recuerdo.meta_description?.trim() ||
-      recuerdo.resumen?.trim() ||
-      `Mira esta entrega de flores real: "${recuerdo.titulo}". Arreglos florales frescos en Lima.`;
+        recuerdo.resumen?.trim() ||
+        `Mira esta entrega de flores real: "${recuerdo.titulo}". Arreglos florales frescos en Lima.`,
+      158,
+    );
+    const rawImg = recuerdo.imagen_portada_url;
+    const ogImg = rawImg ? imagenUrl(rawImg, 960) : "https://floreriamiraflores.com/og-share.jpg";
+    const ogType = ogImg.endsWith(".webp") ? "image/webp" : "image/jpeg";
 
     return {
       meta: [
@@ -65,10 +72,14 @@ export const Route = createFileRoute("/recuerdos/$slug")({
         { name: "description", content: pageDesc },
         { property: "og:title", content: pageTitle },
         { property: "og:description", content: pageDesc },
-        ...(recuerdo.imagen_portada_url
-          ? [{ property: "og:image", content: recuerdo.imagen_portada_url }]
-          : []),
+        { property: "og:image", content: ogImg },
+        { property: "og:image:secure_url", content: ogImg },
+        { property: "og:image:type", content: ogType },
+        { property: "og:image:alt", content: recuerdo.titulo },
         { property: "og:type", content: "article" },
+        { name: "twitter:title", content: pageTitle },
+        { name: "twitter:description", content: pageDesc },
+        { name: "twitter:image", content: ogImg },
       ],
     };
   },
@@ -131,10 +142,7 @@ function RecuerdoDetailPage() {
       <Header categorias={categorias} config={config} />
 
       {/* Marcado estructurado Schema.org */}
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-      />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
 
       <main className="flex-1 max-w-[1340px] w-full mx-auto px-4 sm:px-6 lg:px-12 pt-4 md:pt-6 pb-20">
         {/* Navegación y retorno */}

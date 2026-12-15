@@ -33,16 +33,19 @@ export const Route = createFileRoute("/catalogo")({
     ]);
     return { productos, categorias, config };
   },
-  head: () => ({
-    meta: [
-      { title: "Catálogo | Florería Miraflores" },
-      {
-        name: "description",
-        content:
-          "Explora el catálogo completo de Florería Miraflores. Filtra por categoría, ocasión y precio. Delivery en Miraflores, Surco, Barranco, Lince y San Isidro.",
-      },
-    ],
-  }),
+  head: () => {
+    const title = "Catálogo | Florería Miraflores";
+    const description =
+      "Explora el catálogo completo de Florería Miraflores. Filtra por categoría, ocasión y precio. Delivery en Miraflores, Surco, Barranco, Lince y San Isidro.";
+    return {
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+      ],
+    };
+  },
   errorComponent: ({ error }) => (
     <div className="min-h-screen flex flex-col items-center justify-center p-8 text-center">
       <h1 className="font-display text-3xl mb-2 text-[#2C2420]">Algo salió mal</h1>

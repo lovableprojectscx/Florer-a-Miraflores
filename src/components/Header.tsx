@@ -57,6 +57,7 @@ export function Header({ categorias, config }: Props) {
             <Search className="h-5 w-5 text-[#8A7A6E]" strokeWidth={1.5} />
             <input
               type="text"
+              aria-label="Buscar arreglos florales"
               placeholder="Buscar ramos, flores, ocasiones..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}

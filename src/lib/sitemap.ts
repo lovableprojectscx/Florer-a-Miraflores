@@ -1,5 +1,5 @@
 import { supabase } from "@/lib/supabase";
-import { slugify } from "@/lib/utils";
+import { escapeHtml, slugify } from "@/lib/utils";
 import type { CategoriaRow, ProductoRow } from "@/types/database";
 
 const BASE_URL = "https://floreriamiraflores.com";
@@ -141,8 +141,8 @@ export async function generateSitemapXml(): Promise<string> {
 ${urls
   .map(
     (u) => `  <url>
-    <loc>${u.loc}</loc>
-    <lastmod>${u.lastmod}</lastmod>
+    <loc>${escapeHtml(u.loc)}</loc>
+    <lastmod>${escapeHtml(u.lastmod)}</lastmod>
   </url>`,
   )
   .join("\n")}

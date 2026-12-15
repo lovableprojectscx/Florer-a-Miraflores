@@ -7,6 +7,7 @@ import { Footer } from "@/components/Footer";
 import { WhatsappFab } from "@/components/WhatsappFab";
 import { getCategorias, getConfig } from "@/lib/queries";
 import { supabase } from "@/lib/supabase";
+import { escapeHtml, formatLimaDate } from "@/lib/utils";
 import { CheckCircle2, Download, Printer, Loader2 } from "lucide-react";
 
 export const Route = createFileRoute("/libro-de-reclamaciones")({
@@ -17,16 +18,19 @@ export const Route = createFileRoute("/libro-de-reclamaciones")({
     ]);
     return { categorias, config };
   },
-  head: () => ({
-    meta: [
-      { title: "Libro de Reclamaciones | Florería Miraflores" },
-      {
-        name: "description",
-        content:
-          "Registra tu queja o reclamo conforme al Código de Protección y Defensa del Consumidor del Perú. Te responderemos en un plazo máximo de 15 días hábiles.",
-      },
-    ],
-  }),
+  head: () => {
+    const title = "Libro de Reclamaciones | Florería Miraflores";
+    const description =
+      "Registra tu queja o reclamo conforme al Código de Protección y Defensa del Consumidor del Perú. Te responderemos en un plazo máximo de 15 días hábiles.";
+    return {
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+      ],
+    };
+  },
   component: LibroReclamaciones,
 });
 
@@ -62,10 +66,25 @@ function LibroReclamaciones() {
       return;
     }
 
+    const safeNumero = escapeHtml(String(data.numero).padStart(6, "0"));
+    const safeFecha = escapeHtml(data.fecha);
+    const safeNombre = escapeHtml(data.nombre);
+    const safeDocumento = escapeHtml(data.documento);
+    const safeTelefono = escapeHtml(data.telefono);
+    const safeEmail = escapeHtml(data.email);
+    const safeDomicilio = escapeHtml(data.domicilio || "—");
+    const safeTutor = data.tutor ? escapeHtml(data.tutor) : "";
+    const safeTipo = escapeHtml(data.tipo);
+    const safeMonto = escapeHtml(data.monto);
+    const safeDescripcion = escapeHtml(data.descripcion || "—");
+    const safeMotivo = escapeHtml(data.motivo);
+    const safeDetalle = escapeHtml(data.detalle);
+    const safePedido = escapeHtml(data.pedido);
+
     const renderSheet = (copyLabel: string) => `
       <div class="container" style="position: relative;">
         <div style="position: absolute; right: 0; top: -10px; font-size: 10px; font-weight: bold; color: #C4956A; border: 1px solid #C4956A; padding: 4px 10px; text-transform: uppercase; letter-spacing: 1px; font-family: sans-serif;">
-          ${copyLabel}
+          ${escapeHtml(copyLabel)}
         </div>
         
         <table class="header-table">
@@ -76,8 +95,8 @@ function LibroReclamaciones() {
             <td>
               <div class="doc-title">LIBRO DE RECLAMACIONES</div>
               <div class="doc-info">
-                <strong>Hoja N° ${String(data.numero).padStart(6, "0")}</strong><br>
-                Fecha: ${data.fecha}
+                <strong>Hoja N° ${safeNumero}</strong><br>
+                Fecha: ${safeFecha}
               </div>
             </td>
           </tr>
@@ -91,30 +110,30 @@ function LibroReclamaciones() {
         <div class="info-grid">
           <div class="info-item full-width">
             <div class="info-label">Nombre completo</div>
-            <div class="info-value">${data.nombre}</div>
+            <div class="info-value">${safeNombre}</div>
           </div>
           <div class="info-item">
             <div class="info-label">DNI / CE</div>
-            <div class="info-value">${data.documento}</div>
+            <div class="info-value">${safeDocumento}</div>
           </div>
           <div class="info-item">
             <div class="info-label">Teléfono</div>
-            <div class="info-value">${data.telefono}</div>
+            <div class="info-value">${safeTelefono}</div>
           </div>
           <div class="info-item full-width">
             <div class="info-label">Correo electrónico</div>
-            <div class="info-value">${data.email}</div>
+            <div class="info-value">${safeEmail}</div>
           </div>
           <div class="info-item full-width">
             <div class="info-label">Domicilio</div>
-            <div class="info-value">${data.domicilio || "—"}</div>
+            <div class="info-value">${safeDomicilio}</div>
           </div>
           ${
-            data.tutor
+            safeTutor
               ? `
           <div class="info-item full-width">
             <div class="info-label">Padre / Madre o Tutor (si es menor de edad)</div>
-            <div class="info-value">${data.tutor}</div>
+            <div class="info-value">${safeTutor}</div>
           </div>
           `
               : ""
@@ -125,15 +144,15 @@ function LibroReclamaciones() {
         <div class="info-grid">
           <div class="info-item">
             <div class="info-label">Tipo de bien</div>
-            <div class="info-value">${data.tipo}</div>
+            <div class="info-value">${safeTipo}</div>
           </div>
           <div class="info-item">
             <div class="info-label">Monto reclamado</div>
-            <div class="info-value">${data.monto}</div>
+            <div class="info-value">${safeMonto}</div>
           </div>
           <div class="info-item full-width">
             <div class="info-label">Descripción del producto o servicio</div>
-            <div class="description-block">${data.descripcion || "—"}</div>
+            <div class="description-block">${safeDescripcion}</div>
           </div>
         </div>
         
@@ -141,15 +160,15 @@ function LibroReclamaciones() {
         <div class="info-grid">
           <div class="info-item full-width">
             <div class="info-label">Tipo de acción</div>
-            <div class="info-value">${data.motivo}</div>
+            <div class="info-value">${safeMotivo}</div>
           </div>
           <div class="info-item full-width">
             <div class="info-label">Detalle del reclamo o queja</div>
-            <div class="description-block">${data.detalle}</div>
+            <div class="description-block">${safeDetalle}</div>
           </div>
           <div class="info-item full-width">
             <div class="info-label">Pedido concreto del consumidor</div>
-            <div class="description-block">${data.pedido}</div>
+            <div class="description-block">${safePedido}</div>
           </div>
         </div>
         
@@ -166,11 +185,12 @@ function LibroReclamaciones() {
       </div>
     `;
 
+    printWindow.opener = null;
     printWindow.document.write(`
       <!DOCTYPE html>
       <html>
       <head>
-        <title>Hoja de Reclamacion N° ${String(data.numero).padStart(6, "0")}</title>
+        <title>Hoja de Reclamacion N° ${safeNumero}</title>
         <style>
           body {
             font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
@@ -394,29 +414,27 @@ no mayor a quince (15) días hábiles improrrogables.
 
     try {
       const { data, error: insertError } = await supabase
-        .from("reclamaciones")
-        .insert({
-          nombre,
-          documento,
-          domicilio,
-          email,
-          telefono,
-          tutor,
-          tipo,
-          monto,
-          descripcion,
-          motivo,
-          detalle,
-          pedido,
+        .rpc("registrar_reclamacion", {
+          p_nombre: nombre,
+          p_documento: documento,
+          p_domicilio: domicilio,
+          p_email: email,
+          p_telefono: telefono,
+          p_tutor: tutor,
+          p_tipo: tipo,
+          p_monto: monto,
+          p_descripcion: descripcion,
+          p_motivo: motivo,
+          p_detalle: detalle,
+          p_pedido: pedido,
         })
-        .select("numero, fecha")
         .single();
 
       if (insertError) throw new Error(insertError.message);
 
       const newClaim = {
         numero: data.numero,
-        fecha: new Date(data.fecha).toLocaleDateString("es-PE"),
+        fecha: formatLimaDate(data.fecha),
         nombre,
         documento,
         domicilio,
@@ -466,7 +484,7 @@ no mayor a quince (15) días hábiles improrrogables.
           <div className="mt-8 border border-foreground/15 bg-ivory p-8 md:p-12">
             <div className="flex items-center justify-between flex-wrap gap-4 pb-6 border-b border-foreground/15">
               <div>
-                <p className="font-italic-serif text-rose-accent text-base">
+                <p className="font-italic-serif text-[#9B4850] text-base">
                   — conforme a Ley N° 29571
                 </p>
                 <h1 className="font-display text-3xl md:text-5xl text-foreground mt-1">
@@ -476,7 +494,7 @@ no mayor a quince (15) días hábiles improrrogables.
                   Antes de presentar un reclamo, puedes revisar nuestra{" "}
                   <Link
                     to="/cambios-y-devoluciones"
-                    className="text-[#2C2420] underline underline-offset-2 hover:text-[#C4848A]"
+                    className="text-[#2C2420] underline underline-offset-2 hover:text-[#9B4850]"
                   >
                     Política de cambios y devoluciones
                   </Link>
@@ -489,9 +507,7 @@ no mayor a quince (15) días hábiles improrrogables.
                     ? `Hoja N° ${String(claimData.numero).padStart(6, "0")}`
                     : "Hoja N° ___"}
                 </p>
-                <p className="mt-1">
-                  Fecha: {claimData ? claimData.fecha : new Date().toLocaleDateString("es-PE")}
-                </p>
+                <p className="mt-1">Fecha: {claimData ? claimData.fecha : formatLimaDate()}</p>
               </div>
             </div>
 
@@ -565,7 +581,7 @@ no mayor a quince (15) días hábiles improrrogables.
             ) : (
               <form onSubmit={handleSubmit} className="mt-8 space-y-10">
                 <Fieldset title="1. Identificación del consumidor">
-                  <Field label="Nombre completo" name="nombre" required />
+                  <Field label="Nombre completo" name="nombre" maxLength={150} required />
                   <Field
                     label="DNI / CE"
                     name="documento"
@@ -575,16 +591,27 @@ no mayor a quince (15) días hábiles improrrogables.
                     pattern="[A-Za-z0-9\-]{6,20}"
                     title="Ingresa tu DNI (8 dígitos), Carné de Extranjería o Pasaporte (mínimo 6 caracteres)"
                   />
-                  <Field label="Domicilio" name="domicilio" />
-                  <Field label="Correo electrónico" name="email" type="email" required />
-                  <Field label="Teléfono" name="telefono" type="tel" required />
-                  <Field label="Padre o madre (si es menor de edad)" name="tutor" />
+                  <Field label="Domicilio" name="domicilio" maxLength={300} />
+                  <Field
+                    label="Correo electrónico"
+                    name="email"
+                    type="email"
+                    maxLength={150}
+                    required
+                  />
+                  <Field label="Teléfono" name="telefono" type="tel" maxLength={30} required />
+                  <Field label="Padre o madre (si es menor de edad)" name="tutor" maxLength={150} />
                 </Fieldset>
 
                 <Fieldset title="2. Identificación del bien contratado">
                   <Radio name="tipo" options={["Producto", "Servicio"]} />
                   <Field label="Monto reclamado (S/.)" name="monto" type="number" />
-                  <Field label="Descripción del producto o servicio" name="descripcion" textarea />
+                  <Field
+                    label="Descripción del producto o servicio"
+                    name="descripcion"
+                    maxLength={1500}
+                    textarea
+                  />
                 </Fieldset>
 
                 <Fieldset title="3. Detalle de la reclamación">
@@ -595,8 +622,20 @@ no mayor a quince (15) días hábiles improrrogables.
                       "Queja (malestar respecto a la atención)",
                     ]}
                   />
-                  <Field label="Detalle de tu reclamo o queja" name="detalle" textarea required />
-                  <Field label="Pedido del consumidor" name="pedido" textarea required />
+                  <Field
+                    label="Detalle de tu reclamo o queja"
+                    name="detalle"
+                    maxLength={2000}
+                    textarea
+                    required
+                  />
+                  <Field
+                    label="Pedido del consumidor"
+                    name="pedido"
+                    maxLength={2000}
+                    textarea
+                    required
+                  />
                 </Fieldset>
 
                 <div className="pt-6 border-t border-foreground/15">
@@ -663,7 +702,13 @@ function Field({
         {label} {required && <span className="text-rose-accent">*</span>}
       </span>
       {textarea ? (
-        <textarea name={name} required={required} rows={3} className={cls + " resize-none mt-2"} />
+        <textarea
+          name={name}
+          required={required}
+          maxLength={maxLength}
+          rows={3}
+          className={cls + " resize-none mt-2"}
+        />
       ) : (
         <input
           name={name}

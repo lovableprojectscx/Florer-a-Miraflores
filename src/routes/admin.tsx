@@ -22,12 +22,12 @@ import {
   Users,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { ensureAdminSession } from "@/lib/admin-auth";
 import logoImg from "@/assets/logo-miraflores.webp";
 
-// Auth guard — corre ANTES que los loaders de rutas hijas
+// Auth guard — corre ANTES que los loaders de rutas hijas (import dinámico para no arrastrar admin-auth al root bundle)
 export const Route = createFileRoute("/admin")({
   beforeLoad: async () => {
+    const { ensureAdminSession } = await import("@/lib/admin-auth");
     const status = await ensureAdminSession();
     if (!status.ok) throw redirect({ to: "/admin-login" });
   },
@@ -62,13 +62,15 @@ function AdminLayout() {
 
   useEffect(() => {
     // 1. Obtener email inicial verificado
-    ensureAdminSession().then((status) => {
-      if (status.ok && status.email) {
-        setEmail(status.email);
-      } else {
-        navigate({ to: "/admin-login" });
-      }
-    });
+    import("@/lib/admin-auth").then(({ ensureAdminSession }) =>
+      ensureAdminSession().then((status) => {
+        if (status.ok && status.email) {
+          setEmail(status.email);
+        } else {
+          navigate({ to: "/admin-login" });
+        }
+      }),
+    );
 
     // 2. Suscribirse a eventos de autenticación de Supabase
     const {
@@ -87,6 +89,7 @@ function AdminLayout() {
     // 3. Auto-refresco al reactivar la pestaña o ventana (evita caída por laptop suspendida)
     const handleRevalidate = async () => {
       if (document.visibilityState === "visible") {
+        const { ensureAdminSession } = await import("@/lib/admin-auth");
         const status = await ensureAdminSession();
         if (!status.ok) {
           navigate({ to: "/admin-login" });

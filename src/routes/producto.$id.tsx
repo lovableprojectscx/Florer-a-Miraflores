@@ -8,7 +8,14 @@ import {
   getTags,
 } from "@/lib/queries";
 import type { CategoriaRow, ProductoRow } from "@/types/database";
-import { slugify, extractIdFromSlug, stripMarkdown, safeJsonLd } from "@/lib/utils";
+import {
+  slugify,
+  extractIdFromSlug,
+  stripMarkdown,
+  safeJsonLd,
+  truncateMetaDescription,
+} from "@/lib/utils";
+import { imagenUrl } from "@/lib/image-utils";
 
 // ─── Loader & Route ────────────────────────────────────────────────────────────
 
@@ -58,9 +65,23 @@ export const Route = createFileRoute("/producto/$id")({
   },
   head: ({ loaderData }) => {
     if (!loaderData) return { meta: [] };
-    const desc = stripMarkdown(loaderData.product.descripcion) || loaderData.product.nombre;
+    const desc = truncateMetaDescription(
+      stripMarkdown(loaderData.product.descripcion) || loaderData.product.nombre,
+      158,
+    );
     const title = `${loaderData.product.nombre} | Florería Miraflores`;
-    const img = loaderData.product.imagenes?.[0] ?? "https://floreriamiraflores.com/og-share.jpg";
+    const rawImg = loaderData.product.imagenes?.[0];
+    const img = rawImg ? imagenUrl(rawImg, 960) : "https://floreriamiraflores.com/og-share.jpg";
+    const imgType = img.endsWith(".webp") ? "image/webp" : "image/jpeg";
+    const imgDims = rawImg
+      ? [
+          { property: "og:image:width", content: "960" },
+          { property: "og:image:height", content: "960" },
+        ]
+      : [
+          { property: "og:image:width", content: "1200" },
+          { property: "og:image:height", content: "630" },
+        ];
     const canonicalUrl = `https://floreriamiraflores.com/producto/${slugify(loaderData.product.nombre)}-${loaderData.product.id}`;
 
     return {
@@ -70,6 +91,10 @@ export const Route = createFileRoute("/producto/$id")({
         { property: "og:title", content: title },
         { property: "og:description", content: desc },
         { property: "og:image", content: img },
+        { property: "og:image:secure_url", content: img },
+        { property: "og:image:type", content: imgType },
+        ...imgDims,
+        { property: "og:image:alt", content: loaderData.product.nombre },
         { property: "og:type", content: "product" },
         { name: "twitter:card", content: "summary_large_image" },
         { name: "twitter:title", content: title },

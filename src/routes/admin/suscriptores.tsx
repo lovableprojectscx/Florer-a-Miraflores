@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Users, Search, Download, UserX, Loader2, CheckCircle2 } from "lucide-react";
 import { getAdminSuscriptores, darDeBajaSuscriptor } from "@/lib/queries";
+import { sanitizeCsvCell } from "@/lib/utils";
 import type { SuscriptorRow } from "@/types/database";
 
 export const Route = createFileRoute("/admin/suscriptores")({
@@ -71,9 +72,9 @@ function SuscriptoresAdminPage() {
 
     const headers = ["Nombre", "Teléfono", "Fecha"];
     const rows = activos.map((s) => [
-      `"${s.nombre.replace(/"/g, '""')}"`,
-      `"${s.telefono}"`,
-      `"${new Date(s.created_at).toLocaleDateString("es-PE")}"`,
+      sanitizeCsvCell(s.nombre),
+      sanitizeCsvCell(s.telefono),
+      sanitizeCsvCell(new Date(s.created_at).toLocaleDateString("es-PE")),
     ]);
 
     const csvContent = "\uFEFF" + [headers.join(","), ...rows.map((r) => r.join(","))].join("\r\n");

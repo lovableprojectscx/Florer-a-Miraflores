@@ -99,6 +99,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       cleanPath.startsWith("/admin") ||
       cleanPath.startsWith("/checkout") ||
       cleanPath.startsWith("/confirmacion");
+    const isCustomOgImageRoute =
+      cleanPath.startsWith("/producto/") || cleanPath.startsWith("/recuerdos/");
     const canonicalHref = cleanPath === "/" ? `${siteUrl}/` : `${siteUrl}${cleanPath}`;
 
     return {
@@ -125,18 +127,22 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           content:
             "Boutique floral en Miraflores, Lima. Ramos y arreglos exclusivos con entrega a domicilio.",
         },
-        { property: "og:image", content: `${siteUrl}/og-share.jpg` },
-        { property: "og:image:secure_url", content: `${siteUrl}/og-share.jpg` },
-        { property: "og:image:type", content: "image/jpeg" },
-        { property: "og:image:width", content: "1200" },
-        { property: "og:image:height", content: "630" },
-        {
-          property: "og:image:alt",
-          content: "Florería Miraflores — Arreglos florales y delivery en Lima",
-        },
+        ...(!isCustomOgImageRoute
+          ? [
+              { property: "og:image", content: `${siteUrl}/og-share.jpg` },
+              { property: "og:image:secure_url", content: `${siteUrl}/og-share.jpg` },
+              { property: "og:image:type", content: "image/jpeg" },
+              { property: "og:image:width", content: "1200" },
+              { property: "og:image:height", content: "630" },
+              {
+                property: "og:image:alt",
+                content: "Florería Miraflores — Arreglos florales y delivery en Lima",
+              },
+              { name: "twitter:image", content: `${siteUrl}/og-share.jpg` },
+            ]
+          : []),
         { property: "og:type", content: "website" },
         { name: "twitter:card", content: "summary_large_image" },
-        { name: "twitter:image", content: `${siteUrl}/og-share.jpg` },
         { name: "geo.region", content: "PE-LIM" },
         { name: "geo.placename", content: "Miraflores, Lima" },
         { name: "geo.position", content: "-12.1217;-77.0298" },

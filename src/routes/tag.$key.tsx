@@ -20,19 +20,21 @@ export const Route = createFileRoute("/tag/$key")({
 
     return { tag, categorias, config, productos };
   },
-  head: ({ loaderData }) => ({
-    meta: loaderData
-      ? [
-          { title: `${loaderData.tag.nombre} | Florería Miraflores` },
-          {
-            name: "description",
-            content:
-              loaderData.tag.descripcion ||
-              `Explora la colección ${loaderData.tag.nombre} en Florería Miraflores. Delivery en Lima.`,
-          },
-        ]
-      : [],
-  }),
+  head: ({ loaderData }) => {
+    if (!loaderData) return { meta: [] };
+    const title = `${loaderData.tag.nombre} | Florería Miraflores`;
+    const description =
+      loaderData.tag.descripcion ||
+      `Explora la colección ${loaderData.tag.nombre} en Florería Miraflores. Delivery en Lima.`;
+    return {
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+      ],
+    };
+  },
   notFoundComponent: () => (
     <div className="min-h-screen flex flex-col items-center justify-center p-8 text-center bg-[#FDFAF6]">
       <h1 className="font-display text-4xl mb-4 text-[#2C2420]">Colección no encontrada</h1>

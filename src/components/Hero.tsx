@@ -19,7 +19,7 @@ export function Hero({ banners }: Props) {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setPrefetchSecondary(true);
-    }, 600);
+    }, 2500);
     return () => window.clearTimeout(timer);
   }, []);
 

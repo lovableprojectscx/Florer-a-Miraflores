@@ -206,6 +206,9 @@ function CategoriaPage() {
                           src={sub.imagen_url}
                           alt={sub.nombre}
                           loading="lazy"
+                          onError={(e) => {
+                            e.currentTarget.style.display = "none";
+                          }}
                           className="absolute inset-0 w-full h-full object-cover opacity-50 group-hover:opacity-65 group-hover:scale-105 transition-all duration-500"
                         />
                       )}
@@ -213,7 +216,7 @@ function CategoriaPage() {
                         <h3 className="font-display text-base md:text-xl text-[#2C2420] leading-tight drop-shadow-xs">
                           {sub.nombre}
                         </h3>
-                        <span className="mt-1.5 inline-flex items-center gap-1 text-[10px] tracking-widest uppercase font-body font-light text-[#8A7A6E] group-hover:text-[#2C2420] transition-colors">
+                        <span className="mt-1.5 inline-flex items-center gap-1 text-[10px] tracking-widest uppercase font-body font-light text-[#5C4D42] group-hover:text-[#2C2420] transition-colors">
                           Ver colección <span aria-hidden>→</span>
                         </span>
                       </div>
@@ -246,6 +249,9 @@ function CategoriaPage() {
                           src={sub.imagen_url}
                           alt={sub.nombre}
                           loading="lazy"
+                          onError={(e) => {
+                            e.currentTarget.style.display = "none";
+                          }}
                           className="absolute inset-0 w-full h-full object-cover opacity-50 group-hover:opacity-65 group-hover:scale-105 transition-all duration-500"
                         />
                       )}
@@ -253,7 +259,7 @@ function CategoriaPage() {
                         <h3 className="font-display text-base md:text-xl text-[#2C2420] leading-tight drop-shadow-xs">
                           {sub.nombre}
                         </h3>
-                        <span className="mt-1.5 inline-flex items-center gap-1 text-[10px] tracking-widest uppercase font-body font-light text-[#8A7A6E] group-hover:text-[#2C2420] transition-colors">
+                        <span className="mt-1.5 inline-flex items-center gap-1 text-[10px] tracking-widest uppercase font-body font-light text-[#5C4D42] group-hover:text-[#2C2420] transition-colors">
                           Ver colección <span aria-hidden>→</span>
                         </span>
                       </div>

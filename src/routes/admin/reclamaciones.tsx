@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import logoImg from "@/assets/logo-miraflores.webp";
 import { Eye, X, Loader2, Search, Printer } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { escapeHtml, formatLimaDate } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin/reclamaciones")({
   head: () => ({ meta: [{ title: "Reclamaciones | Admin Floreria Miraflores" }] }),
@@ -91,13 +92,25 @@ function DetalleModal({ claim, onClose }: DetalleModalProps) {
       return;
     }
 
-    const fechaFormat = new Date(claim.fecha).toLocaleDateString("es-PE");
-    const montoFormat = claim.monto ? `S/. ${claim.monto.toFixed(2)}` : "—";
+    const fechaFormat = escapeHtml(formatLimaDate(claim.fecha));
+    const montoFormat = escapeHtml(claim.monto ? `S/. ${claim.monto.toFixed(2)}` : "—");
+    const safeNumero = escapeHtml(String(claim.numero).padStart(6, "0"));
+    const safeNombre = escapeHtml(claim.nombre);
+    const safeDocumento = escapeHtml(claim.documento);
+    const safeTelefono = escapeHtml(claim.telefono);
+    const safeEmail = escapeHtml(claim.email);
+    const safeDomicilio = escapeHtml(claim.domicilio || "—");
+    const safeTutor = claim.tutor ? escapeHtml(claim.tutor) : "";
+    const safeTipo = escapeHtml(claim.tipo);
+    const safeDescripcion = escapeHtml(claim.descripcion || "—");
+    const safeMotivo = escapeHtml(claim.motivo);
+    const safeDetalle = escapeHtml(claim.detalle);
+    const safePedido = escapeHtml(claim.pedido);
 
     const renderSheet = (copyLabel: string) => `
       <div class="container" style="position: relative;">
         <div style="position: absolute; right: 0; top: -10px; font-size: 10px; font-weight: bold; color: #C4956A; border: 1px solid #C4956A; padding: 4px 10px; text-transform: uppercase; letter-spacing: 1px; font-family: sans-serif;">
-          ${copyLabel}
+          ${escapeHtml(copyLabel)}
         </div>
         
         <table class="header-table">
@@ -108,7 +121,7 @@ function DetalleModal({ claim, onClose }: DetalleModalProps) {
             <td>
               <div class="doc-title">LIBRO DE RECLAMACIONES</div>
               <div class="doc-info">
-                <strong>Hoja N° ${String(claim.numero).padStart(6, "0")}</strong><br>
+                <strong>Hoja N° ${safeNumero}</strong><br>
                 Fecha: ${fechaFormat}
               </div>
             </td>
@@ -123,30 +136,30 @@ function DetalleModal({ claim, onClose }: DetalleModalProps) {
         <div class="info-grid">
           <div class="info-item full-width">
             <div class="info-label">Nombre completo</div>
-            <div class="info-value">${claim.nombre}</div>
+            <div class="info-value">${safeNombre}</div>
           </div>
           <div class="info-item">
             <div class="info-label">DNI / CE</div>
-            <div class="info-value">${claim.documento}</div>
+            <div class="info-value">${safeDocumento}</div>
           </div>
           <div class="info-item">
             <div class="info-label">Teléfono</div>
-            <div class="info-value">${claim.telefono}</div>
+            <div class="info-value">${safeTelefono}</div>
           </div>
           <div class="info-item full-width">
             <div class="info-label">Correo electrónico</div>
-            <div class="info-value">${claim.email}</div>
+            <div class="info-value">${safeEmail}</div>
           </div>
           <div class="info-item full-width">
             <div class="info-label">Domicilio</div>
-            <div class="info-value">${claim.domicilio || "—"}</div>
+            <div class="info-value">${safeDomicilio}</div>
           </div>
           ${
-            claim.tutor
+            safeTutor
               ? `
           <div class="info-item full-width">
             <div class="info-label">Padre / Madre o Tutor (si es menor de edad)</div>
-            <div class="info-value">${claim.tutor}</div>
+            <div class="info-value">${safeTutor}</div>
           </div>
           `
               : ""
@@ -157,7 +170,7 @@ function DetalleModal({ claim, onClose }: DetalleModalProps) {
         <div class="info-grid">
           <div class="info-item">
             <div class="info-label">Tipo de bien</div>
-            <div class="info-value">${claim.tipo}</div>
+            <div class="info-value">${safeTipo}</div>
           </div>
           <div class="info-item">
             <div class="info-label">Monto reclamado</div>
@@ -165,7 +178,7 @@ function DetalleModal({ claim, onClose }: DetalleModalProps) {
           </div>
           <div class="info-item full-width">
             <div class="info-label">Descripción del producto o servicio</div>
-            <div class="description-block">${claim.descripcion || "—"}</div>
+            <div class="description-block">${safeDescripcion}</div>
           </div>
         </div>
         
@@ -173,15 +186,15 @@ function DetalleModal({ claim, onClose }: DetalleModalProps) {
         <div class="info-grid">
           <div class="info-item full-width">
             <div class="info-label">Tipo de acción</div>
-            <div class="info-value">${claim.motivo}</div>
+            <div class="info-value">${safeMotivo}</div>
           </div>
           <div class="info-item full-width">
             <div class="info-label">Detalle del reclamo o queja</div>
-            <div class="description-block">${claim.detalle}</div>
+            <div class="description-block">${safeDetalle}</div>
           </div>
           <div class="info-item full-width">
             <div class="info-label">Pedido concreto del consumidor</div>
-            <div class="description-block">${claim.pedido}</div>
+            <div class="description-block">${safePedido}</div>
           </div>
         </div>
         
@@ -198,11 +211,12 @@ function DetalleModal({ claim, onClose }: DetalleModalProps) {
       </div>
     `;
 
+    printWindow.opener = null;
     printWindow.document.write(`
       <!DOCTYPE html>
       <html>
       <head>
-        <title>Hoja de Reclamacion N° ${String(claim.numero).padStart(6, "0")}</title>
+        <title>Hoja de Reclamacion N° ${safeNumero}</title>
         <style>
           body {
             font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;

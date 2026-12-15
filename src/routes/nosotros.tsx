@@ -103,7 +103,7 @@ function NosotrosPage() {
             {/* Texto Editorial */}
             <div className="space-y-6">
               <div className="space-y-3">
-                <span className="text-[11px] tracking-[0.2em] uppercase text-[#C4848A] font-medium font-body block">
+                <span className="text-[11px] tracking-[0.2em] uppercase text-[#9B4850] font-medium font-body block">
                   Nuestro Manifiesto
                 </span>
                 <h2 className="font-display text-2xl sm:text-3xl md:text-4xl text-[#2C2420] font-normal leading-snug">
@@ -133,7 +133,7 @@ function NosotrosPage() {
                   href={waUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-6 py-3 bg-[#25D366] hover:bg-[#20BD5A] text-white text-xs font-body uppercase tracking-[0.14em] font-medium rounded-xl transition-all shadow-md active:scale-95"
+                  className="inline-flex items-center gap-2 px-6 py-3 bg-[#167A3A] hover:bg-[#126630] text-white text-xs font-body uppercase tracking-[0.14em] font-medium rounded-xl transition-all shadow-md active:scale-95"
                 >
                   <MessageCircle className="w-4 h-4" />
                   <span>Asesoría por WhatsApp</span>
