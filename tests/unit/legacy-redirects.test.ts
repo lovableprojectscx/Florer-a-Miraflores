@@ -12,6 +12,7 @@ describe("resolveLegacyRedirect (301 WordPress / WooCommerce)", () => {
       "/categoria/arreglos-florales",
     );
     expect(resolveLegacyRedirect("/author/floresadmin/")).toBe("/nosotros");
+    expect(resolveLegacyRedirect("/llm.txt")).toBe("/llms.txt");
   });
 
   it("redirige categorías WooCommerce y WordPress hacia las categorías actuales", () => {

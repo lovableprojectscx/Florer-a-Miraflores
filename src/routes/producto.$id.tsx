@@ -60,7 +60,7 @@ export const Route = createFileRoute("/producto/$id")({
     if (!loaderData) return { meta: [] };
     const desc = stripMarkdown(loaderData.product.descripcion) || loaderData.product.nombre;
     const title = `${loaderData.product.nombre} | Florería Miraflores`;
-    const img = loaderData.product.imagenes?.[0] ?? "https://floreriamiraflores.com/Logo.webp";
+    const img = loaderData.product.imagenes?.[0] ?? "https://floreriamiraflores.com/og-share.jpg";
     const canonicalUrl = `https://floreriamiraflores.com/producto/${slugify(loaderData.product.nombre)}-${loaderData.product.id}`;
 
     return {

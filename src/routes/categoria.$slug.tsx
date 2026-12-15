@@ -64,13 +64,15 @@ export const Route = createFileRoute("/categoria/$slug")({
     const isDefuncionSinProductos =
       loaderData.cat.slug === "defuncion" && loaderData.productos.length === 0;
 
+    const title = `${loaderData.cat.nombre} | Florería Miraflores`;
+    const description = `Explora ${loaderData.cat.nombre} en Florería Miraflores. Delivery en Lima.`;
+
     return {
       meta: [
-        { title: `${loaderData.cat.nombre} | Florería Miraflores` },
-        {
-          name: "description",
-          content: `Explora ${loaderData.cat.nombre} en Florería Miraflores. Delivery en Lima.`,
-        },
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
         ...(isDefuncionSinProductos ? [{ name: "robots", content: "noindex, follow" }] : []),
       ],
     };

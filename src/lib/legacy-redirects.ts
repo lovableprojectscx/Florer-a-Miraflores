@@ -153,6 +153,7 @@ export function resolveLegacyRedirect(rawPathname: string): string | null {
   const lower = decoded.toLowerCase();
 
   if (lower === "/sitemap.xml") return null;
+  if (lower === "/llm.txt") return "/llms.txt";
 
   if (SKIP_PREFIXES.some((prefix) => lower === prefix || lower.startsWith(prefix))) {
     return null;
