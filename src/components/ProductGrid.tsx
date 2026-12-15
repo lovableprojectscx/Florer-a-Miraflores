@@ -117,7 +117,7 @@ export function ProductGrid({
                       anchosMiniatura={[480, 960]}
                       alt={p.nombre}
                       loading="lazy"
-                      sizes="(min-width: 1536px) 360px, (min-width: 1280px) 25vw, (min-width: 768px) 33vw, 50vw"
+                      sizes="(min-width: 1536px) 360px, (min-width: 1280px) 25vw, (min-width: 768px) 33vw, 180px"
                       className="w-full h-full object-cover transition-transform duration-700 ease-out md:group-hover:scale-105 will-change-transform"
                     />
                   </div>
@@ -127,7 +127,7 @@ export function ProductGrid({
                         Florería Miraflores
                       </p>
                       <div className="min-h-[2.6rem] sm:min-h-[2.75rem] flex items-center">
-                        <h3 className="font-display text-base text-[#2C2420] group-hover:text-[#C4956A] transition-colors duration-200 line-clamp-2 leading-snug">
+                        <h3 className="font-display text-[15px] sm:text-base text-[#2C2420] group-hover:text-[#C4956A] transition-colors duration-200 line-clamp-2 leading-snug">
                           {p.nombre}
                         </h3>
                       </div>

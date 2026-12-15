@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { z } from "zod";
 import { CheckCircle2 } from "lucide-react";
@@ -7,6 +8,11 @@ import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { WhatsappFab } from "@/components/WhatsappFab";
 import { getCategorias, getConfig } from "@/lib/queries";
+import {
+  TEMPORAL_WHATSAPP_CHECKOUT,
+  buildWhatsappPedidoUrl,
+  type WhatsappPedidoParams,
+} from "@/lib/whatsapp-pedido";
 
 // ─── Search params schema ─────────────────────────────────────────────────────
 
@@ -48,10 +54,24 @@ export const Route = createFileRoute("/confirmacion")({
 function ConfirmacionPage() {
   const { numero, email } = Route.useSearch();
   const { categorias, config } = Route.useLoaderData();
+  const [pedidoResumen, setPedidoResumen] = useState<WhatsappPedidoParams | null>(null);
+
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(`fm_last_order_${numero}`);
+      if (raw) {
+        setPedidoResumen(JSON.parse(raw) as WhatsappPedidoParams);
+      }
+    } catch {
+      // Silencioso si sessionStorage no está disponible
+    }
+  }, [numero]);
 
   const whatsapp = config?.whatsapp ?? "+51 999 600 482";
   const whatsappMsg = encodeURIComponent(`Hola, mi pedido es ${numero}`);
-  const whatsappUrl = `https://wa.me/${whatsapp.replace(/\D/g, "")}?text=${whatsappMsg}`;
+  const whatsappUrl = pedidoResumen
+    ? buildWhatsappPedidoUrl({ ...pedidoResumen, whatsapp })
+    : `https://wa.me/${whatsapp.replace(/\D/g, "")}?text=${whatsappMsg}`;
 
   return (
     <div className="min-h-screen bg-[#FDFAF6]">
@@ -84,6 +104,15 @@ function ConfirmacionPage() {
         <p className="font-body font-light text-[#2C2420]/80 leading-relaxed mb-2">
           Recibirás una confirmación en <span className="font-medium text-[#2C2420]">{email}</span>.
         </p>
+        {TEMPORAL_WHATSAPP_CHECKOUT && (
+          <div className="max-w-lg mx-auto my-5 p-4 bg-[#FAF8F5] border border-[#C4956A]/60 rounded-xl text-xs text-[#5C4D42] leading-relaxed">
+            <strong className="text-[#2C2420] block mb-1">
+              Pago online temporalmente por WhatsApp
+            </strong>
+            Haz clic en <strong>Escribir por WhatsApp</strong> para enviarnos tu pedido y coordinar
+            el pago por Yape, Plin o transferencia.
+          </div>
+        )}
         <p className="font-body font-light text-[#8A7A6E] text-sm leading-relaxed mb-10">
           Si tienes alguna duda o quieres coordinar tu entrega, escríbenos por WhatsApp y te
           atendemos al instante. Horario:{" "}

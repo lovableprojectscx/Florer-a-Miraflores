@@ -51,7 +51,7 @@ test.describe("Certificación Integral QA: Storage/Egress, Cache-Control, SEO/GE
       )
       .toBe(true);
 
-    // Verificar que las tarjetas usen /thumbs/480/ y no originales pesados de raíz
+    // Verificar que las tarjetas usen miniaturas /thumbs/ (480 en desktop o 960 en móvil Retina) y no originales pesados de raíz
     const loadedSrcs = await catalogImgs.evaluateAll((imgs) =>
       imgs
         .slice(0, 8)
@@ -60,7 +60,7 @@ test.describe("Certificación Integral QA: Storage/Egress, Cache-Control, SEO/GE
     );
     expect(loadedSrcs.length).toBeGreaterThan(0);
     for (const src of loadedSrcs) {
-      expect(src).toContain("/thumbs/480/");
+      expect(src).toMatch(/\/thumbs\/(480|960)\//);
     }
 
     // Presupuesto estricto de File Egress en carga inicial de /catalogo (< 1.2 MB)

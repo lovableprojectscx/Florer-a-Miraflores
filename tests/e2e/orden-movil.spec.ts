@@ -149,8 +149,10 @@ test.describe("Fase 06-D — Orden en celular", () => {
     const fabLink = page.locator("a.fixed[href*='wa.me']");
     await expect(fabLink).toBeVisible();
 
-    // Scroll hasta el botón de submit "Pagar con IZIPay"
-    const payBtn = page.locator("button[type='submit']:has-text('Pagar con IZIPay')");
+    // Scroll hasta el botón de submit del checkout
+    const payBtn = page
+      .locator("button[type='submit']")
+      .filter({ hasText: /Confirmar pedido|Pagar con IZIPay/i });
     await payBtn.scrollIntoViewIfNeeded();
     await expect(payBtn).toBeVisible();
 

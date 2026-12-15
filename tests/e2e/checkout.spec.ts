@@ -46,7 +46,7 @@ test.describe("Checkout E2E — Flujo completo con interceptación segura", () =
 
     // 2. Enviar formulario vacío → errores inline
     const form = page.locator("form");
-    const submitBtn = form.getByRole("button", { name: /Pagar con IZIPay/i });
+    const submitBtn = form.getByRole("button", { name: /Confirmar pedido|Pagar con IZIPay/i });
     await submitBtn.click();
 
     await expect(form.getByText("Ingresa tu nombre completo")).toBeVisible();
@@ -101,8 +101,14 @@ test.describe("Checkout E2E — Flujo completo con interceptación segura", () =
     // Verificar que la interceptación de red ocurrió (0 escrituras en BD real)
     await expect.poll(() => interceptedCount).toBe(1);
 
-    // Modal de pedido registrado -> clic en "Ver resumen del pedido" para ir a /confirmacion
+    // Modal de pedido registrado -> verificar enlace WhatsApp con detalle y navegar a /confirmacion
     await expect(page.getByRole("heading", { name: "¡Pedido registrado!" })).toBeVisible();
+    const modalWaHref = await page
+      .getByRole("link", { name: /Confirmar por WhatsApp/i })
+      .getAttribute("href");
+    expect(modalWaHref).toContain("wa.me/");
+    expect(decodeURIComponent(modalWaHref || "")).toContain("Detalle del pedido:");
+
     await page.getByRole("button", { name: "Ver resumen del pedido" }).click();
 
     // 5. Verificar llegada a /confirmacion con número FM-XXXXXX y enlace a WhatsApp
@@ -119,6 +125,7 @@ test.describe("Checkout E2E — Flujo completo con interceptación segura", () =
     const waHref = await waLink.getAttribute("href");
     expect(waHref).toContain("wa.me/");
     expect(waHref).toContain(orderNumber);
+    expect(decodeURIComponent(waHref || "")).toContain("Detalle del pedido:");
   });
 
   test("con el reloj del navegador fijado a las 20:00 en Lima, el min del input es mañana y elegir hoy muestra error", async ({
@@ -148,7 +155,7 @@ test.describe("Checkout E2E — Flujo completo con interceptación segura", () =
     // 3. Seleccionar "hoy" (2026-10-15) e intentar enviar
     await fechaInput.fill("2026-10-15");
     const form = page.locator("form");
-    const submitBtn = form.getByRole("button", { name: /Pagar con IZIPay/i });
+    const submitBtn = form.getByRole("button", { name: /Confirmar pedido|Pagar con IZIPay/i });
     await submitBtn.click();
 
     // 4. Debe mostrar el error de validación de Zod

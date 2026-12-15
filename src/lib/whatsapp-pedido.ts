@@ -1,0 +1,157 @@
+import type { CartItem } from "@/store/cart";
+
+/**
+ * Bandera temporal mientras se habilita la pasarela IZIPay en producción
+ * (pendiente de desvinculación/cambio de dominio del comercio).
+ *
+ * Documentación completa y pasos para revertir: `docs/CHECKOUT-TEMPORAL-WHATSAPP.md`
+ * - `true`: muestra aviso temporal de pasarela en activación y habilita envío
+ *   del carrito/pedido completo por WhatsApp.
+ * - `false`: restaura el flujo directo de pasarela online (IZIPay).
+ */
+export const TEMPORAL_WHATSAPP_CHECKOUT = true;
+
+const DEFAULT_WHATSAPP = "+51 999 600 482";
+
+const FRANJA_HORARIA_LABEL: Record<string, string> = {
+  manana: "Mañana (9 am – 12 pm)",
+  tarde: "Tarde (12 pm – 5 pm)",
+  noche: "Noche (5 pm – 9 pm)",
+};
+
+export function formatWhatsappPhone(raw?: string | null): string {
+  const digits = (raw || DEFAULT_WHATSAPP).replace(/\D/g, "");
+  return digits || "51999600482";
+}
+
+function formatCartItemsLines(items: CartItem[]): string {
+  return items
+    .map(
+      (item) =>
+        `• ${item.cantidad}x ${item.nombre} — S/ ${(item.precio * item.cantidad).toFixed(2)}`,
+    )
+    .join("\n");
+}
+
+export interface WhatsappCarritoParams {
+  whatsapp?: string | null;
+  items: CartItem[];
+  subtotal: number;
+  distritoNombre?: string | null;
+  delivery?: number | null;
+  nombre?: string;
+  direccion?: string;
+  fechaEntrega?: string;
+  horaEntrega?: string;
+}
+
+/**
+ * Genera el mensaje de WhatsApp con el detalle del carrito actual (y datos parciales
+ * del checkout si el cliente ya los completó).
+ */
+export function buildWhatsappCarritoMessage({
+  items,
+  subtotal,
+  distritoNombre,
+  delivery,
+  nombre,
+  direccion,
+  fechaEntrega,
+  horaEntrega,
+}: Omit<WhatsappCarritoParams, "whatsapp">): string {
+  const lines: string[] = [
+    "Hola Florería Miraflores, quiero coordinar mi pedido por WhatsApp:",
+    "",
+    "*Mi carrito:*",
+    formatCartItemsLines(items),
+    "",
+    `Subtotal: S/ ${subtotal.toFixed(2)}`,
+  ];
+
+  if (distritoNombre && typeof delivery === "number") {
+    lines.push(`Delivery (${distritoNombre}): S/ ${delivery.toFixed(2)}`);
+    lines.push(`*Total estimado: S/ ${(subtotal + delivery).toFixed(2)} PEN*`);
+  } else {
+    lines.push(
+      "*Total productos: S/ " + subtotal.toFixed(2) + " PEN* (más delivery según distrito)",
+    );
+  }
+
+  const extras: string[] = [];
+  if (nombre?.trim()) extras.push(`Nombre: ${nombre.trim()}`);
+  if (distritoNombre) extras.push(`Distrito: ${distritoNombre}`);
+  if (direccion?.trim()) extras.push(`Dirección: ${direccion.trim()}`);
+  if (fechaEntrega?.trim()) extras.push(`Fecha de entrega: ${fechaEntrega.trim()}`);
+  if (horaEntrega?.trim()) {
+    extras.push(`Horario: ${FRANJA_HORARIA_LABEL[horaEntrega] ?? horaEntrega}`);
+  }
+
+  if (extras.length > 0) {
+    lines.push("", "*Datos de entrega:*", ...extras);
+  }
+
+  return lines.join("\n");
+}
+
+export function buildWhatsappCarritoUrl(params: WhatsappCarritoParams): string {
+  const phone = formatWhatsappPhone(params.whatsapp);
+  const message = buildWhatsappCarritoMessage(params);
+  return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+}
+
+export interface WhatsappPedidoParams {
+  whatsapp?: string | null;
+  numeroPedido: string;
+  items: CartItem[];
+  subtotal: number;
+  delivery: number;
+  total: number;
+  nombreCliente?: string;
+  telefono?: string;
+  distritoNombre?: string;
+  direccion?: string;
+  referencia?: string;
+  fechaEntrega?: string;
+  horaEntrega?: string;
+  notas?: string;
+}
+
+/**
+ * Genera el mensaje completo de WhatsApp para un pedido ya registrado en Supabase (FM-XXXXXX).
+ */
+export function buildWhatsappPedidoMessage(params: Omit<WhatsappPedidoParams, "whatsapp">): string {
+  const lines: string[] = [
+    `Hola Florería Miraflores, acabo de registrar mi pedido *${params.numeroPedido}* y quiero coordinar el pago:`,
+    "",
+    "*Detalle del pedido:*",
+    formatCartItemsLines(params.items),
+    "",
+    `Subtotal: S/ ${params.subtotal.toFixed(2)}`,
+    `Delivery${params.distritoNombre ? ` (${params.distritoNombre})` : ""}: S/ ${params.delivery.toFixed(2)}`,
+    `*Total: S/ ${params.total.toFixed(2)} PEN*`,
+  ];
+
+  const entregaLines: string[] = [];
+  if (params.nombreCliente?.trim()) entregaLines.push(`Cliente: ${params.nombreCliente.trim()}`);
+  if (params.telefono?.trim()) entregaLines.push(`Teléfono: +51 ${params.telefono.trim()}`);
+  if (params.distritoNombre?.trim()) entregaLines.push(`Distrito: ${params.distritoNombre.trim()}`);
+  if (params.direccion?.trim()) entregaLines.push(`Dirección: ${params.direccion.trim()}`);
+  if (params.referencia?.trim()) entregaLines.push(`Referencia: ${params.referencia.trim()}`);
+  if (params.fechaEntrega?.trim()) entregaLines.push(`Fecha: ${params.fechaEntrega.trim()}`);
+  if (params.horaEntrega?.trim()) {
+    entregaLines.push(`Horario: ${FRANJA_HORARIA_LABEL[params.horaEntrega] ?? params.horaEntrega}`);
+  }
+  if (params.notas?.trim()) entregaLines.push(`Notas: ${params.notas.trim()}`);
+
+  if (entregaLines.length > 0) {
+    lines.push("", "*Datos de entrega:*", ...entregaLines);
+  }
+
+  return lines.join("\n");
+}
+
+export function buildWhatsappPedidoUrl(params: WhatsappPedidoParams): string {
+  const phone = formatWhatsappPhone(params.whatsapp);
+  const message = buildWhatsappPedidoMessage(params);
+  return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+}

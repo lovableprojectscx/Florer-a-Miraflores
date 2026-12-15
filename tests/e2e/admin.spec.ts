@@ -13,7 +13,6 @@ const SIDEBAR_SECTIONS = [
   { label: "Popup", urlPart: "/admin/popup" },
   { label: "Suscriptores", urlPart: "/admin/suscriptores" },
   { label: "Colecciones Home", urlPart: "/admin/colecciones-home" },
-  { label: "Ocasiones Home", urlPart: "/admin/ocasiones" },
   { label: "Distritos", urlPart: "/admin/distritos" },
   { label: "Tags", urlPart: "/admin/tags" },
   { label: "Pedidos", urlPart: "/admin/pedidos" },

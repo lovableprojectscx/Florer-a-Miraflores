@@ -158,7 +158,6 @@ export function ProductDetailView({
                   fallbackUrl={imagenes[activeImg] || fallbackImg}
                   anchoMiniatura={960}
                   anchosMiniatura={[480, 960]}
-                  originalWidth={2048}
                   sizes="(max-width: 1024px) 100vw, 55vw"
                   alt={product.nombre}
                   fetchPriority="high"

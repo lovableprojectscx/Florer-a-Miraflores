@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { X, CheckCircle2, ShoppingBag, ChevronDown } from "lucide-react";
+import { X, CheckCircle2, ShoppingBag, ChevronDown, Clock, MessageCircle } from "lucide-react";
 
 import { AnnouncementBar } from "@/components/AnnouncementBar";
 import { Header } from "@/components/Header";
@@ -11,6 +11,12 @@ import { WhatsappFab } from "@/components/WhatsappFab";
 import { useCartStore } from "@/store/cart";
 import { getDistritos, getCategorias, getConfig, crearPedido } from "@/lib/queries";
 import { checkoutSchema, getFechaMinima, type CheckoutForm } from "@/lib/checkout-schema";
+import {
+  TEMPORAL_WHATSAPP_CHECKOUT,
+  buildWhatsappCarritoUrl,
+  buildWhatsappPedidoUrl,
+  type WhatsappPedidoParams,
+} from "@/lib/whatsapp-pedido";
 import type { DistritoRow } from "@/types/database";
 
 // ─── Loader ───────────────────────────────────────────────────────────────────
@@ -40,6 +46,7 @@ function CheckoutPage() {
   // Estado local — todos los hooks ANTES de cualquier early return
   const [modalOpen, setModalOpen] = useState(false);
   const [numeroPedido, setNumeroPedido] = useState("");
+  const [pedidoResumen, setPedidoResumen] = useState<WhatsappPedidoParams | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   // Redirect si el carrito está vacío — no redirigir si ya hay un pedido procesado
@@ -64,15 +71,34 @@ function CheckoutPage() {
 
   // Actualiza delivery al cambiar distrito
   const watchDistritoId = watch("distrito_id");
+  const watchNombre = watch("nombre");
+  const watchDireccion = watch("direccion");
+  const watchFecha = watch("fecha_entrega");
+  const watchHora = watch("hora_entrega");
   const distritoActual = distritos.find((d: DistritoRow) => d.id === watchDistritoId);
   const delivery = distritoActual ? Number(distritoActual.precio_delivery) : null;
   const totalConDelivery = delivery !== null ? subtotal + delivery : null;
+
+  const whatsappCarritoUrl = buildWhatsappCarritoUrl({
+    whatsapp: config?.whatsapp,
+    items,
+    subtotal,
+    distritoNombre: distritoActual?.nombre ?? null,
+    delivery,
+    nombre: watchNombre,
+    direccion: watchDireccion,
+    fechaEntrega: watchFecha,
+    horaEntrega: watchHora,
+  });
 
   // ── Submit ────────────────────────────────────────────────────────────────
   const onSubmit = async (data: CheckoutForm) => {
     setSubmitError(null);
 
     try {
+      const deliveryValue = delivery ?? 0;
+      const totalValue = totalConDelivery ?? subtotal;
+
       const numero = await crearPedido({
         nombre_cliente: data.nombre,
         telefono: data.telefono,
@@ -92,9 +118,32 @@ function CheckoutPage() {
           cantidad: item.cantidad,
         })),
         subtotal,
-        delivery: delivery ?? 0,
-        total: totalConDelivery ?? subtotal,
+        delivery: deliveryValue,
+        total: totalValue,
       });
+
+      const resumen: WhatsappPedidoParams = {
+        whatsapp: config?.whatsapp,
+        numeroPedido: numero,
+        items: items.map((item) => ({ ...item })),
+        subtotal,
+        delivery: deliveryValue,
+        total: totalValue,
+        nombreCliente: data.nombre,
+        telefono: data.telefono,
+        distritoNombre: distritoActual?.nombre,
+        direccion: data.direccion,
+        referencia: data.referencia,
+        fechaEntrega: data.fecha_entrega,
+        horaEntrega: data.hora_entrega,
+        notas: data.notas,
+      };
+      setPedidoResumen(resumen);
+      try {
+        sessionStorage.setItem(`fm_last_order_${numero}`, JSON.stringify(resumen));
+      } catch {
+        // Silencioso si sessionStorage no está disponible
+      }
 
       setNumeroPedido(numero);
       setModalOpen(true);
@@ -417,7 +466,27 @@ function CheckoutPage() {
               </div>
             )}
 
-            {/* ── Botón de pago ── */}
+            {/* ── Aviso temporal de pasarela + Botones ── */}
+            {TEMPORAL_WHATSAPP_CHECKOUT && (
+              <div
+                role="status"
+                className="flex items-start gap-3 p-4 bg-[#FAF8F5] border border-[#C4956A]/60 rounded-xl"
+              >
+                <Clock className="h-5 w-5 text-[#C4956A] flex-shrink-0 mt-0.5" strokeWidth={1.75} />
+                <div className="space-y-1 font-body">
+                  <p className="text-xs sm:text-sm font-medium text-[#2C2420]">
+                    Pasarela de pago online temporalmente en activación
+                  </p>
+                  <p className="text-xs text-[#5C4D42] leading-relaxed">
+                    Aún no estamos cobrando con tarjeta desde la web. Registra tu pedido aquí o haz
+                    clic en <strong>Enviar carrito por WhatsApp</strong> para enviarnos tu pedido y
+                    coordinar el pago (Yape, Plin o transferencia).
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* ── Botón principal ── */}
             <button
               type="submit"
               disabled={isSubmitting}
@@ -426,11 +495,25 @@ function CheckoutPage() {
               <ShoppingBag className="h-4 w-4" strokeWidth={1.5} />
               {isSubmitting
                 ? "Procesando…"
-                : `Pagar con IZIPay — S/ ${totalConDelivery !== null ? totalConDelivery.toFixed(2) : subtotal.toFixed(2)} PEN`}
+                : TEMPORAL_WHATSAPP_CHECKOUT
+                  ? `Confirmar pedido — S/ ${totalConDelivery !== null ? totalConDelivery.toFixed(2) : subtotal.toFixed(2)} PEN`
+                  : `Pagar con IZIPay — S/ ${totalConDelivery !== null ? totalConDelivery.toFixed(2) : subtotal.toFixed(2)} PEN`}
             </button>
 
+            {TEMPORAL_WHATSAPP_CHECKOUT && (
+              <a
+                href={whatsappCarritoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full h-12 bg-[#25D366] hover:bg-[#1fba59] text-white text-[11px] tracking-widest uppercase font-body font-medium transition-colors duration-200 flex items-center justify-center gap-2 rounded-md shadow-xs"
+              >
+                <MessageCircle className="h-4 w-4" strokeWidth={1.75} />
+                Enviar carrito por WhatsApp
+              </a>
+            )}
+
             <p className="text-center font-body text-xs text-[#8A7A6E]">
-              Tus datos están protegidos. Coordinarás tu pago (Yape, Plin, transferencia o tarjeta)
+              Tus datos están protegidos. Coordinarás tu pago (Yape, Plin o transferencia)
               directamente por WhatsApp.
             </p>
           </form>
@@ -547,21 +630,29 @@ function CheckoutPage() {
             {/* Aviso integración */}
             <div className="bg-[#FAF8F5] border border-[#E8DDD0] p-4 mb-6 text-center rounded-xl">
               <p className="font-body text-sm text-[#2C2420] font-medium mb-1">
-                Integración de pago IZIPay
+                {TEMPORAL_WHATSAPP_CHECKOUT
+                  ? "Coordinación de pago por WhatsApp"
+                  : "Integración de pago IZIPay"}
               </p>
-              <p className="font-body text-xs text-[#8A7A6E]">
-                Tu pedido ha sido registrado. Nos pondremos en contacto contigo para coordinar el
-                pago.
+              <p className="font-body text-xs text-[#5C4D42]">
+                {TEMPORAL_WHATSAPP_CHECKOUT
+                  ? "Tu pedido ha sido registrado. Haz clic en el botón de WhatsApp para enviarnos tu pedido completo y coordinar el pago (Yape, Plin o transferencia)."
+                  : "Tu pedido ha sido registrado. Nos pondremos en contacto contigo para coordinar el pago."}
               </p>
             </div>
 
             {/* CTA WhatsApp */}
             <a
-              href={`https://wa.me/${(config?.whatsapp ?? "+51 999 600 482").replace(/\D/g, "")}?text=Hola!%20Mi%20pedido%20es%20${numeroPedido}`}
+              href={
+                pedidoResumen
+                  ? buildWhatsappPedidoUrl(pedidoResumen)
+                  : `https://wa.me/${(config?.whatsapp ?? "+51 999 600 482").replace(/\D/g, "")}?text=Hola!%20Mi%20pedido%20es%20${numeroPedido}`
+              }
               target="_blank"
               rel="noopener noreferrer"
-              className="w-full h-12 flex items-center justify-center bg-[#2C2420] text-white font-body text-[11px] tracking-widest uppercase hover:bg-[#1A1513] transition-colors duration-200 rounded-md mb-3 shadow-xs"
+              className="w-full h-12 flex items-center justify-center gap-2 bg-[#25D366] text-white font-body text-[11px] tracking-widest uppercase hover:bg-[#1fba59] transition-colors duration-200 rounded-md mb-3 shadow-xs font-medium"
             >
+              <MessageCircle className="h-4 w-4" strokeWidth={1.75} />
               Confirmar por WhatsApp
             </a>
             <button

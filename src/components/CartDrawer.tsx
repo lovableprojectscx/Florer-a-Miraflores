@@ -1,11 +1,29 @@
-import { X, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { X, Minus, Plus, ShoppingBag, Trash2, MessageCircle } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useCartStore } from "@/store/cart";
+import { getConfig } from "@/lib/queries";
+import { TEMPORAL_WHATSAPP_CHECKOUT, buildWhatsappCarritoUrl } from "@/lib/whatsapp-pedido";
 
 export function CartDrawer() {
   const { items, isOpen, cerrarCarrito, quitarItem, actualizarCantidad, total } = useCartStore();
+  const [whatsappNum, setWhatsappNum] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen || !TEMPORAL_WHATSAPP_CHECKOUT) return;
+    getConfig()
+      .then((cfg) => {
+        if (cfg?.whatsapp) setWhatsappNum(cfg.whatsapp);
+      })
+      .catch(() => {});
+  }, [isOpen]);
 
   const subtotal = total();
+  const whatsappCarritoUrl = buildWhatsappCarritoUrl({
+    whatsapp: whatsappNum,
+    items,
+    subtotal,
+  });
 
   return (
     <>
@@ -153,6 +171,23 @@ export function CartDrawer() {
               >
                 Continuar al checkout →
               </Link>
+              {TEMPORAL_WHATSAPP_CHECKOUT && (
+                <>
+                  <a
+                    href={whatsappCarritoUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-center gap-2 w-full py-3 bg-[#25D366] hover:bg-[#1fba59] text-white text-xs tracking-widest uppercase font-body font-medium rounded-md transition-colors shadow-xs"
+                  >
+                    <MessageCircle className="h-4 w-4" strokeWidth={1.75} />
+                    Pedir carrito por WhatsApp
+                  </a>
+                  <p className="font-body text-[11px] text-[#5C4D42] text-center leading-snug">
+                    Pasarela online en activación temporal. Coordina directo por WhatsApp (Yape,
+                    Plin o transferencia).
+                  </p>
+                </>
+              )}
             </div>
           </>
         )}

@@ -64,9 +64,7 @@ test.describe("Fase 10 — Páginas Legales, Footer y Popup sin Cupón", () => {
     await expect(linkCambios).toBeVisible();
 
     // Texto de establecimiento
-    const establecimiento = page.getByText(
-      "Tienda virtual — florer-a-miraflores.vercel.app — Lima, Perú",
-    );
+    const establecimiento = page.getByText(/Tienda virtual — floreriamiraflores\.com — Lima, Perú/);
     await expect(establecimiento).toBeVisible();
   });
 

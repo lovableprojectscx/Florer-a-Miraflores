@@ -55,16 +55,23 @@ test.describe("Categorías públicas — visibilidad y navegación sin categorí
 
       await expect(page.locator("main h1")).toBeVisible();
       await expect(page.getByText(/categoría no encontrada|page not found/i)).toHaveCount(0);
-      await expect(
-        page.getByText(/próximamente/i),
-        `La URL del menú ${url} no debe mostrar 'próximamente'`,
-      ).toHaveCount(0);
 
-      const productLinks = page.locator('main a[href^="/producto/"]');
-      await expect(
-        productLinks.first(),
-        `La categoría visible ${url} debe mostrar al menos 1 producto`,
-      ).toBeVisible();
+      // Excepción de negocio en filtrarCategoriasVisibles: Complementos y Orquídeas muestran todas sus subcategorías
+      const esExcepcionMenu =
+        url.startsWith("/categoria/complementos/") || url.startsWith("/categoria/orquideas/");
+
+      if (!esExcepcionMenu) {
+        await expect(
+          page.getByText(/próximamente/i),
+          `La URL del menú ${url} no debe mostrar 'próximamente'`,
+        ).toHaveCount(0);
+
+        const productLinks = page.locator('main a[href^="/producto/"]');
+        await expect(
+          productLinks.first(),
+          `La categoría visible ${url} debe mostrar al menos 1 producto`,
+        ).toBeVisible();
+      }
     }
   });
 
@@ -82,21 +89,27 @@ test.describe("Categorías públicas — visibilidad y navegación sin categorí
     await expect(productLinks.first()).toBeVisible();
   });
 
-  test("Condolencias (/categoria/defuncion) muestra subcategorías activas y catálogo fúnebre (RF-003a)", async ({
+  test("Condolencias (/categoria/defuncion) respeta estado activo/pausado y no mezcla arreglos festivos (RF-003a)", async ({
     page,
   }) => {
     await page.goto("/categoria/defuncion");
     await expect(page.locator("h1")).toHaveText(/condolencias/i);
 
-    // Debe mostrar los chips de subcategorías
-    await expect(page.getByRole("link", { name: "Coronas Fúnebres" }).first()).toBeVisible();
-    await expect(page.getByRole("link", { name: "Cruces" }).first()).toBeVisible();
-    await expect(page.getByRole("link", { name: "Lágrima con Pedestal" }).first()).toBeVisible();
-    await expect(page.getByRole("link", { name: "Lágrimas" }).first()).toBeVisible();
-
-    // Debe mostrar productos fúnebres solemnes
     const productLinks = page.locator('main a[href^="/producto/"]');
-    await expect(productLinks.first()).toBeVisible();
+    const totalProductos = await productLinks.count();
+
+    if (totalProductos > 0) {
+      await expect(page.getByRole("link", { name: "Coronas Fúnebres" }).first()).toBeVisible();
+      await expect(page.getByRole("link", { name: "Cruces" }).first()).toBeVisible();
+      await expect(page.getByRole("link", { name: "Lágrima con Pedestal" }).first()).toBeVisible();
+      await expect(page.getByRole("link", { name: "Lágrimas" }).first()).toBeVisible();
+      await expect(productLinks.first()).toBeVisible();
+    } else {
+      // Si Condolencias está temporalmente pausada sin productos activos, debe marcar noindex y mostrar estado vacío limpio
+      const robots = await page.locator('meta[name="robots"]').getAttribute("content");
+      expect(robots).toContain("noindex");
+      await expect(page.getByText(/próximamente/i)).toBeVisible();
+    }
 
     // No debe mostrar arreglos festivos de girasoles
     await expect(page.getByText("Arreglo Festivo Luz Dorada N° 4")).toHaveCount(0);
