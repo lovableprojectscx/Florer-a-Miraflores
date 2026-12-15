@@ -15,7 +15,7 @@ test.describe("Certificación Integral QA: Storage/Egress, Cache-Control, SEO/GE
 
     page.on("response", (res) => {
       const url = res.url();
-      if (url.includes("supabase.co/storage/v1/object/public/")) {
+      if (url.includes("/storage/v1/object/public/")) {
         const headers = res.headers();
         const cl = Number(headers["content-length"] || 0);
         storageResponses.push({
@@ -56,7 +56,7 @@ test.describe("Certificación Integral QA: Storage/Egress, Cache-Control, SEO/GE
       imgs
         .slice(0, 8)
         .map((i) => (i as HTMLImageElement).currentSrc)
-        .filter((u) => u.includes("supabase.co/storage")),
+        .filter((u) => u.includes("/storage/v1/object/public/")),
     );
     expect(loadedSrcs.length).toBeGreaterThan(0);
     for (const src of loadedSrcs) {
@@ -178,7 +178,7 @@ test.describe("Certificación Integral QA: Storage/Egress, Cache-Control, SEO/GE
       .toBe(true);
 
     const mainProdSrc = await mainProdImg.evaluate((el: HTMLImageElement) => el.currentSrc);
-    if (mainProdSrc.includes("supabase.co/storage")) {
+    if (mainProdSrc.includes("/storage/v1/object/public/")) {
       expect(mainProdSrc).toMatch(/\/thumbs\/(480|960)\//);
     }
 

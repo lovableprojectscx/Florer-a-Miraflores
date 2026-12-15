@@ -3,6 +3,7 @@ import { X, Minus, Plus, ShoppingBag, Trash2, MessageCircle } from "lucide-react
 import { Link } from "@tanstack/react-router";
 import { useCartStore } from "@/store/cart";
 import { getConfig } from "@/lib/queries";
+import { imagenUrl } from "@/lib/image-utils";
 import { TEMPORAL_WHATSAPP_CHECKOUT, buildWhatsappCarritoUrl } from "@/lib/whatsapp-pedido";
 
 export function CartDrawer() {
@@ -94,7 +95,7 @@ export function CartDrawer() {
                   {/* Imagen */}
                   <div className="w-20 h-20 flex-shrink-0 bg-[#FAF8F5] rounded-lg overflow-hidden border border-[#E8DDD0]/50">
                     <img
-                      src={item.imagen}
+                      src={imagenUrl(item.imagen, 480)}
                       alt={item.nombre}
                       className="w-full h-full object-cover"
                       loading="lazy"

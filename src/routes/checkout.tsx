@@ -10,6 +10,7 @@ import { Footer } from "@/components/Footer";
 import { WhatsappFab } from "@/components/WhatsappFab";
 import { useCartStore } from "@/store/cart";
 import { getDistritos, getCategorias, getConfig, crearPedido } from "@/lib/queries";
+import { imagenUrl } from "@/lib/image-utils";
 import { checkoutSchema, getFechaMinima, type CheckoutForm } from "@/lib/checkout-schema";
 import {
   TEMPORAL_WHATSAPP_CHECKOUT,
@@ -532,7 +533,7 @@ function CheckoutPage() {
                   <li key={item.id} className="flex items-center gap-4">
                     <div className="w-14 h-14 flex-shrink-0 bg-white overflow-hidden rounded-lg border border-[#E8DDD0]/60">
                       <img
-                        src={item.imagen}
+                        src={imagenUrl(item.imagen, 480)}
                         alt={item.nombre}
                         loading="lazy"
                         className="w-full h-full object-cover"

@@ -22,8 +22,8 @@ test.describe("Miniaturas y Responsive Images E2E (Fase 06-B)", () => {
       (await novedadesImgs.first().getAttribute("data-thumb-srcset")) ||
       (await novedadesImgs.first().getAttribute("srcset"));
 
-    // Verificar que apunta a miniaturas thumbs/480/ o render/ si es URL de storage
-    if (rawSrc && rawSrc.includes("supabase.co/storage")) {
+    // Verificar que apunta a miniaturas thumbs/480/ o render/ si es URL de storage (Supabase o Bunny CDN)
+    if (rawSrc && rawSrc.includes("/storage/v1/object/public/")) {
       expect(rawSrc).toMatch(/(thumbs\/480|render\/)/);
       expect(rawSrcSet).toMatch(/thumbs\/480.+480w/);
     }
@@ -36,7 +36,7 @@ test.describe("Miniaturas y Responsive Images E2E (Fase 06-B)", () => {
       const catFirstSrc =
         (await catImgs.first().getAttribute("data-thumb-src")) ||
         (await catImgs.first().getAttribute("src"));
-      if (catFirstSrc && catFirstSrc.includes("supabase.co/storage")) {
+      if (catFirstSrc && catFirstSrc.includes("/storage/v1/object/public/")) {
         expect(catFirstSrc).toMatch(/(thumbs\/(480|960)|render\/)/);
       }
     }
@@ -57,7 +57,7 @@ test.describe("Miniaturas y Responsive Images E2E (Fase 06-B)", () => {
     const rawCatalogSrcSet =
       (await firstImg.getAttribute("data-thumb-srcset")) || (await firstImg.getAttribute("srcset"));
 
-    if (rawCatalogSrc && rawCatalogSrc.includes("supabase.co/storage")) {
+    if (rawCatalogSrc && rawCatalogSrc.includes("/storage/v1/object/public/")) {
       expect(rawCatalogSrc).toMatch(/(thumbs\/480|render\/)/);
       expect(rawCatalogSrcSet).toMatch(/thumbs\/480.+480w/);
     }
@@ -229,7 +229,7 @@ test.describe("Miniaturas y Responsive Images E2E (Fase 06-B)", () => {
 
     const currentSrc1440 = await firstImg.evaluate((img: HTMLImageElement) => img.currentSrc);
     console.log(`[Fase 06-H 1440] currentSrc: ${currentSrc1440}`);
-    if (currentSrc1440.includes("supabase.co/storage")) {
+    if (currentSrc1440.includes("/storage/v1/object/public/")) {
       expect(currentSrc1440).toMatch(/(thumbs\/(480|960)\/|[^/]+\.webp)/);
     }
 
@@ -239,7 +239,7 @@ test.describe("Miniaturas y Responsive Images E2E (Fase 06-B)", () => {
 
     const currentSrc1920 = await firstImg.evaluate((img: HTMLImageElement) => img.currentSrc);
     console.log(`[Fase 06-H 1920] currentSrc: ${currentSrc1920}`);
-    if (currentSrc1920.includes("supabase.co/storage")) {
+    if (currentSrc1920.includes("/storage/v1/object/public/")) {
       expect(currentSrc1920).toMatch(/(thumbs\/(480|960)\/|[^/]+\.webp)/);
     }
   });
