@@ -75,7 +75,7 @@ export function ProductGrid({
 
     return (
       <div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-x-4 sm:gap-x-5 md:gap-x-6 gap-y-6 md:gap-y-10">
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-x-3.5 sm:gap-x-5 md:gap-x-6 gap-y-7 md:gap-y-10">
           {listaRender.map((p, index) => {
             const firstTag = p.tags?.[0];
             const badgeInfo = getTagBadgeInfo(tags, firstTag);
@@ -117,7 +117,7 @@ export function ProductGrid({
                       anchosMiniatura={[480, 960]}
                       alt={p.nombre}
                       loading="lazy"
-                      sizes="(min-width: 1536px) 360px, (min-width: 1280px) 25vw, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 92vw"
+                      sizes="(min-width: 1536px) 360px, (min-width: 1280px) 25vw, (min-width: 768px) 33vw, 50vw"
                       className="w-full h-full object-cover transition-transform duration-700 ease-out md:group-hover:scale-105 will-change-transform"
                     />
                   </div>
