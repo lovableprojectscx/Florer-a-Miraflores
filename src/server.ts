@@ -68,38 +68,123 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   return brandedErrorResponse();
 }
 
+const SECURITY_HEADERS: Record<string, string> = {
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+  "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
+  "Content-Security-Policy":
+    "default-src 'self'; script-src 'self' 'unsafe-inline' https://static.micuentaweb.pe https://api.micuentaweb.pe https://secure.micuentaweb.pe https://h.online-metrix.net https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://static.micuentaweb.pe https://secure.micuentaweb.pe https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com https://static.micuentaweb.pe; img-src 'self' data: blob: https://floreriamiraflores.b-cdn.net https://sdrkiomeesoctsxeidmu.supabase.co https://static.micuentaweb.pe https://secure.micuentaweb.pe https://h.online-metrix.net https://www.google-analytics.com https://*.google-analytics.com https://www.googletagmanager.com; connect-src 'self' https://sdrkiomeesoctsxeidmu.supabase.co wss://sdrkiomeesoctsxeidmu.supabase.co https://api.micuentaweb.pe https://static.micuentaweb.pe https://secure.micuentaweb.pe https://h.online-metrix.net https://www.google-analytics.com https://*.google-analytics.com https://www.googletagmanager.com; frame-src 'self' https:; form-action 'self' https://api.micuentaweb.pe https://secure.micuentaweb.pe; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; upgrade-insecure-requests",
+};
+
+const BYPASS_PARAMS = new Set(["preview", "nocache", "v", "t", "fresh"]);
+
+export function resolveEdgeCacheControl(request: Request, status: number): string {
+  const url = new URL(request.url);
+  const pathOnly = url.pathname.replace(/\/{2,}/g, "/").toLowerCase();
+  const isPrivate =
+    pathOnly.startsWith("/admin") ||
+    pathOnly.startsWith("/api/admin") ||
+    pathOnly.startsWith("/checkout") ||
+    pathOnly.startsWith("/confirmacion");
+
+  let hasBypassParam = false;
+  for (const key of url.searchParams.keys()) {
+    if (BYPASS_PARAMS.has(key.toLowerCase())) {
+      hasBypassParam = true;
+      break;
+    }
+  }
+
+  const cookieHeader = request.headers.get("cookie") ?? "";
+  const authHeader = request.headers.get("authorization") ?? "";
+  const isAdminOrAuth =
+    cookieHeader.includes("sb-") || cookieHeader.includes("admin") || Boolean(authHeader);
+
+  if (
+    (request.method === "GET" || request.method === "HEAD") &&
+    status === 200 &&
+    !isPrivate &&
+    !hasBypassParam &&
+    !isAdminOrAuth
+  ) {
+    if (pathOnly === "/sitemap.xml") {
+      return "public, s-maxage=3600, stale-while-revalidate=86400";
+    }
+    const maxAgeSec = pathOnly === "/catalogo" ? 180 : 300;
+    return `public, s-maxage=${maxAgeSec}, stale-while-revalidate=86400`;
+  }
+
+  return "private, no-cache, no-store, must-revalidate";
+}
+
+export function applyResponseHeaders(response: Response, request: Request): Response {
+  const headers = new Headers(response.headers);
+
+  if (!headers.has("cache-control")) {
+    headers.set("Cache-Control", resolveEdgeCacheControl(request, response.status));
+  }
+
+  for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
+    if (!headers.has(key)) {
+      headers.set(key, value);
+    }
+  }
+
+  const host = (request.headers.get("x-forwarded-host") || new URL(request.url).hostname)
+    .toLowerCase()
+    .split(":")[0];
+  if (host.endsWith(".workers.dev") || host.endsWith(".vercel.app")) {
+    headers.set("X-Robots-Tag", "noindex, nofollow");
+  }
+
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const url = new URL(request.url);
       if (url.pathname === "/sitemap.xml") {
         const xml = await generateSitemapXml();
-        return new Response(xml, {
-          status: 200,
-          headers: {
-            "Content-Type": "application/xml; charset=utf-8",
-            "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400",
-          },
-        });
+        return applyResponseHeaders(
+          new Response(xml, {
+            status: 200,
+            headers: {
+              "Content-Type": "application/xml; charset=utf-8",
+              "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400",
+            },
+          }),
+          request,
+        );
       }
 
       const redirectTarget = resolveLegacyRedirect(url.pathname);
       if (redirectTarget) {
-        return new Response(null, {
-          status: 301,
-          headers: {
-            Location: new URL(redirectTarget, url.origin).toString(),
-            "Cache-Control": "public, max-age=86400, s-maxage=86400",
-          },
-        });
+        return applyResponseHeaders(
+          new Response(null, {
+            status: 301,
+            headers: {
+              Location: new URL(redirectTarget, url.origin).toString(),
+              "Cache-Control": "public, max-age=86400, s-maxage=86400",
+            },
+          }),
+          request,
+        );
       }
 
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response);
+      const normalized = await normalizeCatastrophicSsrResponse(response);
+      return applyResponseHeaders(normalized, request);
     } catch (error) {
       console.error(error);
-      return brandedErrorResponse();
+      return applyResponseHeaders(brandedErrorResponse(), request);
     }
   },
 };
