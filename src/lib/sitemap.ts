@@ -39,10 +39,10 @@ export async function generateSitemapXml(): Promise<string> {
   ];
 
   try {
-    // 1. Cargar productos activos (solo columnas necesarias para sitemap, sin descripcion/imagenes)
+    // 1. Cargar productos activos (solo columnas reales existentes en public.productos)
     const { data: productos } = await supabase
       .from("productos")
-      .select("id, slug, nombre, categoria_id, created_at, updated_at")
+      .select("id, slug, nombre, categoria_id, created_at")
       .eq("activo", true);
 
     const prodsPorCategoria = new Map<string, number>();
