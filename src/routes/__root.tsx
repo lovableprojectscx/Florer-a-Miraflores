@@ -11,6 +11,7 @@ import {
 
 import appCss from "../styles.css?url";
 import { Toaster } from "@/components/ui/sonner";
+import { AnalyticsConsentBanner } from "@/components/AnalyticsConsentBanner";
 import { useCartStore } from "@/store/cart";
 
 const LazyCartDrawer = lazy(() =>
@@ -255,6 +256,7 @@ function RootComponent() {
         </Suspense>
       )}
       <Toaster position="top-right" richColors />
+      <AnalyticsConsentBanner />
     </QueryClientProvider>
   );
 }

@@ -1,0 +1,268 @@
+/**
+ * Integración de Google Analytics 4 (GA4) con:
+ * - Consentimiento opcional previo (Consent Mode v2: sin publicidad ni datos personales).
+ * - Carga diferida del script gtag.js solo después de consentimiento explícito.
+ * - Deduplicación de vistas de página en navegación SPA (`send_page_view: false` + control manual).
+ * - Sanitización estricta de URLs: excluye rutas `/admin*`, parámetros de pedidos, correos,
+ *   teléfonos y enlaces completos de WhatsApp.
+ */
+
+export const GA4_DEFAULT_MEASUREMENT_ID = "G-4HSLRVWWFQ";
+export const GA4_CONSENT_STORAGE_KEY = "fm_ga4_consent";
+
+export type AnalyticsConsentState = "granted" | "denied";
+
+const MEASUREMENT_ID_RE = /^G-[A-Z0-9]+$/i;
+const PRODUCTION_ANALYTICS_HOSTS = new Set([
+  "floreriamiraflores.com",
+  "www.floreriamiraflores.com",
+]);
+
+/** Parámetros inocuos permitidos en URLs públicas de catálogo/filtros */
+const SAFE_QUERY_PARAMS = new Set([
+  "categoria",
+  "ocasion",
+  "precio",
+  "sort",
+  "orden",
+  "tag",
+  "pagina",
+  "page",
+]);
+
+/** Patrones que nunca deben enviarse a analítica (PII, pedidos, WhatsApp) */
+const SENSITIVE_VALUE_RE =
+  /(@|FM-\d{6}|wa\.me|whatsapp\.com|api\.whatsapp|\b9\d{8}\b|testpassword_|prodpassword_)/i;
+
+/** Rutas donde nunca se deben enviar query strings */
+const STRIP_ALL_QUERY_PREFIXES = ["/confirmacion", "/checkout"];
+
+declare global {
+  interface Window {
+    dataLayer?: unknown[];
+    gtag?: (...args: unknown[]) => void;
+  }
+}
+
+let ga4Initialized = false;
+let lastTrackedPagePath: string | null = null;
+
+export function getGa4MeasurementId(): string {
+  const fromEnv = (import.meta.env.VITE_GA4_MEASUREMENT_ID as string | undefined)?.trim();
+  const candidate = fromEnv || GA4_DEFAULT_MEASUREMENT_ID;
+  return MEASUREMENT_ID_RE.test(candidate) ? candidate : "";
+}
+
+export function isAllowedAnalyticsHost(hostname: string): boolean {
+  return PRODUCTION_ANALYTICS_HOSTS.has(hostname.trim().toLowerCase());
+}
+
+export function shouldExcludeRoute(pathname: string): boolean {
+  const clean = pathname.trim().toLowerCase().replace(/\/+/g, "/");
+  return clean === "/admin" || clean.startsWith("/admin/") || clean.startsWith("/admin-login");
+}
+
+export function shouldHideConsentBanner(pathname: string): boolean {
+  const clean = pathname.trim().toLowerCase().replace(/\/+/g, "/");
+  return (
+    shouldExcludeRoute(clean) || clean.startsWith("/checkout") || clean.startsWith("/confirmacion")
+  );
+}
+
+/**
+ * Sanitiza `pathname` y `searchStr` eliminando cualquier dato personal (email, teléfono),
+ * número de pedido (`FM-XXXXXX`), tokens o parámetros no autorizados.
+ */
+export function sanitizeAnalyticsUrl(
+  pathname: string,
+  searchStr = "",
+  origin = "https://floreriamiraflores.com",
+): { page_path: string; page_location: string } {
+  const normalizedPath = pathname.trim().replace(/\/+/g, "/").replace(/\/+$/, "") || "/";
+
+  const lowerPath = normalizedPath.toLowerCase();
+  const stripAllQuery = STRIP_ALL_QUERY_PREFIXES.some(
+    (prefix) => lowerPath === prefix || lowerPath.startsWith(`${prefix}/`),
+  );
+
+  let cleanQuery = "";
+  if (!stripAllQuery && searchStr) {
+    const rawQuery = searchStr.startsWith("?") ? searchStr.slice(1) : searchStr;
+    const incoming = new URLSearchParams(rawQuery);
+    const kept = new URLSearchParams();
+
+    for (const [key, value] of incoming.entries()) {
+      const normalizedKey = key.trim().toLowerCase();
+      if (!SAFE_QUERY_PARAMS.has(normalizedKey)) continue;
+      if (SENSITIVE_VALUE_RE.test(value)) continue;
+      kept.append(normalizedKey, value.slice(0, 80));
+    }
+
+    const serialized = kept.toString();
+    if (serialized) {
+      cleanQuery = `?${serialized}`;
+    }
+  }
+
+  const cleanOrigin = origin.replace(/\/+$/, "");
+  const page_path = `${normalizedPath}${cleanQuery}`;
+  return {
+    page_path,
+    page_location: `${cleanOrigin}${page_path}`,
+  };
+}
+
+/**
+ * Impide enviar URLs completas de WhatsApp o enlaces con datos personales a GA4.
+ */
+export function isBlockedOutboundUrl(url: string): boolean {
+  const lower = url.trim().toLowerCase();
+  return (
+    lower.includes("wa.me") ||
+    lower.includes("whatsapp.com") ||
+    lower.startsWith("mailto:") ||
+    lower.startsWith("tel:") ||
+    SENSITIVE_VALUE_RE.test(lower)
+  );
+}
+
+export function getStoredAnalyticsConsent(): AnalyticsConsentState | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const stored = window.localStorage.getItem(GA4_CONSENT_STORAGE_KEY);
+    if (stored === "granted" || stored === "denied") return stored;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredAnalyticsConsent(state: AnalyticsConsentState): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(GA4_CONSENT_STORAGE_KEY, state);
+  } catch {
+    // Silencioso si localStorage está bloqueado
+  }
+}
+
+/**
+ * Inicializa GA4 en modo estrictamente analítico (sin publicidad, sin señales de Google Ads,
+ * sin personalización y con `send_page_view: false` para control SPA sin duplicados).
+ * Solo carga el script externo `gtag.js` cuando el usuario ha otorgado consentimiento.
+ */
+export function initGa4WithConsent(options?: { forceHost?: boolean }): boolean {
+  if (typeof window === "undefined" || typeof document === "undefined") return false;
+  if (getStoredAnalyticsConsent() !== "granted") return false;
+
+  const measurementId = getGa4MeasurementId();
+  if (!measurementId) return false;
+
+  if (!options?.forceHost && !isAllowedAnalyticsHost(window.location.hostname)) {
+    return false;
+  }
+
+  if (ga4Initialized) return true;
+
+  window.dataLayer = window.dataLayer || [];
+  if (typeof window.gtag !== "function") {
+    window.gtag = function gtag(...args: unknown[]) {
+      window.dataLayer?.push(args);
+    };
+  }
+
+  // Consent Mode v2: publicidad y datos de anuncios siempre denegados
+  window.gtag("consent", "default", {
+    analytics_storage: "denied",
+    ad_storage: "denied",
+    ad_user_data: "denied",
+    ad_personalization: "denied",
+    functionality_storage: "granted",
+    security_storage: "granted",
+  });
+
+  window.gtag("consent", "update", {
+    analytics_storage: "granted",
+    ad_storage: "denied",
+    ad_user_data: "denied",
+    ad_personalization: "denied",
+  });
+
+  window.gtag("js", new Date());
+  window.gtag("config", measurementId, {
+    send_page_view: false,
+    allow_google_signals: false,
+    allow_ad_personalization_signals: false,
+    anonymize_ip: true,
+  });
+
+  const scriptSrc = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(measurementId)}`;
+  if (!document.querySelector(`script[src="${scriptSrc}"]`)) {
+    const script = document.createElement("script");
+    script.async = true;
+    script.src = scriptSrc;
+    document.head.appendChild(script);
+  }
+
+  ga4Initialized = true;
+  return true;
+}
+
+export function revokeGa4Consent(): void {
+  setStoredAnalyticsConsent("denied");
+  lastTrackedPagePath = null;
+  if (typeof window !== "undefined" && typeof window.gtag === "function") {
+    window.gtag("consent", "update", {
+      analytics_storage: "denied",
+      ad_storage: "denied",
+      ad_user_data: "denied",
+      ad_personalization: "denied",
+    });
+  }
+}
+
+/**
+ * Envía un único `page_view` sanitizado por ruta SPA, evitando duplicados en re-renders.
+ */
+export function trackGa4PageView(
+  pathname: string,
+  searchStr = "",
+  options?: { title?: string; forceHost?: boolean },
+): boolean {
+  if (typeof window === "undefined") return false;
+  if (getStoredAnalyticsConsent() !== "granted") return false;
+  if (shouldExcludeRoute(pathname)) return false;
+  if (!options?.forceHost && !isAllowedAnalyticsHost(window.location.hostname)) return false;
+
+  if (!ga4Initialized) {
+    const ok = initGa4WithConsent({ forceHost: options?.forceHost });
+    if (!ok) return false;
+  }
+
+  if (typeof window.gtag !== "function") return false;
+
+  const { page_path, page_location } = sanitizeAnalyticsUrl(
+    pathname,
+    searchStr,
+    window.location.origin,
+  );
+
+  if (lastTrackedPagePath === page_path) {
+    return false;
+  }
+  lastTrackedPagePath = page_path;
+
+  window.gtag("event", "page_view", {
+    page_path,
+    page_location,
+    page_title: options?.title ?? (typeof document !== "undefined" ? document.title : ""),
+  });
+
+  return true;
+}
+
+/** Solo para tests unitarios */
+export function __resetGa4StateForTests(): void {
+  ga4Initialized = false;
+  lastTrackedPagePath = null;
+}
