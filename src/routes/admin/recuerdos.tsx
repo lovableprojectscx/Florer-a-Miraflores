@@ -28,6 +28,7 @@ import ReactMarkdown from "react-markdown";
 import { toast } from "sonner";
 
 import { supabase } from "@/lib/supabase";
+import { imagenUrl, onImageThumbError } from "@/lib/image-utils";
 import type {
   RecuerdoRow,
   RecuerdoInsert,
@@ -292,8 +293,9 @@ function RecuerdoEditorModal({
               {form.imagen_portada_url ? (
                 <div className="relative w-32 h-32 rounded-lg overflow-hidden border border-[#E8DDD0] shrink-0">
                   <img
-                    src={form.imagen_portada_url}
+                    src={imagenUrl(form.imagen_portada_url, 480)}
                     alt="Foto del recuerdo"
+                    onError={(e) => onImageThumbError(e, form.imagen_portada_url)}
                     className="w-full h-full object-cover"
                   />
                   <button
@@ -848,8 +850,10 @@ function RecuerdosAdminPage() {
                       <td className="py-3 px-4">
                         {rec.imagen_portada_url ? (
                           <img
-                            src={rec.imagen_portada_url}
+                            src={imagenUrl(rec.imagen_portada_url, 480)}
                             alt={rec.titulo}
+                            loading="lazy"
+                            onError={(e) => onImageThumbError(e, rec.imagen_portada_url)}
                             className="w-12 h-14 object-cover rounded-md border border-[#E8DDD0]"
                           />
                         ) : (

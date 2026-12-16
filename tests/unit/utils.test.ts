@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   slugify,
+  getProductoSlug,
   extractIdFromSlug,
   formatProductMarkdown,
   stripMarkdown,
@@ -14,6 +15,27 @@ describe("slugify", () => {
 
   it("reemplaza espacios, símbolos y guiones repetidos", () => {
     expect(slugify("  Box   Romántico --- Edición #1!  ")).toBe("box-romantico-edicion-1");
+  });
+});
+
+describe("getProductoSlug", () => {
+  it("usa el slug único de BD cuando está presente", () => {
+    expect(
+      getProductoSlug({
+        id: "5a19e77f-37bd-4b4a-9b2b-c32f9d271361",
+        nombre: "Miel Rosa",
+        slug: "miel-rosa",
+      }),
+    ).toBe("miel-rosa");
+  });
+
+  it("hace fallback a slugify(nombre)-id cuando no existe slug", () => {
+    expect(
+      getProductoSlug({
+        id: "5a19e77f-37bd-4b4a-9b2b-c32f9d271361",
+        nombre: "Miel Rosa",
+      }),
+    ).toBe("miel-rosa-5a19e77f-37bd-4b4a-9b2b-c32f9d271361");
   });
 });
 

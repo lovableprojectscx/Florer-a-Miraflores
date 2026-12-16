@@ -23,6 +23,7 @@ import { supabase } from "@/lib/supabase";
 import type { TestimonioRow, TestimonioFuente, ConfigRow } from "@/types/database";
 import { validateTestimonioForm, formatRating } from "@/lib/resenas-utils";
 import { subirImagenConMiniaturas, eliminarImagenConMiniaturas } from "@/lib/image-optimizer";
+import { imagenUrl, onImageThumbError } from "@/lib/image-utils";
 
 export const Route = createFileRoute("/admin/testimonios")({
   head: () => ({ meta: [{ title: "Testimonios | Admin Florería Miraflores" }] }),
@@ -307,8 +308,9 @@ function TestimonioModal({
             {form.imagen_url ? (
               <div className="flex items-center gap-3 p-3 border border-[#E8DDD0] rounded bg-[#FDFAF6]">
                 <img
-                  src={form.imagen_url}
+                  src={imagenUrl(form.imagen_url, 480)}
                   alt="Foto arreglo"
+                  onError={(e) => onImageThumbError(e, form.imagen_url)}
                   className="w-14 h-14 object-cover rounded border border-[#E8DDD0]"
                 />
                 <div className="flex-1 min-w-0">
@@ -881,8 +883,10 @@ function TestimoniosAdminPage() {
                       <div className="flex items-center gap-2">
                         {item.imagen_url && (
                           <img
-                            src={item.imagen_url}
+                            src={imagenUrl(item.imagen_url, 480)}
                             alt=""
+                            loading="lazy"
+                            onError={(e) => onImageThumbError(e, item.imagen_url)}
                             className="w-8 h-8 rounded object-cover border border-[#E8DDD0] shrink-0"
                           />
                         )}

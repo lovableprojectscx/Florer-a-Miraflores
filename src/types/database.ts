@@ -88,6 +88,7 @@ export type ProductoTag = string;
 
 export interface ProductoRow {
   id: string;
+  slug?: string;
   nombre: string;
   precio: number;
   descripcion: string | null;

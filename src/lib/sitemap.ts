@@ -1,5 +1,5 @@
 import { supabase } from "@/lib/supabase";
-import { escapeHtml, slugify } from "@/lib/utils";
+import { escapeHtml, getProductoSlug } from "@/lib/utils";
 import type { CategoriaRow, ProductoRow } from "@/types/database";
 
 const BASE_URL = "https://floreriamiraflores.com";
@@ -39,8 +39,11 @@ export async function generateSitemapXml(): Promise<string> {
   ];
 
   try {
-    // 1. Cargar productos activos para calcular lastmod y conteo por categoría
-    const { data: productos } = await supabase.from("productos").select("*").eq("activo", true);
+    // 1. Cargar productos activos (solo columnas necesarias para sitemap, sin descripcion/imagenes)
+    const { data: productos } = await supabase
+      .from("productos")
+      .select("id, slug, nombre, categoria_id, created_at, updated_at")
+      .eq("activo", true);
 
     const prodsPorCategoria = new Map<string, number>();
     const lastmodPorCategoria = new Map<string, string>();
@@ -99,7 +102,7 @@ export async function generateSitemapXml(): Promise<string> {
 
     // 3. Agregar productos activos al sitemap con lastmod real
     for (const prod of prods) {
-      const slug = `${slugify(prod.nombre)}-${prod.id}`;
+      const slug = getProductoSlug(prod);
       const prodDate = prod.updated_at || prod.created_at;
       urls.push({
         loc: `${BASE_URL}/producto/${slug}`,

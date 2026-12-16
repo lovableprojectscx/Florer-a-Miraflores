@@ -30,7 +30,7 @@ import { subirImagenConMiniaturas, eliminarImagenConMiniaturas } from "@/lib/ima
 import { imagenUrl, onImageThumbError } from "@/lib/image-utils";
 import { findTagByClave, resolverClavesTag } from "@/lib/tag-utils";
 import { armarOpcionesCategoriaSelect } from "@/lib/categorias-utils";
-import { slugify, formatProductMarkdown } from "@/lib/utils";
+import { slugify, getProductoSlug, formatProductMarkdown } from "@/lib/utils";
 import { fetchAllRows, invalidateProductCache, invalidateCategoryCache } from "@/lib/queries";
 
 export const Route = createFileRoute("/admin/productos")({
@@ -2059,11 +2059,14 @@ function ProductosPage() {
                         <img
                           src={imagenUrl(producto.imagenes[0], 480)}
                           alt={producto.nombre}
-                          onError={(e) => onImageThumbError(e, producto.imagenes[0])}
                           className="w-full h-full object-cover"
                           loading="lazy"
                           onError={(e) => {
-                            (e.target as HTMLImageElement).style.display = "none";
+                            if (e.currentTarget.dataset.fallbackTried === "true") {
+                              e.currentTarget.style.display = "none";
+                              return;
+                            }
+                            onImageThumbError(e, producto.imagenes[0]);
                           }}
                         />
                       ) : (
@@ -2165,7 +2168,7 @@ function ProductosPage() {
                   <td className="px-4 py-3">
                     <div className="flex items-center justify-end gap-1.5">
                       <a
-                        href={`/producto/${slugify(producto.nombre)}-${producto.id}?preview=1`}
+                        href={`/producto/${getProductoSlug(producto)}?preview=1`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="p-1.5 text-[#8A7A6E] hover:text-[#2C2420] transition-colors"
@@ -2236,11 +2239,14 @@ function ProductosPage() {
                     <img
                       src={imagenUrl(producto.imagenes[0], 480)}
                       alt={producto.nombre}
-                      onError={(e) => onImageThumbError(e, producto.imagenes[0])}
                       className="w-full h-full object-cover"
                       loading="lazy"
                       onError={(e) => {
-                        (e.target as HTMLImageElement).style.display = "none";
+                        if (e.currentTarget.dataset.fallbackTried === "true") {
+                          e.currentTarget.style.display = "none";
+                          return;
+                        }
+                        onImageThumbError(e, producto.imagenes[0]);
                       }}
                     />
                   ) : (
@@ -2313,7 +2319,7 @@ function ProductosPage() {
                 </div>
                 <div className="flex items-center gap-1.5">
                   <a
-                    href={`/producto/${slugify(producto.nombre)}-${producto.id}?preview=1`}
+                    href={`/producto/${getProductoSlug(producto)}?preview=1`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center gap-1 px-2.5 py-1.5 border border-[#E8DDD0] hover:border-[#2C2420] font-body text-xs text-[#8A7A6E] hover:text-[#2C2420] transition-colors rounded"

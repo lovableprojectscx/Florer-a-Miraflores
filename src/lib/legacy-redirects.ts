@@ -127,9 +127,6 @@ const SKIP_PREFIXES = ["/assets/", "/api/", "/fonts/", "/_build/", "/admin"];
 const STATIC_EXT_RE =
   /\.(?:webp|avif|png|jpe?g|gif|svg|ico|css|m?js|woff2?|ttf|eot|json|txt|map|pdf|mp4|webm)$/i;
 
-const UUID_PRODUCT_PATH_RE =
-  /^\/producto\/.+-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 function safeDecodePathname(rawPathname: string): string {
   try {
     return decodeURIComponent(rawPathname);
@@ -203,9 +200,9 @@ export function resolveLegacyRedirect(rawPathname: string): string | null {
     return "/catalogo";
   }
 
-  // URLs antiguas de WooCommerce bajo /producto/<slug> (sin UUID moderno)
-  if (normalized.startsWith("/producto/") && !UUID_PRODUCT_PATH_RE.test(normalized)) {
-    return "/catalogo";
+  // Las URLs modernas de producto usan /producto/<slug> (y 301 desde /producto/*-<uuid> en el loader)
+  if (rawPathname.endsWith("/") && normalized.startsWith("/producto/")) {
+    return normalized;
   }
 
   if (rawPathname.endsWith("/") && CANONICAL_NO_TRAILING_SLASH_PATHS.has(normalized)) {

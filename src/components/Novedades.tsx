@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, ShoppingBag, Share2, Check } from "lucide-re
 import { toast } from "sonner";
 import { useCartStore } from "@/store/cart";
 import type { ProductoRow, TagRow } from "@/types/database";
-import { slugify } from "@/lib/utils";
+import { getProductoSlug } from "@/lib/utils";
 import { imagenUrl, imagenSrcSet, onImageThumbError } from "@/lib/image-utils";
 import { ResponsiveImage } from "@/components/ResponsiveImage";
 
@@ -130,7 +130,7 @@ function ProductCard({ producto }: { producto: ProductoRow }) {
   const handleShare = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    const productSlug = `${slugify(producto.nombre)}-${producto.id}`;
+    const productSlug = getProductoSlug(producto);
     const shareUrl =
       typeof window !== "undefined" ? `${window.location.origin}/producto/${productSlug}` : "";
 
@@ -163,11 +163,7 @@ function ProductCard({ producto }: { producto: ProductoRow }) {
 
   return (
     <article className="group flex-shrink-0 w-[72vw] max-w-[290px] sm:max-w-none sm:w-[calc((100vw-32px)/2.6)] md:w-[calc((100vw-32px)/3.2)] lg:w-[calc((100vw-32px)/4.2)] select-none flex flex-col justify-between bg-[#F7F7F7] overflow-hidden transition-all duration-300 hover:shadow-md rounded-lg border border-[#E8DDD0]/50">
-      <Link
-        to="/producto/$id"
-        params={{ id: `${slugify(producto.nombre)}-${producto.id}` }}
-        className="block"
-      >
+      <Link to="/producto/$id" params={{ id: getProductoSlug(producto) }} className="block">
         {/* Imagen en proporción 1:1 cuadrada igual al catálogo */}
         <div className="relative overflow-hidden bg-[#FAF8F5] aspect-square">
           <ResponsiveImage

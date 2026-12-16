@@ -19,6 +19,21 @@ export function slugify(text: string): string {
     .replace(/-+$/, ""); // trim - from end
 }
 
+/**
+ * Devuelve el segmento URL canónico para `/producto/$id`.
+ * Usa el `slug` único almacenado en BD (ej. `miel-rosa`); si no está presente
+ * (mocks/datos locales sin slug), cae al formato legado `slugify(nombre)-id`.
+ */
+export function getProductoSlug(producto: {
+  id: string;
+  nombre: string;
+  slug?: string | null;
+}): string {
+  const cleanSlug = producto.slug?.trim();
+  if (cleanSlug) return cleanSlug;
+  return `${slugify(producto.nombre)}-${producto.id}`;
+}
+
 export function extractIdFromSlug(slug: string): string {
   // If it's a UUID, return it directly
   const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

@@ -11,7 +11,7 @@ import { ProductGrid } from "@/components/ProductGrid";
 import { ResponsiveImage } from "@/components/ResponsiveImage";
 import { useCartStore } from "@/store/cart";
 import { getTagBadgeInfo } from "@/lib/tag-utils";
-import { formatProductMarkdown, slugify } from "@/lib/utils";
+import { formatProductMarkdown, getProductoSlug } from "@/lib/utils";
 import fallbackImg from "@/assets/product-box-romantico.webp";
 import type { ProductoRow, CategoriaRow, TagRow, ConfigRow } from "@/types/database";
 
@@ -45,7 +45,7 @@ export function ProductDetailView({
     const shareUrl =
       typeof window !== "undefined"
         ? window.location.href
-        : `https://floreriamiraflores.com/producto/${slugify(product.nombre)}-${product.id}`;
+        : `https://floreriamiraflores.com/producto/${getProductoSlug(product)}`;
 
     if (typeof navigator !== "undefined" && navigator.share) {
       try {

@@ -116,7 +116,7 @@ describe("resolveLegacyRedirect (301 WordPress / WooCommerce)", () => {
       ["/etiqueta-producto/regalo/", "/catalogo"],
       ["/product-tag/gift/", "/catalogo"],
       ["/product/ramo-antiguo-123/", "/catalogo"],
-      ["/producto/ramo-antiguo-woo/", "/catalogo"],
+      ["/producto/miel-rosa/", "/producto/miel-rosa"],
       ["/nosotros/", "/nosotros"],
       ["/checkout/", "/checkout"],
     ];
@@ -187,6 +187,7 @@ describe("resolveLegacyRedirect (301 WordPress / WooCommerce)", () => {
       "/catalogo",
       "/categoria/ocasion/amor-aniversario",
       "/categoria/tulipanes",
+      "/producto/miel-rosa",
       "/producto/ramo-rosas-12345678-1234-1234-1234-1234567890ab",
       "/tag/best_seller",
       "/recuerdos",

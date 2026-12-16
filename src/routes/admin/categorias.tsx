@@ -969,11 +969,14 @@ function CategoriasPage() {
                           <img
                             src={imagenUrl(cat.imagen_url, 480)}
                             alt={cat.nombre}
-                            onError={(e) => onImageThumbError(e, cat.imagen_url)}
                             className="w-full h-full object-cover"
                             loading="lazy"
                             onError={(e) => {
-                              (e.target as HTMLImageElement).style.display = "none";
+                              if (e.currentTarget.dataset.fallbackTried === "true") {
+                                e.currentTarget.style.display = "none";
+                                return;
+                              }
+                              onImageThumbError(e, cat.imagen_url);
                             }}
                           />
                         ) : (
@@ -1210,11 +1213,14 @@ function CategoriasPage() {
                       <img
                         src={imagenUrl(cat.imagen_url, 480)}
                         alt={cat.nombre}
-                        onError={(e) => onImageThumbError(e, cat.imagen_url)}
                         className="w-full h-full object-cover"
                         loading="lazy"
                         onError={(e) => {
-                          (e.target as HTMLImageElement).style.display = "none";
+                          if (e.currentTarget.dataset.fallbackTried === "true") {
+                            e.currentTarget.style.display = "none";
+                            return;
+                          }
+                          onImageThumbError(e, cat.imagen_url);
                         }}
                       />
                     ) : (

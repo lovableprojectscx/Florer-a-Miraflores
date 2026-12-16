@@ -10,7 +10,7 @@ import type { Product } from "@/data/catalog";
 import type { ProductoRow, TagRow } from "@/types/database";
 import { useState, useEffect, useRef } from "react";
 import { getAllTags } from "@/lib/queries";
-import { slugify } from "@/lib/utils";
+import { getProductoSlug } from "@/lib/utils";
 import { getTagBadgeInfo } from "@/lib/tag-utils";
 import { useVerMas } from "@/hooks/use-ver-mas";
 import { imagenUrl, imagenSrcSet, onImageThumbError } from "@/lib/image-utils";
@@ -98,7 +98,7 @@ export function ProductGrid({
               >
                 <Link
                   to="/producto/$id"
-                  params={{ id: `${slugify(p.nombre)}-${p.id}` }}
+                  params={{ id: getProductoSlug(p) }}
                   className="block flex-1 flex flex-col"
                 >
                   <div className="relative overflow-hidden bg-[#FAF8F5] aspect-square">

@@ -1,20 +1,14 @@
 import { createFileRoute, Link, notFound, redirect } from "@tanstack/react-router";
 import { ProductDetailView } from "@/components/ProductDetailView";
 import {
-  getProductoPorId,
-  getProductosPorCategoria,
+  getProductoPorParam,
+  getProductosRelacionados,
   getCategorias,
   getConfig,
   getTags,
 } from "@/lib/queries";
 import type { CategoriaRow, ProductoRow } from "@/types/database";
-import {
-  slugify,
-  extractIdFromSlug,
-  stripMarkdown,
-  safeJsonLd,
-  truncateMetaDescription,
-} from "@/lib/utils";
+import { getProductoSlug, stripMarkdown, safeJsonLd, truncateMetaDescription } from "@/lib/utils";
 import { imagenUrl } from "@/lib/image-utils";
 
 // ─── Loader & Route ────────────────────────────────────────────────────────────
@@ -22,9 +16,8 @@ import { imagenUrl } from "@/lib/image-utils";
 export const Route = createFileRoute("/producto/$id")({
   staleTime: 120_000, // 2 minutos de frescura en cliente: evita re-fetch masivo en navegación interna
   loader: async ({ params }) => {
-    const realId = extractIdFromSlug(params.id);
     const [product, categorias, config, tags] = await Promise.all([
-      getProductoPorId(realId),
+      getProductoPorParam(params.id),
       getCategorias(),
       getConfig().catch(() => null),
       getTags().catch(() => []),
@@ -32,8 +25,9 @@ export const Route = createFileRoute("/producto/$id")({
 
     if (!product) throw notFound();
 
-    // Redirección canónica 301 si el parámetro no coincide con el slug del producto + ID
-    const canonicalId = `${slugify(product.nombre)}-${product.id}`;
+    // Redirección canónica 301 hacia el slug limpio (ej. /producto/miel-rosa)
+    // Mantiene 100% de compatibilidad con URLs antiguas /producto/nombre-<uuid> o /producto/<uuid>
+    const canonicalId = getProductoSlug(product);
     if (params.id !== canonicalId) {
       throw redirect({
         to: "/producto/$id",
@@ -42,12 +36,11 @@ export const Route = createFileRoute("/producto/$id")({
       });
     }
 
-    // Productos relacionados — misma categoría, excluir el actual
+    // Productos relacionados — misma categoría, excluir el actual (limitado a 4 en SQL)
     let relacionados: ProductoRow[] = [];
     if (product.categoria_id) {
       try {
-        const todos = await getProductosPorCategoria(product.categoria_id);
-        relacionados = todos.filter((p) => p.id !== product.id).slice(0, 4);
+        relacionados = await getProductosRelacionados(product.categoria_id, product.id, 4);
       } catch {
         relacionados = [];
       }
@@ -82,7 +75,7 @@ export const Route = createFileRoute("/producto/$id")({
           { property: "og:image:width", content: "1200" },
           { property: "og:image:height", content: "630" },
         ];
-    const canonicalUrl = `https://floreriamiraflores.com/producto/${slugify(loaderData.product.nombre)}-${loaderData.product.id}`;
+    const canonicalUrl = `https://floreriamiraflores.com/producto/${getProductoSlug(loaderData.product)}`;
 
     return {
       meta: [
@@ -140,7 +133,7 @@ export const Route = createFileRoute("/producto/$id")({
 function ProductPage() {
   const data = Route.useLoaderData();
   const { product, subcat, parentCat } = data;
-  const canonicalUrl = `https://floreriamiraflores.com/producto/${slugify(product.nombre)}-${product.id}`;
+  const canonicalUrl = `https://floreriamiraflores.com/producto/${getProductoSlug(product)}`;
 
   const breadcrumbItems: Array<{ "@type": string; position: number; name: string; item: string }> =
     [{ "@type": "ListItem", position: 1, name: "Inicio", item: "https://floreriamiraflores.com/" }];

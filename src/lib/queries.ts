@@ -55,7 +55,7 @@ const memoryCache = new Map<string, CacheEntry<unknown>>();
 const DEFAULT_TTL_MS = 60 * 1000; // 60 segundos de vida en memoria por defecto
 const STATIC_TTL_MS = 5 * 60 * 1000; // 5 minutos en navegador para tablas maestras
 const CATALOG_TTL_MS = 3 * 60 * 1000; // 3 minutos en navegador para listados de catálogo
-export const SSR_TTL_MS = 15 * 1000; // 15 segundos en servidor SSR: absorbe picos y refleja cambios Admin rápido
+export const SSR_TTL_MS = 60 * 1000; // 60 segundos en servidor SSR: absorbe picos de bots y reduce egress de PostgREST
 
 const SUPABASE_PAGE_SIZE = 1000;
 
@@ -111,9 +111,13 @@ export function invalidateProductCache(productId?: string): void {
     memoryCache.delete(`producto_id_${productId}`);
   }
   memoryCache.delete("productos_activos");
-  // Purgar también cualquier entrada de listados de productos
+  // Purgar también cualquier entrada de listados y slugs de productos
   for (const key of memoryCache.keys()) {
-    if (key.startsWith("productos_") || key.startsWith("tag_prods_")) {
+    if (
+      key.startsWith("productos_") ||
+      key.startsWith("producto_slug_") ||
+      key.startsWith("tag_prods_")
+    ) {
       memoryCache.delete(key);
     }
   }
@@ -172,9 +176,19 @@ export async function getTodasCategoriasActivas(): Promise<CategoriaRow[]> {
 }
 
 /**
- * Devuelve los `categoria_id` de todos los productos activos.
+ * Devuelve los `categoria_id` distintos de todos los productos activos.
+ * Usa RPC ligero (`SELECT DISTINCT categoria_id`, ~1 KB) con fallback paginado.
  */
 export async function getCategoriaIdsConProductosActivos(): Promise<string[]> {
+  if (typeof supabase.rpc === "function") {
+    const { data, error } = await supabase.rpc("get_categoria_ids_con_productos_activos");
+    if (!error && Array.isArray(data)) {
+      return (data as Array<{ categoria_id: string | null }>)
+        .map((r) => r.categoria_id)
+        .filter((id): id is string => Boolean(id));
+    }
+  }
+
   const rows = await fetchAllRows<{ categoria_id: string | null }>(() =>
     supabase
       .from("productos")
@@ -249,6 +263,33 @@ export async function getCategoriaPorSlug(slug: string): Promise<CategoriaConHij
 // ─── Productos ────────────────────────────────────────────────────────────────
 
 /**
+ * Devuelve hasta `limit` productos relacionados activos de la misma categoría,
+ * excluyendo el producto actual. Evita descargar toda la categoría en /producto/$id.
+ */
+export async function getProductosRelacionados(
+  categoriaId: string,
+  excludeId: string,
+  limit = 4,
+): Promise<ProductoRow[]> {
+  return withMemoryCache(
+    `productos_rel_${categoriaId}_${excludeId}_${limit}`,
+    async () => {
+      const { data, error } = await supabase
+        .from("productos")
+        .select("id, slug, nombre, precio, imagenes, tags, categoria_id, activo, orden, created_at")
+        .eq("categoria_id", categoriaId)
+        .eq("activo", true)
+        .neq("id", excludeId)
+        .order("orden", { ascending: true })
+        .limit(limit);
+
+      return throwOnError(data as ProductoRow[], error);
+    },
+    CATALOG_TTL_MS,
+  );
+}
+
+/**
  * Devuelve todos los productos activos de una categoría (por su UUID),
  * ordenados por `orden`.
  */
@@ -258,7 +299,7 @@ export async function getProductosPorCategoria(categoriaId: string): Promise<Pro
     async () => {
       const { data, error } = await supabase
         .from("productos")
-        .select("id, nombre, precio, imagenes, tags, categoria_id, activo, orden, created_at")
+        .select("id, slug, nombre, precio, imagenes, tags, categoria_id, activo, orden, created_at")
         .eq("categoria_id", categoriaId)
         .eq("activo", true)
         .order("orden", { ascending: true });
@@ -280,7 +321,7 @@ export async function getProductosPorCategorias(categoriaIds: string[]): Promise
     async () => {
       const { data, error } = await supabase
         .from("productos")
-        .select("id, nombre, precio, imagenes, tags, categoria_id, activo, orden, created_at")
+        .select("id, slug, nombre, precio, imagenes, tags, categoria_id, activo, orden, created_at")
         .in("categoria_id", categoriaIds)
         .eq("activo", true)
         .order("orden", { ascending: true });
@@ -303,7 +344,9 @@ export async function getProductosActivos(): Promise<ProductoRow[]> {
       fetchAllRows<ProductoRow>(() =>
         supabase
           .from("productos")
-          .select("id, nombre, precio, imagenes, tags, categoria_id, activo, orden, created_at")
+          .select(
+            "id, slug, nombre, precio, imagenes, tags, categoria_id, activo, orden, created_at",
+          )
           .eq("activo", true)
           .order("orden", { ascending: true })
           .order("id", { ascending: true }),
@@ -352,6 +395,50 @@ export async function getProductoPorId(id: string): Promise<ProductoRow | null> 
     if (error) throw new Error(`[Supabase] ${error.message}`);
     return data;
   });
+}
+
+/**
+ * Devuelve un producto activo por su slug único (ej. `miel-rosa`).
+ */
+export async function getProductoPorSlug(slug: string): Promise<ProductoRow | null> {
+  const normalized = slug.trim().toLowerCase();
+  if (!normalized) return null;
+  return withMemoryCache(`producto_slug_${normalized}`, async () => {
+    const { data, error } = await supabase
+      .from("productos")
+      .select("*")
+      .eq("slug", normalized)
+      .eq("activo", true)
+      .maybeSingle();
+
+    if (error) throw new Error(`[Supabase] ${error.message}`);
+    return data;
+  });
+}
+
+/**
+ * Resolución dual para `/producto/$id`:
+ * - Si el parámetro es un UUID o termina en `-<uuid>` (URL legada), consulta por `id`.
+ * - Si es un slug limpio (ej. `miel-rosa`), consulta por `slug` con fallback a catálogo local.
+ */
+export async function getProductoPorParam(param: string): Promise<ProductoRow | null> {
+  const trimmed = param.trim();
+  if (!trimmed) return null;
+
+  if (UUID_REGEX.test(trimmed)) {
+    return getProductoPorId(trimmed);
+  }
+  const uuidSuffixMatch = trimmed.match(
+    /-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i,
+  );
+  if (uuidSuffixMatch) {
+    return getProductoPorId(uuidSuffixMatch[1]);
+  }
+
+  const bySlug = await getProductoPorSlug(trimmed);
+  if (bySlug) return bySlug;
+
+  return getProductoPorId(trimmed);
 }
 
 // ─── Config ───────────────────────────────────────────────────────────────────
@@ -513,7 +600,7 @@ export async function getProductosPorTag(clave: string, limit = 5): Promise<Prod
 
       let query = supabase
         .from("productos")
-        .select("id, nombre, precio, imagenes, tags, categoria_id, activo, orden, created_at")
+        .select("id, slug, nombre, precio, imagenes, tags, categoria_id, activo, orden, created_at")
         .eq("activo", true);
 
       if (isOrquideas) {
@@ -550,7 +637,7 @@ export async function getTodosProductosPorTag(clave: string): Promise<ProductoRo
   const claves = resolverClavesTag(clave);
   let query = supabase
     .from("productos")
-    .select("id, nombre, precio, imagenes, tags, categoria_id, activo, orden, created_at")
+    .select("id, slug, nombre, precio, imagenes, tags, categoria_id, activo, orden, created_at")
     .eq("activo", true);
 
   if (isOrquideas) {

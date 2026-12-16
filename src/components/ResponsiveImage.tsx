@@ -41,7 +41,9 @@ export function ResponsiveImage({
 
   const rawUrl = url ?? (typeof src === "string" ? src : "");
   const fallback =
-    (fallbackUrl ? applyCdnBase(fallbackUrl) : "") || revertirMiniatura(rawUrl) || applyCdnBase(rawUrl);
+    (fallbackUrl ? applyCdnBase(fallbackUrl) : "") ||
+    revertirMiniatura(rawUrl) ||
+    applyCdnBase(rawUrl);
 
   const currentSrc = hasError
     ? fallback

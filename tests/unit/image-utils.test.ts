@@ -10,12 +10,15 @@ import {
 import type { SyntheticEvent } from "react";
 
 describe("image-utils (Fase 06-B)", () => {
+  const configuredOrigin = (
+    (import.meta.env.VITE_CDN_IMAGE_BASE_URL as string | undefined)?.trim() ||
+    "https://sdrkiomeesoctsxeidmu.supabase.co"
+  ).replace(/\/+$/, "");
   const original =
     "https://sdrkiomeesoctsxeidmu.supabase.co/storage/v1/object/public/productos/1779228953235-zv9s9dw0ul.webp";
-  const expected480 =
-    "https://sdrkiomeesoctsxeidmu.supabase.co/storage/v1/object/public/productos/thumbs/480/1779228953235-zv9s9dw0ul.webp";
-  const expected960 =
-    "https://sdrkiomeesoctsxeidmu.supabase.co/storage/v1/object/public/productos/thumbs/960/1779228953235-zv9s9dw0ul.webp";
+  const expectedOrig = `${configuredOrigin}/storage/v1/object/public/productos/1779228953235-zv9s9dw0ul.webp`;
+  const expected480 = `${configuredOrigin}/storage/v1/object/public/productos/thumbs/480/1779228953235-zv9s9dw0ul.webp`;
+  const expected960 = `${configuredOrigin}/storage/v1/object/public/productos/thumbs/960/1779228953235-zv9s9dw0ul.webp`;
 
   describe("isSupabaseStorageUrl", () => {
     it("reconoce URLs de objetos públicos de Supabase", () => {
@@ -42,8 +45,8 @@ describe("image-utils (Fase 06-B)", () => {
       expect(imagenUrl(expected960, 480)).toBe(expected480);
     });
 
-    it("retorna la URL intacta si no se solicita ancho", () => {
-      expect(imagenUrl(original)).toBe(original);
+    it("retorna la URL intacta (o en CDN configurado) si no se solicita ancho", () => {
+      expect(imagenUrl(original)).toBe(expectedOrig);
     });
 
     it("respeta assets locales y URLs externas sin modificarlas", () => {
@@ -67,15 +70,15 @@ describe("image-utils (Fase 06-B)", () => {
 
     it("soporta incluir el original como candidato grande (ej. 2560w o 1600w)", () => {
       const srcset = imagenSrcSet(original, { original: 2560 });
-      expect(srcset).toBe(`${expected480} 480w, ${expected960} 960w, ${original} 2560w`);
+      expect(srcset).toBe(`${expected480} 480w, ${expected960} 960w, ${expectedOrig} 2560w`);
 
       const srcset1600 = imagenSrcSet(original, { original: 1600 });
-      expect(srcset1600).toBe(`${expected480} 480w, ${expected960} 960w, ${original} 1600w`);
+      expect(srcset1600).toBe(`${expected480} 480w, ${expected960} 960w, ${expectedOrig} 1600w`);
     });
 
     it("soporta personalizar los anchos de miniaturas (ej. solo 960w + original 2560w para banner)", () => {
       const srcset = imagenSrcSet(original, { anchos: [960], original: 2560 });
-      expect(srcset).toBe(`${expected960} 960w, ${original} 2560w`);
+      expect(srcset).toBe(`${expected960} 960w, ${expectedOrig} 2560w`);
     });
 
     it("retorna undefined para assets locales o no válidos", () => {
@@ -87,12 +90,12 @@ describe("image-utils (Fase 06-B)", () => {
 
   describe("revertirMiniatura", () => {
     it("revierte URLs de thumbs/480 y thumbs/960 al original", () => {
-      expect(revertirMiniatura(expected480)).toBe(original);
-      expect(revertirMiniatura(expected960)).toBe(original);
+      expect(revertirMiniatura(expected480)).toBe(expectedOrig);
+      expect(revertirMiniatura(expected960)).toBe(expectedOrig);
     });
 
     it("retorna la URL intacta si no contenía prefijo thumbs", () => {
-      expect(revertirMiniatura(original)).toBe(original);
+      expect(revertirMiniatura(original)).toBe(expectedOrig);
     });
   });
 
@@ -110,7 +113,7 @@ describe("image-utils (Fase 06-B)", () => {
 
       onImageThumbError(event, original);
 
-      expect(img.src).toBe(original);
+      expect(img.src).toBe(expectedOrig);
       expect(img.removeAttribute).toHaveBeenCalledWith("srcset");
       expect(img.dataset.fallbackTried).toBe("true");
     });
@@ -128,7 +131,7 @@ describe("image-utils (Fase 06-B)", () => {
 
       onImageThumbError(event);
 
-      expect(img.src).toBe(original);
+      expect(img.src).toBe(expectedOrig);
       expect(img.removeAttribute).toHaveBeenCalledWith("srcset");
       expect(img.dataset.fallbackTried).toBe("true");
     });
@@ -155,11 +158,11 @@ describe("image-utils (Fase 06-B)", () => {
     it("genera srcset 4K de 3840w para banners sin degradar el root", () => {
       const bannerRoot =
         "https://sdrkiomeesoctsxeidmu.supabase.co/storage/v1/object/public/banners/banner-4k.webp";
-      const banner960 =
-        "https://sdrkiomeesoctsxeidmu.supabase.co/storage/v1/object/public/banners/thumbs/960/banner-4k.webp";
+      const expectedBannerRoot = `${configuredOrigin}/storage/v1/object/public/banners/banner-4k.webp`;
+      const banner960 = `${configuredOrigin}/storage/v1/object/public/banners/thumbs/960/banner-4k.webp`;
 
       const srcset = imagenSrcSet(bannerRoot, { anchos: [960], original: 3840 });
-      expect(srcset).toBe(`${banner960} 960w, ${bannerRoot} 3840w`);
+      expect(srcset).toBe(`${banner960} 960w, ${expectedBannerRoot} 3840w`);
     });
 
     it("reescribe URL pública de Supabase al CDN Pull Zone cuando se provee cdnBase", () => {
