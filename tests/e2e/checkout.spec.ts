@@ -159,11 +159,12 @@ test.describe("Checkout E2E — Flujo completo con interceptación segura", () =
     await submitBtn.click();
 
     // 4. Debe mostrar el error de validación de Zod
-    await expect(form.getByText("La fecha mínima de entrega es mañana")).toBeVisible();
+    const fechaErrorMsg = /después de las 5:00 pm desde mañana/i;
+    await expect(form.getByText(fechaErrorMsg)).toBeVisible();
 
     // 5. Corregir a "mañana" (2026-10-16) hace desaparecer el error de fecha mínima
     await fechaInput.fill("2026-10-16");
     await submitBtn.click();
-    await expect(form.getByText("La fecha mínima de entrega es mañana")).toBeHidden();
+    await expect(form.getByText(fechaErrorMsg)).toBeHidden();
   });
 });

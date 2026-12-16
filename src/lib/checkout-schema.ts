@@ -1,21 +1,28 @@
 import { z } from "zod";
 
-// ─── Fecha mínima: mañana ─────────────────────────────────────────────────────
+// ─── Fecha mínima: mismo día antes de las 5:00 pm (hora Lima), luego mañana ────
+
+export const CORTE_ENTREGA_MISMO_DIA_HORA = 17; // 5:00 pm America/Lima
 
 export function getFechaMinima(baseDate: Date = new Date()): string {
-  const formatter = new Intl.DateTimeFormat("en-CA", {
+  const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Lima",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  });
-  const [yearStr, monthStr, dayStr] = formatter.format(baseDate).split("-");
-  const year = Number(yearStr);
-  const month = Number(monthStr);
-  const day = Number(dayStr);
+    hour: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(baseDate);
 
-  const tomorrowUtc = new Date(Date.UTC(year, month - 1, day + 1));
-  return tomorrowUtc.toISOString().split("T")[0]; // YYYY-MM-DD
+  const getPart = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
+  const year = getPart("year");
+  const month = getPart("month");
+  const day = getPart("day");
+  const hour = getPart("hour");
+
+  const dayOffset = hour >= CORTE_ENTREGA_MISMO_DIA_HORA ? 1 : 0;
+  const minDateUtc = new Date(Date.UTC(year, month - 1, day + dayOffset));
+  return minDateUtc.toISOString().split("T")[0]; // YYYY-MM-DD
 }
 
 // ─── Schema de validación ─────────────────────────────────────────────────────
@@ -33,7 +40,10 @@ export const checkoutSchema = z.object({
   fecha_entrega: z
     .string()
     .min(1, "Selecciona una fecha de entrega")
-    .refine((f) => f >= getFechaMinima(), "La fecha mínima de entrega es mañana"),
+    .refine(
+      (f) => f >= getFechaMinima(),
+      "Pedidos antes de las 5:00 pm pueden entregarse hoy; después de las 5:00 pm desde mañana",
+    ),
   hora_entrega: z.enum(["manana", "tarde", "noche"], {
     errorMap: () => ({ message: "Selecciona una hora de entrega" }),
   }),

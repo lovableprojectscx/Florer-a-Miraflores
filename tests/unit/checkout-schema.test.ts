@@ -75,28 +75,44 @@ describe("checkoutSchema", () => {
     expect(res.success).toBe(false);
   });
 
-  it("rechaza la fecha de hoy (mínimo mañana)", () => {
-    const hoy = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "America/Lima",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(new Date());
-    const res = checkoutSchema.safeParse({
-      ...baseValidData(),
-      fecha_entrega: hoy,
-    });
-    expect(res.success).toBe(false);
-  });
-
-  it("getFechaMinima calcula mañana en hora local de Lima a diferentes horas del día y fin de año", () => {
+  it("rechaza fechas pasadas y rechaza hoy después de las 5:00 pm (hora Lima)", () => {
     vi.useFakeTimers();
 
-    // 10:00 Lima -> mañana es 2026-10-13
+    // Antes de las 5:00 pm (14:00 Lima): acepta hoy, rechaza ayer
+    vi.setSystemTime(new Date("2026-10-12T14:00:00-05:00"));
+    expect(
+      checkoutSchema.safeParse({ ...baseValidData(), fecha_entrega: "2026-10-12" }).success,
+    ).toBe(true);
+    expect(
+      checkoutSchema.safeParse({ ...baseValidData(), fecha_entrega: "2026-10-11" }).success,
+    ).toBe(false);
+
+    // Desde las 5:00 pm (17:00 Lima): rechaza hoy, acepta mañana
+    vi.setSystemTime(new Date("2026-10-12T17:00:00-05:00"));
+    expect(
+      checkoutSchema.safeParse({ ...baseValidData(), fecha_entrega: "2026-10-12" }).success,
+    ).toBe(false);
+    expect(
+      checkoutSchema.safeParse({ ...baseValidData(), fecha_entrega: "2026-10-13" }).success,
+    ).toBe(true);
+  });
+
+  it("getFechaMinima devuelve hoy antes de las 5:00 pm Lima y mañana desde las 5:00 pm (incluyendo fin de año)", () => {
+    vi.useFakeTimers();
+
+    // 10:00 Lima -> mismo día (2026-10-12)
     vi.setSystemTime(new Date("2026-10-12T10:00:00-05:00"));
+    expect(getFechaMinima()).toBe("2026-10-12");
+
+    // 16:59 Lima -> mismo día (2026-10-12)
+    vi.setSystemTime(new Date("2026-10-12T16:59:00-05:00"));
+    expect(getFechaMinima()).toBe("2026-10-12");
+
+    // 17:00 Lima -> mañana (2026-10-13)
+    vi.setSystemTime(new Date("2026-10-12T17:00:00-05:00"));
     expect(getFechaMinima()).toBe("2026-10-13");
 
-    // 18:59 Lima -> mañana es 2026-10-13
+    // 18:59 Lima -> mañana (2026-10-13)
     vi.setSystemTime(new Date("2026-10-12T18:59:00-05:00"));
     expect(getFechaMinima()).toBe("2026-10-13");
 
