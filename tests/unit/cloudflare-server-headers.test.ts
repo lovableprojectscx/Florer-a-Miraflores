@@ -1,7 +1,15 @@
-import { describe, expect, it } from "vitest";
-import { applyResponseHeaders, resolveEdgeCacheControl } from "@/server";
+import { describe, expect, it, vi, afterEach } from "vitest";
+import server, {
+  applyResponseHeaders,
+  isCacheablePublicRequest,
+  resolveEdgeCacheControl,
+} from "@/server";
 
 describe("Cloudflare Workers Edge Cache y Cabeceras de Seguridad (src/server.ts)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it("asigna s-maxage=300 para home/productos/categorías y s-maxage=180 para /catalogo", () => {
     expect(resolveEdgeCacheControl(new Request("https://floreriamiraflores.com/"), 200)).toBe(
       "public, s-maxage=300, stale-while-revalidate=86400",
@@ -39,6 +47,9 @@ describe("Cloudflare Workers Edge Cache y Cabeceras de Seguridad (src/server.ts)
         200,
       ),
     ).toBe(privateHeader);
+    expect(isCacheablePublicRequest(new Request("https://floreriamiraflores.com/admin"))).toBe(
+      false,
+    );
   });
 
   it("inyecta cabeceras de seguridad CSP/HSTS y noindex en dominios .workers.dev y .vercel.app", () => {
@@ -59,5 +70,34 @@ describe("Cloudflare Workers Edge Cache y Cabeceras de Seguridad (src/server.ts)
       new Request("https://floreria-miraflores.jack.workers.dev/"),
     );
     expect(previewRes.headers.get("X-Robots-Tag")).toBe("noindex, nofollow");
+  });
+
+  it("redirige 301 desde www.floreriamiraflores.com preservando ruta y query", async () => {
+    const res = await server.fetch(
+      new Request("https://www.floreriamiraflores.com/catalogo?q=rosas"),
+      {},
+      {},
+    );
+    expect(res.status).toBe(301);
+    expect(res.headers.get("Location")).toBe("https://floreriamiraflores.com/catalogo?q=rosas");
+  });
+
+  it("sirve HIT desde Cloudflare caches.default para peticiones públicas cacheadas", async () => {
+    const cachedHtml = new Response("<html>cached</html>", {
+      status: 200,
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "public, s-maxage=300, stale-while-revalidate=86400",
+      },
+    });
+    const matchMock = vi.fn().mockResolvedValue(cachedHtml);
+    const putMock = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("caches", { default: { match: matchMock, put: putMock } });
+
+    const res = await server.fetch(new Request("https://floreriamiraflores.com/"), {}, {});
+    expect(matchMock).toHaveBeenCalledTimes(1);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("X-Edge-Cache")).toBe("HIT");
+    expect(await res.text()).toBe("<html>cached</html>");
   });
 });

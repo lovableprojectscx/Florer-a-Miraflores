@@ -79,8 +79,21 @@ const SECURITY_HEADERS: Record<string, string> = {
 };
 
 const BYPASS_PARAMS = new Set(["preview", "nocache", "v", "t", "fresh"]);
+const CANONICAL_HOST = "floreriamiraflores.com";
 
-export function resolveEdgeCacheControl(request: Request, status: number): string {
+type CfExecutionContext = {
+  waitUntil?: (promise: Promise<unknown>) => void;
+};
+
+function getDefaultEdgeCache(): Cache | null {
+  if (typeof caches === "undefined") return null;
+  const cfCaches = caches as unknown as { default?: Cache };
+  return cfCaches.default ?? null;
+}
+
+export function isCacheablePublicRequest(request: Request): boolean {
+  if (request.method !== "GET" && request.method !== "HEAD") return false;
+
   const url = new URL(request.url);
   const pathOnly = url.pathname.replace(/\/{2,}/g, "/").toLowerCase();
   const isPrivate =
@@ -88,27 +101,26 @@ export function resolveEdgeCacheControl(request: Request, status: number): strin
     pathOnly.startsWith("/api/admin") ||
     pathOnly.startsWith("/checkout") ||
     pathOnly.startsWith("/confirmacion");
+  if (isPrivate) return false;
 
-  let hasBypassParam = false;
   for (const key of url.searchParams.keys()) {
     if (BYPASS_PARAMS.has(key.toLowerCase())) {
-      hasBypassParam = true;
-      break;
+      return false;
     }
   }
 
   const cookieHeader = request.headers.get("cookie") ?? "";
   const authHeader = request.headers.get("authorization") ?? "";
-  const isAdminOrAuth =
-    cookieHeader.includes("sb-") || cookieHeader.includes("admin") || Boolean(authHeader);
+  if (cookieHeader.includes("sb-") || cookieHeader.includes("admin") || Boolean(authHeader)) {
+    return false;
+  }
 
-  if (
-    (request.method === "GET" || request.method === "HEAD") &&
-    status === 200 &&
-    !isPrivate &&
-    !hasBypassParam &&
-    !isAdminOrAuth
-  ) {
+  return true;
+}
+
+export function resolveEdgeCacheControl(request: Request, status: number): string {
+  if (status === 200 && isCacheablePublicRequest(request)) {
+    const pathOnly = new URL(request.url).pathname.replace(/\/{2,}/g, "/").toLowerCase();
     if (pathOnly === "/sitemap.xml") {
       return "public, s-maxage=3600, stale-while-revalidate=86400";
     }
@@ -146,18 +158,33 @@ export function applyResponseHeaders(response: Response, request: Request): Resp
   });
 }
 
+function storeInEdgeCache(
+  edgeCache: Cache,
+  cacheKey: Request,
+  response: Response,
+  ctx: unknown,
+): void {
+  const putPromise = edgeCache.put(cacheKey, response.clone()).catch(() => {});
+  const execCtx = ctx as CfExecutionContext | undefined;
+  if (execCtx && typeof execCtx.waitUntil === "function") {
+    execCtx.waitUntil(putPromise);
+  }
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const url = new URL(request.url);
-      if (url.pathname === "/sitemap.xml") {
-        const xml = await generateSitemapXml();
+
+      // Redirección canónica 301 de www.floreriamiraflores.com al dominio raíz
+      if (url.hostname.toLowerCase() === `www.${CANONICAL_HOST}`) {
+        const canonicalTarget = `https://${CANONICAL_HOST}${url.pathname}${url.search}`;
         return applyResponseHeaders(
-          new Response(xml, {
-            status: 200,
+          new Response(null, {
+            status: 301,
             headers: {
-              "Content-Type": "application/xml; charset=utf-8",
-              "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400",
+              Location: canonicalTarget,
+              "Cache-Control": "public, max-age=86400, s-maxage=86400",
             },
           }),
           request,
@@ -178,10 +205,62 @@ export default {
         );
       }
 
+      const edgeCache = isCacheablePublicRequest(request) ? getDefaultEdgeCache() : null;
+      const cacheKey = edgeCache ? new Request(url.toString(), { method: "GET" }) : null;
+
+      if (edgeCache && cacheKey) {
+        const cached = await edgeCache.match(cacheKey);
+        if (cached) {
+          const hitHeaders = new Headers(cached.headers);
+          hitHeaders.set("X-Edge-Cache", "HIT");
+          return new Response(request.method === "HEAD" ? null : cached.body, {
+            status: cached.status,
+            statusText: cached.statusText,
+            headers: hitHeaders,
+          });
+        }
+      }
+
+      if (url.pathname === "/sitemap.xml") {
+        const xml = await generateSitemapXml();
+        const sitemapRes = applyResponseHeaders(
+          new Response(xml, {
+            status: 200,
+            headers: {
+              "Content-Type": "application/xml; charset=utf-8",
+              "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400",
+            },
+          }),
+          request,
+        );
+        if (edgeCache && cacheKey) {
+          storeInEdgeCache(edgeCache, cacheKey, sitemapRes, ctx);
+        }
+        return sitemapRes;
+      }
+
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       const normalized = await normalizeCatastrophicSsrResponse(response);
-      return applyResponseHeaders(normalized, request);
+      const finalRes = applyResponseHeaders(normalized, request);
+
+      if (
+        edgeCache &&
+        cacheKey &&
+        finalRes.status === 200 &&
+        (finalRes.headers.get("cache-control") ?? "").startsWith("public,")
+      ) {
+        storeInEdgeCache(edgeCache, cacheKey, finalRes, ctx);
+        const missHeaders = new Headers(finalRes.headers);
+        missHeaders.set("X-Edge-Cache", "MISS");
+        return new Response(request.method === "HEAD" ? null : finalRes.body, {
+          status: finalRes.status,
+          statusText: finalRes.statusText,
+          headers: missHeaders,
+        });
+      }
+
+      return finalRes;
     } catch (error) {
       console.error(error);
       return applyResponseHeaders(brandedErrorResponse(), request);
