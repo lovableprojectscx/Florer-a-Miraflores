@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { checkoutSchema, getFechaMinima } from "@/lib/checkout-schema";
+import { checkoutSchema, getFechaMinima, getHorariosDisponibles } from "@/lib/checkout-schema";
 
 const baseValidData = () => ({
   nombre: "María García",
@@ -9,7 +9,7 @@ const baseValidData = () => ({
   direccion: "Av. Larco 1234, Miraflores",
   referencia: "Frente al parque",
   fecha_entrega: getFechaMinima(),
-  hora_entrega: "manana" as const,
+  hora_entrega: "tarde" as const,
   notas: "Entregar en recepción",
   acepto_terminos: true as const,
 });
@@ -78,11 +78,22 @@ describe("checkoutSchema", () => {
   it("rechaza fechas pasadas y rechaza hoy después de las 5:00 pm (hora Lima)", () => {
     vi.useFakeTimers();
 
-    // Antes de las 5:00 pm (14:00 Lima): acepta hoy, rechaza ayer
+    // Antes de las 5:00 pm (14:00 Lima): acepta hoy con Tarde/Noche, rechaza Mañana y ayer
     vi.setSystemTime(new Date("2026-10-12T14:00:00-05:00"));
     expect(
-      checkoutSchema.safeParse({ ...baseValidData(), fecha_entrega: "2026-10-12" }).success,
+      checkoutSchema.safeParse({
+        ...baseValidData(),
+        fecha_entrega: "2026-10-12",
+        hora_entrega: "tarde",
+      }).success,
     ).toBe(true);
+    expect(
+      checkoutSchema.safeParse({
+        ...baseValidData(),
+        fecha_entrega: "2026-10-12",
+        hora_entrega: "manana",
+      }).success,
+    ).toBe(false);
     expect(
       checkoutSchema.safeParse({ ...baseValidData(), fecha_entrega: "2026-10-11" }).success,
     ).toBe(false);
@@ -127,5 +138,27 @@ describe("checkoutSchema", () => {
     // 31 de diciembre 21:00 Lima (02:00 UTC del 1 de enero) -> mañana en Lima es 2027-01-01
     vi.setSystemTime(new Date("2026-12-31T21:00:00-05:00"));
     expect(getFechaMinima()).toBe("2027-01-01");
+  });
+
+  it("getHorariosDisponibles oculta el turno mañana cuando se elige hoy y ya pasaron las 12:00 pm Lima", () => {
+    // 11:59 Lima para hoy -> los 3 turnos disponibles
+    expect(getHorariosDisponibles("2026-10-12", new Date("2026-10-12T11:59:00-05:00"))).toEqual([
+      "manana",
+      "tarde",
+      "noche",
+    ]);
+
+    // 12:00 Lima para hoy -> solo tarde y noche
+    expect(getHorariosDisponibles("2026-10-12", new Date("2026-10-12T12:00:00-05:00"))).toEqual([
+      "tarde",
+      "noche",
+    ]);
+
+    // 12:50 Lima para mañana -> los 3 turnos disponibles
+    expect(getHorariosDisponibles("2026-10-13", new Date("2026-10-12T12:50:00-05:00"))).toEqual([
+      "manana",
+      "tarde",
+      "noche",
+    ]);
   });
 });

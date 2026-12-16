@@ -12,7 +12,13 @@ import { IzipayPaymentModal } from "@/components/IzipayPaymentModal";
 import { useCartStore } from "@/store/cart";
 import { getDistritos, getCategorias, getConfig, crearPedido } from "@/lib/queries";
 import { imagenUrl } from "@/lib/image-utils";
-import { checkoutSchema, getFechaMinima, type CheckoutForm } from "@/lib/checkout-schema";
+import {
+  checkoutSchema,
+  getFechaMinima,
+  getHorariosDisponibles,
+  HORARIOS_ENTREGA,
+  type CheckoutForm,
+} from "@/lib/checkout-schema";
 import { isIzipayEnabled } from "@/lib/izipay";
 import {
   TEMPORAL_WHATSAPP_CHECKOUT,
@@ -72,6 +78,7 @@ function CheckoutPage() {
     register,
     handleSubmit,
     watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<CheckoutForm>({
     resolver: zodResolver(checkoutSchema),
@@ -84,6 +91,13 @@ function CheckoutPage() {
   const watchDireccion = watch("direccion");
   const watchFecha = watch("fecha_entrega");
   const watchHora = watch("hora_entrega");
+  const horariosDisponibles = getHorariosDisponibles(watchFecha);
+
+  useEffect(() => {
+    if (watchHora && horariosDisponibles.length > 0 && !horariosDisponibles.includes(watchHora)) {
+      setValue("hora_entrega", "" as CheckoutForm["hora_entrega"], { shouldValidate: false });
+    }
+  }, [watchHora, horariosDisponibles, setValue]);
   const distritoActual = distritos.find((d: DistritoRow) => d.id === watchDistritoId);
   const delivery = distritoActual ? Number(distritoActual.precio_delivery) : null;
   const totalConDelivery = delivery !== null ? subtotal + delivery : null;
@@ -420,9 +434,13 @@ function CheckoutPage() {
                         }`}
                       >
                         <option value="">Selecciona un horario</option>
-                        <option value="manana">Mañana · 9 am – 12 pm</option>
-                        <option value="tarde">Tarde · 12 pm – 5 pm</option>
-                        <option value="noche">Noche · 5 pm – 9 pm</option>
+                        {HORARIOS_ENTREGA.filter((h) => horariosDisponibles.includes(h.value)).map(
+                          (h) => (
+                            <option key={h.value} value={h.value}>
+                              {h.label}
+                            </option>
+                          ),
+                        )}
                       </select>
                       <ChevronDown
                         className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#8A7A6E]"
