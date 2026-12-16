@@ -1,0 +1,204 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "jsr:@supabase/supabase-js@2";
+
+const ALLOWED_ORIGINS = [
+  "https://floreriamiraflores.com",
+  "https://www.floreriamiraflores.com",
+  "https://florer-a-miraflores.vercel.app",
+];
+
+function getCorsHeaders(req: Request): Record<string, string> {
+  const origin = req.headers.get("origin") ?? "";
+  const isAllowed =
+    ALLOWED_ORIGINS.includes(origin) ||
+    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) ||
+    /^https:\/\/[a-z0-9-]+-florer-a-miraflores\.vercel\.app$/.test(origin);
+
+  return {
+    "Access-Control-Allow-Origin": isAllowed ? origin : ALLOWED_ORIGINS[0],
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+}
+
+function jsonResponse(body: Record<string, unknown>, status: number, cors: Record<string, string>) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...cors, "Content-Type": "application/json" },
+  });
+}
+
+function timingSafeEqualHex(a: string, b: string): boolean {
+  const normA = a.trim().toLowerCase();
+  const normB = b.trim().toLowerCase();
+  if (normA.length === 0 || normA.length !== normB.length) return false;
+  let diff = 0;
+  for (let i = 0; i < normA.length; i++) {
+    diff |= normA.charCodeAt(i) ^ normB.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+async function verifyHmacSha256(payload: string, hash: string, secret: string): Promise<boolean> {
+  if (!payload || !hash || !secret) return false;
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    enc.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(payload));
+  const hex = Array.from(new Uint8Array(sig))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+  return timingSafeEqualHex(hex, hash);
+}
+
+Deno.serve(async (req: Request) => {
+  const cors = getCorsHeaders(req);
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: cors });
+  }
+  if (req.method !== "POST") {
+    return jsonResponse({ error: "Método no permitido." }, 405, cors);
+  }
+
+  try {
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const hmacKey = Deno.env.get("IZIPAY_HMAC_KEY");
+
+    if (!supabaseUrl || !serviceRoleKey || !hmacKey) {
+      console.error("[verify-izipay-payment] Faltan variables de entorno requeridas");
+      return jsonResponse({ error: "Verificación de pago no configurada." }, 503, cors);
+    }
+
+    const body = (await req.json().catch(() => null)) as {
+      rawClientAnswer?: string;
+      hash?: string;
+      hashAlgorithm?: string;
+    } | null;
+
+    const rawClientAnswer = body?.rawClientAnswer ?? "";
+    const hash = body?.hash ?? "";
+    const hashAlgorithm = (body?.hashAlgorithm ?? "sha256_hmac").toLowerCase();
+
+    if (!rawClientAnswer || !hash || hashAlgorithm !== "sha256_hmac") {
+      return jsonResponse({ error: "Payload de verificación incompleto." }, 400, cors);
+    }
+
+    const validSig = await verifyHmacSha256(rawClientAnswer, hash, hmacKey);
+    if (!validSig) {
+      console.warn("[verify-izipay-payment] Firma HMAC-SHA256 inválida");
+      return jsonResponse({ error: "Firma de pago inválida." }, 403, cors);
+    }
+
+    const answer = JSON.parse(rawClientAnswer) as {
+      orderStatus?: string;
+      orderDetails?: {
+        orderId?: string;
+        orderTotalAmount?: number;
+        orderCurrency?: string;
+      };
+      transactions?: Array<{ uuid?: string }>;
+    };
+
+    const orderId = answer.orderDetails?.orderId?.trim() ?? "";
+    const orderStatus = answer.orderStatus ?? "";
+    const amountCents = answer.orderDetails?.orderTotalAmount;
+    const currency = answer.orderDetails?.orderCurrency;
+    const transactionUuid = answer.transactions?.[0]?.uuid ?? null;
+
+    if (!/^FM-\d{6}$/.test(orderId)) {
+      return jsonResponse({ error: "Número de pedido inválido en la respuesta." }, 400, cors);
+    }
+    if (currency !== "PEN") {
+      return jsonResponse({ error: "Moneda inválida en la transacción." }, 400, cors);
+    }
+
+    if (orderStatus !== "PAID") {
+      return jsonResponse(
+        {
+          ok: true,
+          paid: false,
+          orderId,
+          transactionUuid,
+          message: "El pago no fue aprobado.",
+        },
+        200,
+        cors,
+      );
+    }
+
+    const supabase = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
+    const { data: pedido, error: fetchErr } = await supabase
+      .from("pedidos")
+      .select("id, numero, total, estado, izi_transaction_id")
+      .eq("numero", orderId)
+      .maybeSingle();
+
+    if (fetchErr || !pedido) {
+      return jsonResponse({ error: "Pedido no encontrado." }, 404, cors);
+    }
+
+    const expectedCents = Math.round((Number(pedido.total) + Number.EPSILON) * 100);
+    if (typeof amountCents !== "number" || amountCents !== expectedCents) {
+      console.error("[verify-izipay-payment] Discrepancia de monto:", {
+        orderId,
+        expectedCents,
+        amountCents,
+      });
+      return jsonResponse({ error: "El monto pagado no coincide con el pedido." }, 403, cors);
+    }
+
+    // Actualización idempotente (evita condiciones de carrera con el IPN)
+    if (pedido.estado === "pagado") {
+      return jsonResponse(
+        {
+          ok: true,
+          paid: true,
+          alreadyPaid: true,
+          orderId,
+          transactionUuid: pedido.izi_transaction_id ?? transactionUuid,
+        },
+        200,
+        cors,
+      );
+    }
+
+    const { error: updateErr } = await supabase
+      .from("pedidos")
+      .update({
+        estado: "pagado",
+        izi_transaction_id: transactionUuid,
+      })
+      .eq("id", pedido.id)
+      .neq("estado", "pagado");
+
+    if (updateErr) {
+      console.error("[verify-izipay-payment] Error actualizando pedido:", updateErr.message);
+      return jsonResponse({ error: "No se pudo registrar el estado pagado." }, 500, cors);
+    }
+
+    return jsonResponse(
+      {
+        ok: true,
+        paid: true,
+        alreadyPaid: false,
+        orderId,
+        transactionUuid,
+      },
+      200,
+      cors,
+    );
+  } catch (err) {
+    console.error("[verify-izipay-payment] Error inesperado:", err);
+    return jsonResponse({ error: "Error interno al verificar el pago." }, 500, cors);
+  }
+});

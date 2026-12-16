@@ -19,6 +19,7 @@ import {
 const confirmacionSearch = z.object({
   numero: z.string().min(1),
   email: z.string().email(),
+  pagado: z.union([z.string(), z.number(), z.boolean()]).optional(),
 });
 
 // ─── Ruta ─────────────────────────────────────────────────────────────────────
@@ -52,9 +53,10 @@ export const Route = createFileRoute("/confirmacion")({
 // ─── Página ───────────────────────────────────────────────────────────────────
 
 function ConfirmacionPage() {
-  const { numero, email } = Route.useSearch();
+  const { numero, email, pagado } = Route.useSearch();
   const { categorias, config } = Route.useLoaderData();
   const [pedidoResumen, setPedidoResumen] = useState<WhatsappPedidoParams | null>(null);
+  const pagadoOnline = pagado === "1" || pagado === 1 || pagado === true;
 
   useEffect(() => {
     try {
@@ -88,8 +90,14 @@ function ConfirmacionPage() {
 
         {/* Título */}
         <h1 className="font-display italic text-4xl md:text-5xl text-[#2C2420] mb-3">
-          ¡Tu pedido fue recibido!
+          {pagadoOnline ? "¡Pago confirmado!" : "¡Tu pedido fue recibido!"}
         </h1>
+
+        {pagadoOnline && (
+          <p className="inline-flex items-center gap-1.5 px-3 py-1 mb-4 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-body font-medium">
+            Pago verificado con Izipay
+          </p>
+        )}
 
         {/* Número de pedido */}
         <p className="font-body text-sm text-[#8A7A6E] mb-2">Tu número de pedido es</p>
@@ -104,7 +112,7 @@ function ConfirmacionPage() {
         <p className="font-body font-light text-[#2C2420]/80 leading-relaxed mb-2">
           Recibirás una confirmación en <span className="font-medium text-[#2C2420]">{email}</span>.
         </p>
-        {TEMPORAL_WHATSAPP_CHECKOUT && (
+        {TEMPORAL_WHATSAPP_CHECKOUT && !pagadoOnline && (
           <div className="max-w-lg mx-auto my-5 p-4 bg-[#FAF8F5] border border-[#C4956A]/60 rounded-xl text-xs text-[#5C4D42] leading-relaxed">
             <strong className="text-[#2C2420] block mb-1">
               Pago online temporalmente por WhatsApp

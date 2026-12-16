@@ -8,10 +8,12 @@ import { AnnouncementBar } from "@/components/AnnouncementBar";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { WhatsappFab } from "@/components/WhatsappFab";
+import { IzipayPaymentModal } from "@/components/IzipayPaymentModal";
 import { useCartStore } from "@/store/cart";
 import { getDistritos, getCategorias, getConfig, crearPedido } from "@/lib/queries";
 import { imagenUrl } from "@/lib/image-utils";
 import { checkoutSchema, getFechaMinima, type CheckoutForm } from "@/lib/checkout-schema";
+import { isIzipayEnabled } from "@/lib/izipay";
 import {
   TEMPORAL_WHATSAPP_CHECKOUT,
   buildWhatsappCarritoUrl,
@@ -46,16 +48,20 @@ function CheckoutPage() {
 
   // Estado local — todos los hooks ANTES de cualquier early return
   const [modalOpen, setModalOpen] = useState(false);
+  const [izipayModalOpen, setIzipayModalOpen] = useState(false);
   const [numeroPedido, setNumeroPedido] = useState("");
   const [pedidoResumen, setPedidoResumen] = useState<WhatsappPedidoParams | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
+  const izipayActivo = isIzipayEnabled();
+  const modoWhatsappTemporal = TEMPORAL_WHATSAPP_CHECKOUT && !izipayActivo;
+
   // Redirect si el carrito está vacío — no redirigir si ya hay un pedido procesado
   useEffect(() => {
-    if (items.length === 0 && !modalOpen && !numeroPedido) {
+    if (items.length === 0 && !modalOpen && !izipayModalOpen && !numeroPedido) {
       navigate({ to: "/" });
     }
-  }, [items.length, navigate, modalOpen, numeroPedido]);
+  }, [items.length, navigate, modalOpen, izipayModalOpen, numeroPedido]);
 
   const subtotal = total();
 
@@ -147,21 +153,28 @@ function CheckoutPage() {
       }
 
       setNumeroPedido(numero);
-      setModalOpen(true);
+      if (izipayActivo) {
+        setIzipayModalOpen(true);
+      } else {
+        setModalOpen(true);
+      }
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : "Ocurrió un error. Intenta nuevamente.");
     }
   };
 
   // ── Cierre del modal → navegar a confirmación ─────────────────────────────
-  const irAConfirmacion = () => {
+  const irAConfirmacion = (pagadoConIzipay = false) => {
     const email = watch("email");
     setModalOpen(false);
+    setIzipayModalOpen(false);
     // Navegar primero — vaciar el carrito después para evitar que el
     // useEffect de redirect a "/" se dispare antes de llegar a /confirmacion
     navigate({
       to: "/confirmacion",
-      search: { numero: numeroPedido, email },
+      search: pagadoConIzipay
+        ? { numero: numeroPedido, email, pagado: 1 }
+        : { numero: numeroPedido, email },
     }).then(() => vaciarCarrito());
   };
 
@@ -468,7 +481,7 @@ function CheckoutPage() {
             )}
 
             {/* ── Aviso temporal de pasarela + Botones ── */}
-            {TEMPORAL_WHATSAPP_CHECKOUT && (
+            {modoWhatsappTemporal && (
               <div
                 role="status"
                 className="flex items-start gap-3 p-4 bg-[#FAF8F5] border border-[#C4956A]/60 rounded-xl"
@@ -496,26 +509,27 @@ function CheckoutPage() {
               <ShoppingBag className="h-4 w-4" strokeWidth={1.5} />
               {isSubmitting
                 ? "Procesando…"
-                : TEMPORAL_WHATSAPP_CHECKOUT
+                : modoWhatsappTemporal
                   ? `Confirmar pedido — S/ ${totalConDelivery !== null ? totalConDelivery.toFixed(2) : subtotal.toFixed(2)} PEN`
                   : `Pagar con IZIPay — S/ ${totalConDelivery !== null ? totalConDelivery.toFixed(2) : subtotal.toFixed(2)} PEN`}
             </button>
 
-            {TEMPORAL_WHATSAPP_CHECKOUT && (
-              <a
-                href={whatsappCarritoUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full h-12 bg-[#25D366] hover:bg-[#1fba59] text-white text-[11px] tracking-widest uppercase font-body font-medium transition-colors duration-200 flex items-center justify-center gap-2 rounded-md shadow-xs"
-              >
-                <MessageCircle className="h-4 w-4" strokeWidth={1.75} />
-                Enviar carrito por WhatsApp
-              </a>
-            )}
+            <a
+              href={whatsappCarritoUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full h-12 bg-[#25D366] hover:bg-[#1fba59] text-white text-[11px] tracking-widest uppercase font-body font-medium transition-colors duration-200 flex items-center justify-center gap-2 rounded-md shadow-xs"
+            >
+              <MessageCircle className="h-4 w-4" strokeWidth={1.75} />
+              {modoWhatsappTemporal
+                ? "Enviar carrito por WhatsApp"
+                : "Pagar por WhatsApp (Yape / Plin)"}
+            </a>
 
             <p className="text-center font-body text-xs text-[#8A7A6E]">
-              Tus datos están protegidos. Coordinarás tu pago (Yape, Plin o transferencia)
-              directamente por WhatsApp.
+              {izipayActivo
+                ? "Pago cifrado SSL con tarjeta (Visa, Mastercard, Amex, Diners) vía Izipay, o coordina por WhatsApp."
+                : "Tus datos están protegidos. Coordinarás tu pago (Yape, Plin o transferencia) directamente por WhatsApp."}
             </p>
           </form>
 
@@ -603,7 +617,7 @@ function CheckoutPage() {
           <div className="relative w-full max-w-md bg-[#FDFAF6] p-8 rounded-2xl border border-[#E8DDD0] shadow-2xl animate-in fade-in zoom-in-95 duration-200">
             {/* Botón cerrar */}
             <button
-              onClick={irAConfirmacion}
+              onClick={() => irAConfirmacion(false)}
               aria-label="Cerrar"
               className="absolute top-4 right-4 p-1 text-[#8A7A6E] hover:text-[#2C2420] transition-colors cursor-pointer"
             >
@@ -657,7 +671,7 @@ function CheckoutPage() {
               Confirmar por WhatsApp
             </a>
             <button
-              onClick={irAConfirmacion}
+              onClick={() => irAConfirmacion(false)}
               className="w-full h-12 border border-[#E8DDD0] text-[#8A7A6E] font-body text-[11px] tracking-widest uppercase hover:border-[#2C2420] hover:text-[#2C2420] transition-colors duration-200 rounded-md cursor-pointer"
             >
               Ver resumen del pedido
@@ -665,6 +679,22 @@ function CheckoutPage() {
           </div>
         </div>
       )}
+
+      {/* ══════════════════════════════════════════
+          MODAL — Pasarela Izipay (Formulario Incrustado + Failover)
+      ══════════════════════════════════════════ */}
+      <IzipayPaymentModal
+        open={izipayModalOpen}
+        numeroPedido={numeroPedido}
+        total={pedidoResumen?.total ?? totalConDelivery ?? subtotal}
+        whatsappFallbackUrl={
+          pedidoResumen
+            ? buildWhatsappPedidoUrl(pedidoResumen)
+            : `https://wa.me/${(config?.whatsapp ?? "+51 939 777 654").replace(/\D/g, "")}?text=Hola!%20Mi%20pedido%20es%20${numeroPedido}`
+        }
+        onPaid={() => irAConfirmacion(true)}
+        onClose={() => setIzipayModalOpen(false)}
+      />
     </div>
   );
 }

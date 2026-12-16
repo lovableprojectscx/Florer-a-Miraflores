@@ -1,0 +1,167 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "jsr:@supabase/supabase-js@2";
+
+function timingSafeEqualHex(a: string, b: string): boolean {
+  const normA = a.trim().toLowerCase();
+  const normB = b.trim().toLowerCase();
+  if (normA.length === 0 || normA.length !== normB.length) return false;
+  let diff = 0;
+  for (let i = 0; i < normA.length; i++) {
+    diff |= normA.charCodeAt(i) ^ normB.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+async function verifyHmacSha256(payload: string, hash: string, secret: string): Promise<boolean> {
+  if (!payload || !hash || !secret) return false;
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    enc.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(payload));
+  const hex = Array.from(new Uint8Array(sig))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+  return timingSafeEqualHex(hex, hash);
+}
+
+/**
+ * Webhook IPN oficial de Izipay (server-to-server).
+ *
+ * Nota clave del Back Office Vendedor de Izipay:
+ * - El IPN firma `kr-answer` usando la **Contraseña de API REST** (`IZIPAY_PASSWORD`).
+ * - Responde HTTP 200 OK cuando la firma es válida para evitar reintentos infinitos.
+ */
+Deno.serve(async (req: Request) => {
+  if (req.method !== "POST") {
+    return new Response("Method Not Allowed", { status: 405 });
+  }
+
+  try {
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const izipayPassword = Deno.env.get("IZIPAY_PASSWORD");
+
+    if (!supabaseUrl || !serviceRoleKey || !izipayPassword) {
+      console.error("[izipay-webhook] Faltan variables de entorno requeridas");
+      return new Response("Server configuration error", { status: 503 });
+    }
+
+    const contentType = req.headers.get("content-type") ?? "";
+    let krAnswer = "";
+    let krHash = "";
+    let krHashAlgorithm = "sha256_hmac";
+
+    if (contentType.includes("application/x-www-form-urlencoded")) {
+      const text = await req.text();
+      const params = new URLSearchParams(text);
+      krAnswer = params.get("kr-answer") ?? "";
+      krHash = params.get("kr-hash") ?? "";
+      krHashAlgorithm = (params.get("kr-hash-algorithm") ?? "sha256_hmac").toLowerCase();
+    } else if (contentType.includes("multipart/form-data")) {
+      const form = await req.formData();
+      krAnswer = String(form.get("kr-answer") ?? "");
+      krHash = String(form.get("kr-hash") ?? "");
+      krHashAlgorithm = String(form.get("kr-hash-algorithm") ?? "sha256_hmac").toLowerCase();
+    } else {
+      const json = (await req.json().catch(() => null)) as Record<string, string> | null;
+      krAnswer = json?.["kr-answer"] ?? "";
+      krHash = json?.["kr-hash"] ?? "";
+      krHashAlgorithm = (json?.["kr-hash-algorithm"] ?? "sha256_hmac").toLowerCase();
+    }
+
+    if (!krAnswer || !krHash || krHashAlgorithm !== "sha256_hmac") {
+      return new Response("Bad Request", { status: 400 });
+    }
+
+    // Izipay IPN firma con IZIPAY_PASSWORD (testpassword_... o prodpassword_...)
+    const valid = await verifyHmacSha256(krAnswer, krHash, izipayPassword);
+    if (!valid) {
+      console.warn("[izipay-webhook] Firma IPN inválida rechazada");
+      return new Response("Invalid signature", { status: 403 });
+    }
+
+    const answer = JSON.parse(krAnswer) as {
+      orderStatus?: string;
+      orderDetails?: {
+        orderId?: string;
+        orderTotalAmount?: number;
+        orderCurrency?: string;
+      };
+      transactions?: Array<{ uuid?: string }>;
+    };
+
+    const orderId = answer.orderDetails?.orderId?.trim() ?? "";
+    const orderStatus = answer.orderStatus ?? "";
+    const amountCents = answer.orderDetails?.orderTotalAmount;
+    const currency = answer.orderDetails?.orderCurrency;
+    const transactionUuid = answer.transactions?.[0]?.uuid ?? null;
+
+    if (!/^FM-\d{6}$/.test(orderId)) {
+      console.warn("[izipay-webhook] orderId fuera de formato FM-XXXXXX:", orderId);
+      return new Response("OK - ignored", { status: 200 });
+    }
+
+    if (orderStatus !== "PAID") {
+      console.info("[izipay-webhook] Evento no pagado recibido:", { orderId, orderStatus });
+      return new Response("OK - non-paid status", { status: 200 });
+    }
+
+    if (currency !== "PEN") {
+      console.error("[izipay-webhook] Moneda inesperada:", { orderId, currency });
+      return new Response("Invalid currency", { status: 400 });
+    }
+
+    const supabase = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
+    const { data: pedido, error: fetchErr } = await supabase
+      .from("pedidos")
+      .select("id, numero, total, estado")
+      .eq("numero", orderId)
+      .maybeSingle();
+
+    if (fetchErr || !pedido) {
+      console.error("[izipay-webhook] Pedido no encontrado:", orderId);
+      return new Response("Order not found", { status: 404 });
+    }
+
+    const expectedCents = Math.round((Number(pedido.total) + Number.EPSILON) * 100);
+    if (typeof amountCents !== "number" || amountCents !== expectedCents) {
+      console.error("[izipay-webhook] Discrepancia de monto en IPN:", {
+        orderId,
+        expectedCents,
+        amountCents,
+      });
+      return new Response("Amount mismatch", { status: 403 });
+    }
+
+    if (pedido.estado === "pagado") {
+      return new Response("OK - already paid", { status: 200 });
+    }
+
+    const { error: updateErr } = await supabase
+      .from("pedidos")
+      .update({
+        estado: "pagado",
+        izi_transaction_id: transactionUuid,
+      })
+      .eq("id", pedido.id)
+      .neq("estado", "pagado");
+
+    if (updateErr) {
+      console.error("[izipay-webhook] Error actualizando pedido:", updateErr.message);
+      return new Response("Database update failed", { status: 500 });
+    }
+
+    return new Response("OK", { status: 200 });
+  } catch (err) {
+    console.error("[izipay-webhook] Error inesperado:", err);
+    return new Response("Internal Server Error", { status: 500 });
+  }
+});
