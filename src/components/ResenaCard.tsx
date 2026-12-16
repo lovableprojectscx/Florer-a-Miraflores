@@ -3,6 +3,7 @@ import { Star, MessageCircle, ExternalLink, Image as ImageIcon } from "lucide-re
 import type { TestimonioRow } from "@/types/database";
 import { formatTestimonioFecha } from "@/lib/resenas-utils";
 import { ResponsiveImage } from "@/components/ResponsiveImage";
+import { imagenUrl, onImageThumbError } from "@/lib/image-utils";
 
 interface ResenaCardProps {
   testimonio: TestimonioRow;
@@ -169,8 +170,9 @@ export function ResenaCard({ testimonio, clampText = true }: ResenaCardProps) {
             onClick={(e) => e.stopPropagation()}
           >
             <img
-              src={testimonio.imagen_url}
+              src={imagenUrl(testimonio.imagen_url, 960)}
               alt={`Foto compartida por ${testimonio.nombre}`}
+              onError={(e) => onImageThumbError(e, testimonio.imagen_url)}
               className="w-full h-auto max-h-[75vh] object-contain rounded"
             />
             <div className="p-3 text-center">

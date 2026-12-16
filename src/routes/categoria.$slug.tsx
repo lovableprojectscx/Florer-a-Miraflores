@@ -21,6 +21,7 @@ import {
 } from "@/lib/queries";
 import { normalizarSlugCategoria } from "@/lib/categorias-utils";
 import { safeJsonLd } from "@/lib/utils";
+import { imagenUrl, onImageThumbError } from "@/lib/image-utils";
 import type { CategoriaRow, ProductoRow } from "@/types/database";
 
 export const Route = createFileRoute("/categoria/$slug")({
@@ -44,12 +45,14 @@ export const Route = createFileRoute("/categoria/$slug")({
         throw redirect({
           to: "/categoria/$slug/$sub",
           params: { slug: padre.slug, sub: cat.slug },
+          statusCode: 301,
         });
       }
     } else if (params.slug !== cat.slug) {
       throw redirect({
         to: "/categoria/$slug",
         params: { slug: cat.slug },
+        statusCode: 301,
       });
     }
 
@@ -203,11 +206,15 @@ function CategoriaPage() {
                     >
                       {sub.imagen_url && (
                         <img
-                          src={sub.imagen_url}
+                          src={imagenUrl(sub.imagen_url, 480)}
                           alt={sub.nombre}
                           loading="lazy"
                           onError={(e) => {
-                            e.currentTarget.style.display = "none";
+                            if (e.currentTarget.dataset.fallbackTried === "true") {
+                              e.currentTarget.style.display = "none";
+                              return;
+                            }
+                            onImageThumbError(e, sub.imagen_url);
                           }}
                           className="absolute inset-0 w-full h-full object-cover opacity-50 group-hover:opacity-65 group-hover:scale-105 transition-all duration-500"
                         />
@@ -246,11 +253,15 @@ function CategoriaPage() {
                     >
                       {sub.imagen_url && (
                         <img
-                          src={sub.imagen_url}
+                          src={imagenUrl(sub.imagen_url, 480)}
                           alt={sub.nombre}
                           loading="lazy"
                           onError={(e) => {
-                            e.currentTarget.style.display = "none";
+                            if (e.currentTarget.dataset.fallbackTried === "true") {
+                              e.currentTarget.style.display = "none";
+                              return;
+                            }
+                            onImageThumbError(e, sub.imagen_url);
                           }}
                           className="absolute inset-0 w-full h-full object-cover opacity-50 group-hover:opacity-65 group-hover:scale-105 transition-all duration-500"
                         />

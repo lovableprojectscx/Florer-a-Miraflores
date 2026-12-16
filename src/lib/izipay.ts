@@ -342,12 +342,16 @@ async function fetchWithTimeout(
  */
 export async function createIzipayPaymentToken(
   numeroPedido: string,
-  options?: { signal?: AbortSignal; timeoutMs?: number },
+  options?: { email?: string; signal?: AbortSignal; timeoutMs?: number },
 ): Promise<IzipayPaymentTokenResponse> {
   if (!isValidOrderNumber(numeroPedido)) {
     throw new Error("Número de pedido inválido.");
   }
   const { baseUrl, anonKey } = getSupabaseFunctionsBaseUrl();
+  const payload: Record<string, string> = { numeroPedido };
+  if (options?.email?.trim()) {
+    payload.email = options.email.trim().toLowerCase();
+  }
   const res = await fetchWithTimeout(
     `${baseUrl}/functions/v1/create-izipay-payment`,
     {
@@ -356,7 +360,7 @@ export async function createIzipayPaymentToken(
         "Content-Type": "application/json",
         apikey: anonKey,
       },
-      body: JSON.stringify({ numeroPedido }),
+      body: JSON.stringify(payload),
       signal: options?.signal,
     },
     options?.timeoutMs ?? IZIPAY_DEFAULT_TIMEOUT_MS,

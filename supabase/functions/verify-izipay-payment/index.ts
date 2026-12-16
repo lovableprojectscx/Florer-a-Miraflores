@@ -9,9 +9,10 @@ const ALLOWED_ORIGINS = [
 
 function getCorsHeaders(req: Request): Record<string, string> {
   const origin = req.headers.get("origin") ?? "";
+  const allowDevOrigins = Deno.env.get("ALLOW_DEV_ORIGINS") === "true";
   const isAllowed =
     ALLOWED_ORIGINS.includes(origin) ||
-    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) ||
+    (allowDevOrigins && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) ||
     /^https:\/\/[a-z0-9-]+-florer-a-miraflores\.vercel\.app$/.test(origin);
 
   return {
@@ -96,7 +97,7 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: "Firma de pago inválida." }, 403, cors);
     }
 
-    const answer = JSON.parse(rawClientAnswer) as {
+    let answer: {
       orderStatus?: string;
       orderDetails?: {
         orderId?: string;
@@ -105,6 +106,11 @@ Deno.serve(async (req: Request) => {
       };
       transactions?: Array<{ uuid?: string }>;
     };
+    try {
+      answer = JSON.parse(rawClientAnswer);
+    } catch {
+      return jsonResponse({ error: "Respuesta de pago con JSON inválido." }, 400, cors);
+    }
 
     const orderId = answer.orderDetails?.orderId?.trim() ?? "";
     const orderStatus = answer.orderStatus ?? "";
@@ -171,6 +177,17 @@ Deno.serve(async (req: Request) => {
         cors,
       );
     }
+    if (pedido.estado === "cancelado") {
+      console.warn("[verify-izipay-payment] Pago recibido para pedido cancelado:", {
+        orderId,
+        transactionUuid,
+      });
+      return jsonResponse(
+        { error: "Este pedido fue cancelado. Contáctanos por WhatsApp para gestionar el reembolso." },
+        409,
+        cors,
+      );
+    }
 
     const { error: updateErr } = await supabase
       .from("pedidos")
@@ -179,7 +196,7 @@ Deno.serve(async (req: Request) => {
         izi_transaction_id: transactionUuid,
       })
       .eq("id", pedido.id)
-      .neq("estado", "pagado");
+      .eq("estado", "pendiente");
 
     if (updateErr) {
       console.error("[verify-izipay-payment] Error actualizando pedido:", updateErr.message);

@@ -23,6 +23,7 @@ import {
   subirImagenConMiniaturas,
   eliminarImagenConMiniaturas,
 } from "@/lib/image-optimizer";
+import { imagenUrl, onImageThumbError } from "@/lib/image-utils";
 import { toast } from "sonner";
 import { ensureAdminSession } from "@/lib/admin-auth";
 import { fetchAllRows, invalidateCategoryCache } from "@/lib/queries";
@@ -332,7 +333,12 @@ function CategoriaForm({ initial, parents, saving, onClose, onSave, titulo }: Ca
             </label>
             {form.imagen_url ? (
               <div className="relative group w-full aspect-video bg-[#F5EFE6] overflow-hidden border border-[#E8DDD0]">
-                <img src={form.imagen_url} alt="Portada" className="w-full h-full object-cover" />
+                <img
+                  src={imagenUrl(form.imagen_url, 480)}
+                  alt="Portada"
+                  onError={(e) => onImageThumbError(e, form.imagen_url)}
+                  className="w-full h-full object-cover"
+                />
                 <div className="absolute inset-0 bg-black/0 group-hover:bg-black/35 transition-colors flex items-center justify-center">
                   <button
                     type="button"
@@ -961,8 +967,9 @@ function CategoriasPage() {
                       <div className="w-12 h-12 bg-[#F5EFE6] overflow-hidden flex-shrink-0 border border-[#E8DDD0]/50 rounded-sm">
                         {cat.imagen_url ? (
                           <img
-                            src={cat.imagen_url}
+                            src={imagenUrl(cat.imagen_url, 480)}
                             alt={cat.nombre}
+                            onError={(e) => onImageThumbError(e, cat.imagen_url)}
                             className="w-full h-full object-cover"
                             loading="lazy"
                             onError={(e) => {
@@ -1201,8 +1208,9 @@ function CategoriasPage() {
                   <div className="w-12 h-12 bg-[#F5EFE6] overflow-hidden flex-shrink-0 border border-[#E8DDD0]/50 rounded-sm">
                     {cat.imagen_url ? (
                       <img
-                        src={cat.imagen_url}
+                        src={imagenUrl(cat.imagen_url, 480)}
                         alt={cat.nombre}
+                        onError={(e) => onImageThumbError(e, cat.imagen_url)}
                         className="w-full h-full object-cover"
                         loading="lazy"
                         onError={(e) => {

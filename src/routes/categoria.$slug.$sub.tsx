@@ -31,9 +31,9 @@ export const Route = createFileRoute("/categoria/$slug/$sub")({
       const target = resolverRedireccionSubcategoria(params.slug, params.sub, todasActivas);
       if (target) {
         if (target.to === "/categoria/$slug") {
-          throw redirect({ to: "/categoria/$slug", params: target.params });
+          throw redirect({ to: "/categoria/$slug", params: target.params, statusCode: 301 });
         }
-        throw redirect({ to: "/categoria/$slug/$sub", params: target.params });
+        throw redirect({ to: "/categoria/$slug/$sub", params: target.params, statusCode: 301 });
       }
       throw notFound();
     }

@@ -21,6 +21,7 @@ import {
   subirImagenConMiniaturas,
   eliminarImagenConMiniaturas,
 } from "@/lib/image-optimizer";
+import { imagenUrl, onImageThumbError } from "@/lib/image-utils";
 
 export const Route = createFileRoute("/admin/banners")({
   head: () => ({ meta: [{ title: "Banners | Admin Florería Miraflores" }] }),
@@ -219,7 +220,12 @@ function BannerForm({ initial, saving, onClose, onSave, titulo }: BannerFormProp
             </label>
             {form.imagen_url ? (
               <div className="relative group w-full aspect-[2560/960] bg-[#F5EFE6] overflow-hidden border border-[#E8DDD0]">
-                <img src={form.imagen_url} alt="Banner" className="w-full h-full object-cover" />
+                <img
+                  src={imagenUrl(form.imagen_url, 960)}
+                  alt="Banner"
+                  onError={(e) => onImageThumbError(e, form.imagen_url)}
+                  className="w-full h-full object-cover"
+                />
                 <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors flex items-center justify-center">
                   <button
                     type="button"
@@ -282,8 +288,9 @@ function BannerForm({ initial, saving, onClose, onSave, titulo }: BannerFormProp
             {form.imagen_mobile_url ? (
               <div className="relative group w-36 aspect-[4/5] bg-[#F5EFE6] overflow-hidden border border-[#E8DDD0] rounded-sm">
                 <img
-                  src={form.imagen_mobile_url}
+                  src={imagenUrl(form.imagen_mobile_url, 480)}
                   alt="Banner para celular"
+                  onError={(e) => onImageThumbError(e, form.imagen_mobile_url)}
                   className="w-full h-full object-cover"
                 />
                 <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors flex items-center justify-center">
@@ -710,8 +717,9 @@ function BannersPage() {
                       <div className="w-48 aspect-[2560/960] bg-[#F5EFE6] overflow-hidden border border-[#E8DDD0]/50 rounded-sm">
                         {ban.imagen_url ? (
                           <img
-                            src={ban.imagen_url}
+                            src={imagenUrl(ban.imagen_url, 480)}
                             alt="Banner Preview"
+                            onError={(e) => onImageThumbError(e, ban.imagen_url)}
                             className="w-full h-full object-cover animate-fade-in"
                             loading="lazy"
                           />
@@ -862,8 +870,9 @@ function BannersPage() {
                 <div className="w-full aspect-[2560/960] bg-[#F5EFE6] overflow-hidden border border-[#E8DDD0]/50 rounded-sm">
                   {ban.imagen_url ? (
                     <img
-                      src={ban.imagen_url}
+                      src={imagenUrl(ban.imagen_url, 480)}
                       alt="Banner Preview"
+                      onError={(e) => onImageThumbError(e, ban.imagen_url)}
                       className="w-full h-full object-cover"
                       loading="lazy"
                     />

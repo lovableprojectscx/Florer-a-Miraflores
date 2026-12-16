@@ -4,6 +4,7 @@ import { Eye, X, Loader2, ImageOff, ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
 import type { PedidoRow, EstadoPedido, PedidoProducto } from "@/types/database";
+import { imagenUrl, onImageThumbError } from "@/lib/image-utils";
 
 export const Route = createFileRoute("/admin/pedidos")({
   head: () => ({ meta: [{ title: "Pedidos | Admin Floreria Miraflores" }] }),
@@ -250,8 +251,10 @@ function DetalleModal({ pedido, onClose, onUpdate }: DetalleModalProps) {
                   <div key={idx} className="flex items-center gap-3 px-4 py-3">
                     {p.imagen ? (
                       <img
-                        src={p.imagen}
+                        src={imagenUrl(p.imagen, 480)}
                         alt={p.nombre}
+                        loading="lazy"
+                        onError={(e) => onImageThumbError(e, p.imagen)}
                         className="h-12 w-12 object-cover flex-shrink-0 bg-[#F5EFE6]"
                       />
                     ) : (

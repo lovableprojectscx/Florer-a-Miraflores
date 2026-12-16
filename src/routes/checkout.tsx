@@ -50,6 +50,8 @@ function CheckoutPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [izipayModalOpen, setIzipayModalOpen] = useState(false);
   const [numeroPedido, setNumeroPedido] = useState("");
+  const [pedidoEmail, setPedidoEmail] = useState("");
+  const [lastOrderKey, setLastOrderKey] = useState<string | null>(null);
   const [pedidoResumen, setPedidoResumen] = useState<WhatsappPedidoParams | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -106,30 +108,46 @@ function CheckoutPage() {
       const deliveryValue = delivery ?? 0;
       const totalValue = totalConDelivery ?? subtotal;
 
-      const numero = await crearPedido({
-        nombre_cliente: data.nombre,
-        telefono: data.telefono,
-        email: data.email,
+      const orderFingerprint = JSON.stringify({
+        items: items.map((i) => [i.id, i.cantidad, i.precio]),
         distrito_id: data.distrito_id,
-        direccion: data.direccion,
-        referencia: data.referencia,
+        email: data.email.trim().toLowerCase(),
+        nombre: data.nombre.trim(),
+        telefono: data.telefono.trim(),
+        direccion: data.direccion.trim(),
         fecha_entrega: data.fecha_entrega,
         hora_entrega: data.hora_entrega,
-        notas: data.notas,
-        acepto_terminos: data.acepto_terminos,
-        productos: items.map((item) => ({
-          id: item.id,
-          nombre: item.nombre,
-          precio: item.precio,
-          imagen: item.imagen,
-          cantidad: item.cantidad,
-        })),
-        subtotal,
-        delivery: deliveryValue,
-        total: totalValue,
       });
 
-      const resumen: WhatsappPedidoParams = {
+      // Reutiliza el pedido ya creado si el usuario cerró y reabrió el modal sin cambiar datos
+      let numero = numeroPedido;
+      if (!numero || lastOrderKey !== orderFingerprint) {
+        numero = await crearPedido({
+          nombre_cliente: data.nombre,
+          telefono: data.telefono,
+          email: data.email,
+          distrito_id: data.distrito_id,
+          direccion: data.direccion,
+          referencia: data.referencia,
+          fecha_entrega: data.fecha_entrega,
+          hora_entrega: data.hora_entrega,
+          notas: data.notas,
+          acepto_terminos: data.acepto_terminos,
+          productos: items.map((item) => ({
+            id: item.id,
+            nombre: item.nombre,
+            precio: item.precio,
+            imagen: item.imagen,
+            cantidad: item.cantidad,
+          })),
+          subtotal,
+          delivery: deliveryValue,
+          total: totalValue,
+        });
+        setLastOrderKey(orderFingerprint);
+      }
+
+      const resumen: WhatsappPedidoParams & { email?: string } = {
         whatsapp: config?.whatsapp,
         numeroPedido: numero,
         items: items.map((item) => ({ ...item })),
@@ -144,8 +162,10 @@ function CheckoutPage() {
         fechaEntrega: data.fecha_entrega,
         horaEntrega: data.hora_entrega,
         notas: data.notas,
+        email: data.email.trim(),
       };
       setPedidoResumen(resumen);
+      setPedidoEmail(data.email.trim());
       try {
         sessionStorage.setItem(`fm_last_order_${numero}`, JSON.stringify(resumen));
       } catch {
@@ -165,16 +185,14 @@ function CheckoutPage() {
 
   // ── Cierre del modal → navegar a confirmación ─────────────────────────────
   const irAConfirmacion = (pagadoConIzipay = false) => {
-    const email = watch("email");
     setModalOpen(false);
     setIzipayModalOpen(false);
     // Navegar primero — vaciar el carrito después para evitar que el
     // useEffect de redirect a "/" se dispare antes de llegar a /confirmacion
+    // Nota: no exponemos el email en la URL (PII); /confirmacion lo lee de sessionStorage.
     navigate({
       to: "/confirmacion",
-      search: pagadoConIzipay
-        ? { numero: numeroPedido, email, pagado: 1 }
-        : { numero: numeroPedido, email },
+      search: pagadoConIzipay ? { numero: numeroPedido, pagado: 1 } : { numero: numeroPedido },
     }).then(() => vaciarCarrito());
   };
 
@@ -686,6 +704,7 @@ function CheckoutPage() {
       <IzipayPaymentModal
         open={izipayModalOpen}
         numeroPedido={numeroPedido}
+        email={pedidoEmail || watch("email") || ""}
         total={pedidoResumen?.total ?? totalConDelivery ?? subtotal}
         whatsappFallbackUrl={
           pedidoResumen

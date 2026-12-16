@@ -34,6 +34,7 @@ declare global {
 interface Props {
   open: boolean;
   numeroPedido: string;
+  email: string;
   total: number;
   whatsappFallbackUrl: string;
   onPaid: (transactionUuid: string | null) => void;
@@ -118,6 +119,7 @@ function loadKryptonAssets(publicKey: string): Promise<void> {
 export function IzipayPaymentModal({
   open,
   numeroPedido,
+  email,
   total,
   whatsappFallbackUrl,
   onPaid,
@@ -125,6 +127,7 @@ export function IzipayPaymentModal({
 }: Props) {
   const [status, setStatus] = useState<ModalStatus>("loading");
   const [mode, setMode] = useState<"TEST" | "PRODUCTION" | null>(null);
+  const [serverTotal, setServerTotal] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -145,13 +148,16 @@ export function IzipayPaymentModal({
       }
 
       const [tokenRes] = await Promise.all([
-        createIzipayPaymentToken(numeroPedido, { signal: controller.signal }),
+        createIzipayPaymentToken(numeroPedido, { email, signal: controller.signal }),
         loadKryptonAssets(publicKey),
       ]);
 
       if (controller.signal.aborted) return;
 
       setMode(tokenRes.mode);
+      if (typeof tokenRes.amountCents === "number" && tokenRes.amountCents > 0) {
+        setServerTotal(tokenRes.amountCents / 100);
+      }
 
       const KR = window.KR;
       if (!KR) {
@@ -204,7 +210,11 @@ export function IzipayPaymentModal({
       });
 
       if (containerRef.current) {
-        containerRef.current.innerHTML = `<div class="kr-embedded" kr-card-form-expanded="true" kr-form-token="${tokenRes.formToken}"></div>`;
+        const embeddedDiv = document.createElement("div");
+        embeddedDiv.className = "kr-embedded";
+        embeddedDiv.setAttribute("kr-card-form-expanded", "true");
+        embeddedDiv.setAttribute("kr-form-token", tokenRes.formToken);
+        containerRef.current.replaceChildren(embeddedDiv);
       }
 
       await KR.renderElements("#izipay-krypton-host");
@@ -219,7 +229,7 @@ export function IzipayPaymentModal({
         err instanceof Error ? err.message : mapIzipayErrorToSpanish("NETWORK_ERROR"),
       );
     }
-  }, [numeroPedido, onPaid]);
+  }, [numeroPedido, email, onPaid]);
 
   useEffect(() => {
     if (!open || !numeroPedido) return;
@@ -272,7 +282,7 @@ export function IzipayPaymentModal({
           </h2>
           <p className="font-body text-xs text-[#8A7A6E] mt-1">
             Pedido <strong className="text-[#2C2420]">{numeroPedido}</strong> · Total{" "}
-            <strong className="text-[#2C2420]">S/ {total.toFixed(2)} PEN</strong>
+            <strong className="text-[#2C2420]">S/ {(serverTotal ?? total).toFixed(2)} PEN</strong>
           </p>
         </div>
 

@@ -189,7 +189,10 @@ function ProductPage() {
     "@context": "https://schema.org",
     "@type": "Product",
     name: product.nombre,
-    image: product.imagenes && product.imagenes.length > 0 ? product.imagenes : undefined,
+    image:
+      product.imagenes && product.imagenes.length > 0
+        ? product.imagenes.map((u) => imagenUrl(u, 960))
+        : undefined,
     description: stripMarkdown(product.descripcion) || product.nombre,
     sku: product.id,
     category: subcat?.nombre ?? "Flores y Regalos",

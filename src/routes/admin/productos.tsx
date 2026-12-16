@@ -27,6 +27,7 @@ import { supabase } from "@/lib/supabase";
 import { ensureAdminSession } from "@/lib/admin-auth";
 import type { ProductoRow, ProductoTag, CategoriaRow, TagRow } from "@/types/database";
 import { subirImagenConMiniaturas, eliminarImagenConMiniaturas } from "@/lib/image-optimizer";
+import { imagenUrl, onImageThumbError } from "@/lib/image-utils";
 import { findTagByClave, resolverClavesTag } from "@/lib/tag-utils";
 import { armarOpcionesCategoriaSelect } from "@/lib/categorias-utils";
 import { slugify, formatProductMarkdown } from "@/lib/utils";
@@ -637,8 +638,9 @@ function ProductoForm({
                   {url ? (
                     <div className="relative group aspect-square bg-[#F5EFE6] overflow-hidden">
                       <img
-                        src={url}
+                        src={imagenUrl(url, 480)}
                         alt={`Imagen ${idx + 1}`}
+                        onError={(e) => onImageThumbError(e, url)}
                         className="w-full h-full object-cover"
                       />
                       <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors flex items-center justify-center">
@@ -2055,8 +2057,9 @@ function ProductosPage() {
                     <div className="w-12 h-12 bg-[#F5EFE6] overflow-hidden flex-shrink-0">
                       {producto.imagenes[0] ? (
                         <img
-                          src={producto.imagenes[0]}
+                          src={imagenUrl(producto.imagenes[0], 480)}
                           alt={producto.nombre}
+                          onError={(e) => onImageThumbError(e, producto.imagenes[0])}
                           className="w-full h-full object-cover"
                           loading="lazy"
                           onError={(e) => {
@@ -2231,8 +2234,9 @@ function ProductosPage() {
                 <div className="w-20 h-20 bg-[#F5EFE6] overflow-hidden flex-shrink-0 rounded-md">
                   {producto.imagenes[0] ? (
                     <img
-                      src={producto.imagenes[0]}
+                      src={imagenUrl(producto.imagenes[0], 480)}
                       alt={producto.nombre}
+                      onError={(e) => onImageThumbError(e, producto.imagenes[0])}
                       className="w-full h-full object-cover"
                       loading="lazy"
                       onError={(e) => {

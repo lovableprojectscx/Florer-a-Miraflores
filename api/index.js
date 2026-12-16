@@ -38,7 +38,10 @@ function getRequestBody(req) {
 
 export function resolveCacheControl(url, method = "GET", status = 200, headers = {}) {
   const rawUrl = url || "/";
-  const pathOnly = rawUrl.split("?")[0].toLowerCase();
+  const qIndex = rawUrl.indexOf("?");
+  const rawPath = qIndex === -1 ? rawUrl : rawUrl.slice(0, qIndex);
+  const queryString = qIndex === -1 ? "" : rawUrl.slice(qIndex + 1);
+  const pathOnly = rawPath.toLowerCase().replace(/\/+/g, "/");
   const isPrivate =
     pathOnly.startsWith("/admin") ||
     pathOnly.startsWith("/api/admin") ||
@@ -46,11 +49,15 @@ export function resolveCacheControl(url, method = "GET", status = 200, headers =
     pathOnly.startsWith("/confirmacion");
 
   // Bypass explícito de caché para previsualizaciones desde admin o forzado sin caché
-  const hasBypassParam =
-    rawUrl.includes("preview=") ||
-    rawUrl.includes("nocache=") ||
-    rawUrl.includes("v=") ||
-    rawUrl.includes("t=");
+  // Usa URLSearchParams exacto para que parámetros como `sort=` o `cat=` no salten el caché Edge
+  const searchParams = queryString ? new URLSearchParams(queryString) : null;
+  const hasBypassParam = Boolean(
+    searchParams &&
+    (searchParams.has("preview") ||
+      searchParams.has("nocache") ||
+      searchParams.has("v") ||
+      searchParams.has("t")),
+  );
 
   // Si hay cookies de sesión de Supabase/admin o token de autorización, nunca servir desde CDN cache
   const cookieHeader =

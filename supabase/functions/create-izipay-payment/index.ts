@@ -9,9 +9,10 @@ const ALLOWED_ORIGINS = [
 
 function getCorsHeaders(req: Request): Record<string, string> {
   const origin = req.headers.get("origin") ?? "";
+  const allowDevOrigins = Deno.env.get("ALLOW_DEV_ORIGINS") === "true";
   const isAllowed =
     ALLOWED_ORIGINS.includes(origin) ||
-    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) ||
+    (allowDevOrigins && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) ||
     /^https:\/\/[a-z0-9-]+-florer-a-miraflores\.vercel\.app$/.test(origin);
 
   return {
@@ -53,11 +54,18 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: "Pasarela de pagos no configurada en el servidor." }, 503, cors);
     }
 
-    const body = (await req.json().catch(() => null)) as { numeroPedido?: string } | null;
+    const body = (await req.json().catch(() => null)) as {
+      numeroPedido?: string;
+      email?: string;
+    } | null;
     const numeroPedido = body?.numeroPedido?.trim() ?? "";
+    const email = body?.email?.trim().toLowerCase() ?? "";
 
     if (!/^FM-\d{6}$/.test(numeroPedido)) {
       return jsonResponse({ error: "Número de pedido inválido." }, 400, cors);
+    }
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return jsonResponse({ error: "Correo electrónico requerido para iniciar el pago." }, 400, cors);
     }
 
     const supabase = createClient(supabaseUrl, serviceRoleKey, {
@@ -74,7 +82,8 @@ Deno.serve(async (req: Request) => {
       console.error("[create-izipay-payment] Error DB:", dbError.message);
       return jsonResponse({ error: "No se pudo consultar el pedido." }, 500, cors);
     }
-    if (!pedido) {
+    const pedidoEmail = (pedido?.email ?? "").trim().toLowerCase();
+    if (!pedido || pedidoEmail !== email) {
       return jsonResponse({ error: "Pedido no encontrado." }, 404, cors);
     }
     if (pedido.estado === "pagado") {

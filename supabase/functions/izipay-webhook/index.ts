@@ -85,7 +85,7 @@ Deno.serve(async (req: Request) => {
       return new Response("Invalid signature", { status: 403 });
     }
 
-    const answer = JSON.parse(krAnswer) as {
+    let answer: {
       orderStatus?: string;
       orderDetails?: {
         orderId?: string;
@@ -94,6 +94,11 @@ Deno.serve(async (req: Request) => {
       };
       transactions?: Array<{ uuid?: string }>;
     };
+    try {
+      answer = JSON.parse(krAnswer);
+    } catch {
+      return new Response("Invalid JSON", { status: 400 });
+    }
 
     const orderId = answer.orderDetails?.orderId?.trim() ?? "";
     const orderStatus = answer.orderStatus ?? "";
@@ -144,6 +149,13 @@ Deno.serve(async (req: Request) => {
     if (pedido.estado === "pagado") {
       return new Response("OK - already paid", { status: 200 });
     }
+    if (pedido.estado === "cancelado") {
+      console.warn("[izipay-webhook] IPN PAID recibido para pedido cancelado (requiere revisión):", {
+        orderId,
+        transactionUuid,
+      });
+      return new Response("OK - order cancelled", { status: 200 });
+    }
 
     const { error: updateErr } = await supabase
       .from("pedidos")
@@ -152,7 +164,7 @@ Deno.serve(async (req: Request) => {
         izi_transaction_id: transactionUuid,
       })
       .eq("id", pedido.id)
-      .neq("estado", "pagado");
+      .eq("estado", "pendiente");
 
     if (updateErr) {
       console.error("[izipay-webhook] Error actualizando pedido:", updateErr.message);

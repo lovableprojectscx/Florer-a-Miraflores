@@ -95,4 +95,19 @@ describe("Reglas de Caché Edge en Vercel (resolveCacheControl en api/index.js)"
       expect(header).toBe("private, no-cache, no-store, must-revalidate");
     }
   });
+
+  it("Parámetros legítimos terminados en t/v (sort=, cat=) SÍ se cachean y rutas con barras repetidas (//checkout) siguen siendo privadas", () => {
+    expect(resolveCacheControl("/catalogo?sort=precio_asc", "GET", 200)).toBe(
+      "public, s-maxage=180, stale-while-revalidate=86400",
+    );
+    expect(resolveCacheControl("/catalogo?cat=rosas", "GET", 200)).toBe(
+      "public, s-maxage=180, stale-while-revalidate=86400",
+    );
+    expect(resolveCacheControl("//checkout", "GET", 200)).toBe(
+      "private, no-cache, no-store, must-revalidate",
+    );
+    expect(resolveCacheControl("///admin/pedidos", "GET", 200)).toBe(
+      "private, no-cache, no-store, must-revalidate",
+    );
+  });
 });

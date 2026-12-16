@@ -1,4 +1,5 @@
 import type { RecuerdoInsert, RecuerdoRow } from "@/types/database";
+import { imagenUrl } from "@/lib/image-utils";
 
 /**
  * Convierte un texto con tildes, eñes y caracteres especiales
@@ -157,7 +158,9 @@ export function generateRecuerdoSchema({
 }) {
   const url = `${siteUrl.replace(/\/$/, "")}/recuerdos/${recuerdo.slug}`;
   const fallbackLogoUrl = `${siteUrl.replace(/\/$/, "")}/android-chrome-512x512.png`;
-  const imageUrl = recuerdo.imagen_portada_url || fallbackLogoUrl;
+  const imageUrl = recuerdo.imagen_portada_url
+    ? imagenUrl(recuerdo.imagen_portada_url, 960)
+    : fallbackLogoUrl;
 
   return {
     "@context": "https://schema.org",

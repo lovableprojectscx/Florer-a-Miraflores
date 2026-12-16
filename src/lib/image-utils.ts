@@ -128,7 +128,9 @@ export function onImageThumbError(
   target.loading = "eager";
 
   const fallbackSrc =
-    originalUrl && typeof originalUrl === "string" ? originalUrl : revertirMiniatura(target.src);
+    originalUrl && typeof originalUrl === "string"
+      ? applyCdnBase(originalUrl)
+      : revertirMiniatura(target.src);
 
   target.src = fallbackSrc;
   if (typeof target.setAttribute === "function") {

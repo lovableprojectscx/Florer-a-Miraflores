@@ -4,6 +4,7 @@ import { Loader2, ToggleLeft, ToggleRight, Upload, X, Save, ImageOff } from "luc
 import { supabase } from "@/lib/supabase";
 import type { PopupRow } from "@/types/database";
 import { subirImagenConMiniaturas, eliminarImagenConMiniaturas } from "@/lib/image-optimizer";
+import { imagenUrl, onImageThumbError } from "@/lib/image-utils";
 
 export const Route = createFileRoute("/admin/popup")({
   head: () => ({ meta: [{ title: "Popup | Admin Florería Miraflores" }] }),
@@ -218,8 +219,9 @@ function PopupPage() {
             {form.imagen_url ? (
               <div className="relative group w-full max-w-sm">
                 <img
-                  src={form.imagen_url}
+                  src={imagenUrl(form.imagen_url, 480)}
                   alt="Vista previa del popup"
+                  onError={(e) => onImageThumbError(e, form.imagen_url)}
                   className="w-full h-auto block border border-[#E8DDD0]"
                 />
                 <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors flex items-center justify-center">
@@ -361,8 +363,9 @@ function PopupPage() {
                 <div className="bg-white shadow-2xl max-w-xs w-full overflow-hidden">
                   {form.imagen_url ? (
                     <img
-                      src={form.imagen_url}
+                      src={imagenUrl(form.imagen_url, 480)}
                       alt="Popup preview"
+                      onError={(e) => onImageThumbError(e, form.imagen_url)}
                       className="w-full h-auto block"
                     />
                   ) : (

@@ -18,7 +18,7 @@ import {
 
 const confirmacionSearch = z.object({
   numero: z.string().min(1),
-  email: z.string().email(),
+  email: z.string().email().optional(),
   pagado: z.union([z.string(), z.number(), z.boolean()]).optional(),
 });
 
@@ -52,22 +52,34 @@ export const Route = createFileRoute("/confirmacion")({
 
 // ─── Página ───────────────────────────────────────────────────────────────────
 
+type StoredOrderResumen = WhatsappPedidoParams & { email?: string };
+
 function ConfirmacionPage() {
-  const { numero, email, pagado } = Route.useSearch();
+  const { numero, email: emailQuery, pagado } = Route.useSearch();
   const { categorias, config } = Route.useLoaderData();
-  const [pedidoResumen, setPedidoResumen] = useState<WhatsappPedidoParams | null>(null);
+  const [pedidoResumen, setPedidoResumen] = useState<StoredOrderResumen | null>(null);
   const pagadoOnline = pagado === "1" || pagado === 1 || pagado === true;
 
   useEffect(() => {
+    const storageKey = `fm_last_order_${numero}`;
     try {
-      const raw = sessionStorage.getItem(`fm_last_order_${numero}`);
+      const raw = sessionStorage.getItem(storageKey);
       if (raw) {
-        setPedidoResumen(JSON.parse(raw) as WhatsappPedidoParams);
+        setPedidoResumen(JSON.parse(raw) as StoredOrderResumen);
       }
     } catch {
       // Silencioso si sessionStorage no está disponible
     }
+    return () => {
+      try {
+        sessionStorage.removeItem(storageKey);
+      } catch {
+        // Silencioso
+      }
+    };
   }, [numero]);
+
+  const email = emailQuery ?? pedidoResumen?.email ?? null;
 
   const whatsapp = config?.whatsapp ?? "+51 939 777 654";
   const whatsappMsg = encodeURIComponent(`Hola, mi pedido es ${numero}`);
@@ -109,9 +121,12 @@ function ConfirmacionPage() {
         <div className="border-t border-[#E8DDD0] my-8" />
 
         {/* Mensaje */}
-        <p className="font-body font-light text-[#2C2420]/80 leading-relaxed mb-2">
-          Recibirás una confirmación en <span className="font-medium text-[#2C2420]">{email}</span>.
-        </p>
+        {email && (
+          <p className="font-body font-light text-[#2C2420]/80 leading-relaxed mb-2">
+            Recibirás una confirmación en{" "}
+            <span className="font-medium text-[#2C2420]">{email}</span>.
+          </p>
+        )}
         {TEMPORAL_WHATSAPP_CHECKOUT && !pagadoOnline && (
           <div className="max-w-lg mx-auto my-5 p-4 bg-[#FAF8F5] border border-[#C4956A]/60 rounded-xl text-xs text-[#5C4D42] leading-relaxed">
             <strong className="text-[#2C2420] block mb-1">

@@ -19,7 +19,7 @@ import { ProductGrid } from "@/components/ProductGrid";
 import { ResponsiveImage } from "@/components/ResponsiveImage";
 import { useCartStore } from "@/store/cart";
 import { getRecuerdoPorSlug, getCategorias, getConfig } from "@/lib/queries";
-import { imagenUrl } from "@/lib/image-utils";
+import { imagenUrl, onImageThumbError } from "@/lib/image-utils";
 import { safeJsonLd, truncateMetaDescription } from "@/lib/utils";
 import {
   formatRecuerdoDate,
@@ -250,8 +250,10 @@ function RecuerdoDetailPage() {
                   <div className="flex items-center gap-4 p-3.5 rounded-xl bg-[#FAF8F5] border border-[#E8DDD0]">
                     {productoRelacionado.imagenes && productoRelacionado.imagenes[0] && (
                       <img
-                        src={productoRelacionado.imagenes[0]}
+                        src={imagenUrl(productoRelacionado.imagenes[0], 480)}
                         alt={productoRelacionado.nombre}
+                        loading="lazy"
+                        onError={(e) => onImageThumbError(e, productoRelacionado.imagenes[0])}
                         className="w-16 h-16 object-cover rounded-lg border border-[#E8DDD0] shrink-0"
                       />
                     )}
