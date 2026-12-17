@@ -33,6 +33,8 @@ export const CATEGORY_SLUG_ALIASES: Record<string, string> = {
   "orquideas-toda-ocasion-delivery-gratis-barranco-miraflores": "orquideas",
   "orquideas-prom": "orquideas-fiesta-prom",
   "fiesta-prom": "orquideas-fiesta-prom",
+  "plantas-de-orquideas": "planta-de-orquideas",
+  girasoles: "primaverales",
   "centro-de-mesa": "centros-de-mesa",
   "centros-mesa": "centros-de-mesa",
   "arreglos-con-rosas": "arreglos-florales",

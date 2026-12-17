@@ -33,6 +33,7 @@ const EXACT_LEGACY_REDIRECTS: Record<string, string> = {
     "/categoria/defuncion/coronas-funebres",
   "/producto-categoria/flores-amarillas": "/categoria/primaverales",
   "/category/flores-amarillas": "/categoria/primaverales",
+  "/categoria/primaverales/girasoles": "/categoria/primaverales",
   "/producto-categoria/ocasion/amor-y-aniversario": "/categoria/ocasion/amor-aniversario",
   "/producto-categoria/ocasion/arreglos-de-cumpleanos": "/categoria/ocasion/cumpleanos",
   "/producto-categoria/ocasion/cumpleanos": "/categoria/ocasion/cumpleanos",
