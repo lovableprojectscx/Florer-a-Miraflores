@@ -13,6 +13,7 @@ export const Route = createFileRoute("/admin/config")({
 
 interface FormState {
   whatsapp: string;
+  whatsapp_pedidos: string;
   correo: string;
   horario: string;
   anuncio_barra: string;
@@ -24,6 +25,7 @@ interface FormState {
 
 const EMPTY: FormState = {
   whatsapp: "",
+  whatsapp_pedidos: "",
   correo: "",
   horario: "",
   anuncio_barra: "",
@@ -36,6 +38,7 @@ const EMPTY: FormState = {
 function rowToForm(r: ConfigRow): FormState {
   return {
     whatsapp: r.whatsapp ?? "",
+    whatsapp_pedidos: r.whatsapp_pedidos ?? "",
     correo: r.correo ?? "",
     horario: r.horario ?? "",
     anuncio_barra: r.anuncio_barra ?? "",
@@ -120,6 +123,7 @@ function ConfigPage() {
 
     const payload = {
       whatsapp: form.whatsapp || null,
+      whatsapp_pedidos: form.whatsapp_pedidos || null,
       correo: form.correo || null,
       horario: form.horario || null,
       anuncio_barra: form.anuncio_barra || null,
@@ -189,11 +193,22 @@ function ConfigPage() {
             </h2>
             <div className="space-y-4">
               <Field
-                label="WhatsApp"
+                label="WhatsApp general (consultas y tienda)"
                 value={form.whatsapp}
                 onChange={set("whatsapp")}
-                placeholder="+51 999 600 482"
+                placeholder="+51 939 777 654"
               />
+              <div>
+                <Field
+                  label="WhatsApp pedidos y entregas"
+                  value={form.whatsapp_pedidos}
+                  onChange={set("whatsapp_pedidos")}
+                  placeholder="+51 990 937 273"
+                />
+                <p className="mt-1.5 font-body text-xs text-[#8A7A6E]">
+                  Se usa en la pantalla de confirmación de pedido para coordinar entregas o confirmar pedidos.
+                </p>
+              </div>
               <Field
                 label="Correo"
                 value={form.correo}

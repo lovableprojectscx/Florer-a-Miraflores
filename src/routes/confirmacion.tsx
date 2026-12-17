@@ -11,6 +11,7 @@ import { getCategorias, getConfig } from "@/lib/queries";
 import {
   TEMPORAL_WHATSAPP_CHECKOUT,
   buildWhatsappPedidoUrl,
+  resolveWhatsappPedidos,
   type WhatsappPedidoParams,
 } from "@/lib/whatsapp-pedido";
 
@@ -81,11 +82,19 @@ function ConfirmacionPage() {
 
   const email = emailQuery ?? pedidoResumen?.email ?? null;
 
-  const whatsapp = config?.whatsapp ?? "+51 939 777 654";
-  const whatsappMsg = encodeURIComponent(`Hola, mi pedido es ${numero}`);
+  const whatsappPedidos = resolveWhatsappPedidos(config);
+  const whatsappMsg = encodeURIComponent(
+    pagadoOnline
+      ? `Hola Florería Miraflores, acabo de pagar mi pedido ${numero} y quiero coordinar la entrega.`
+      : `Hola, mi pedido es ${numero}`,
+  );
   const whatsappUrl = pedidoResumen
-    ? buildWhatsappPedidoUrl({ ...pedidoResumen, whatsapp })
-    : `https://wa.me/${whatsapp.replace(/\D/g, "")}?text=${whatsappMsg}`;
+    ? buildWhatsappPedidoUrl({
+        ...pedidoResumen,
+        whatsapp: whatsappPedidos,
+        pagadoOnline,
+      })
+    : `https://wa.me/${whatsappPedidos.replace(/\D/g, "")}?text=${whatsappMsg}`;
 
   return (
     <div className="min-h-screen bg-[#FDFAF6]">

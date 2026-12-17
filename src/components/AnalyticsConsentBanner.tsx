@@ -26,14 +26,14 @@ export function AnalyticsConsentBanner() {
     const stored = getStoredAnalyticsConsent();
     setConsent(stored);
     setHydrated(true);
-    if (stored === "granted") {
+    if (stored !== "denied") {
       initGa4WithConsent();
     }
   }, []);
 
-  // Registrar 1 vista sanitizada por cambio de ruta solo si hay consentimiento explícito
+  // Registrar 1 vista sanitizada por cambio de ruta salvo rechazo explícito
   useEffect(() => {
-    if (!hydrated || consent !== "granted") return;
+    if (!hydrated || consent === "denied") return;
     trackGa4PageView(pathname, searchStr);
   }, [hydrated, consent, pathname, searchStr]);
 

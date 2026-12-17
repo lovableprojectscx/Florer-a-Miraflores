@@ -24,6 +24,7 @@ import {
   TEMPORAL_WHATSAPP_CHECKOUT,
   buildWhatsappCarritoUrl,
   buildWhatsappPedidoUrl,
+  resolveWhatsappPedidos,
   type WhatsappPedidoParams,
 } from "@/lib/whatsapp-pedido";
 import type { DistritoRow } from "@/types/database";
@@ -161,8 +162,9 @@ function CheckoutPage() {
         setLastOrderKey(orderFingerprint);
       }
 
+      const whatsappPedidos = resolveWhatsappPedidos(config);
       const resumen: WhatsappPedidoParams & { email?: string } = {
-        whatsapp: config?.whatsapp,
+        whatsapp: whatsappPedidos,
         numeroPedido: numero,
         items: items.map((item) => ({ ...item })),
         subtotal,
@@ -697,7 +699,7 @@ function CheckoutPage() {
               href={
                 pedidoResumen
                   ? buildWhatsappPedidoUrl(pedidoResumen)
-                  : `https://wa.me/${(config?.whatsapp ?? "+51 939 777 654").replace(/\D/g, "")}?text=Hola!%20Mi%20pedido%20es%20${numeroPedido}`
+                  : `https://wa.me/${resolveWhatsappPedidos(config).replace(/\D/g, "")}?text=Hola!%20Mi%20pedido%20es%20${numeroPedido}`
               }
               target="_blank"
               rel="noopener noreferrer"
@@ -727,7 +729,7 @@ function CheckoutPage() {
         whatsappFallbackUrl={
           pedidoResumen
             ? buildWhatsappPedidoUrl(pedidoResumen)
-            : `https://wa.me/${(config?.whatsapp ?? "+51 939 777 654").replace(/\D/g, "")}?text=Hola!%20Mi%20pedido%20es%20${numeroPedido}`
+            : `https://wa.me/${resolveWhatsappPedidos(config).replace(/\D/g, "")}?text=Hola!%20Mi%20pedido%20es%20${numeroPedido}`
         }
         onPaid={() => irAConfirmacion(true)}
         onClose={() => setIzipayModalOpen(false)}

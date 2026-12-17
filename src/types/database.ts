@@ -13,6 +13,7 @@
 export interface ConfigRow {
   id: string;
   whatsapp: string | null;
+  whatsapp_pedidos?: string | null;
   correo: string | null;
   horario: string | null;
   logo_url: string | null;

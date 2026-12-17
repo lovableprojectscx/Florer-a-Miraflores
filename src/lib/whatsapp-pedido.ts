@@ -12,6 +12,20 @@ import type { CartItem } from "@/store/cart";
 export const TEMPORAL_WHATSAPP_CHECKOUT = true;
 
 const DEFAULT_WHATSAPP = "+51 939 777 654";
+export const DEFAULT_WHATSAPP_PEDIDOS = "+51 990 937 273";
+
+/**
+ * Resuelve el número de WhatsApp para confirmación de pedidos y coordinación de entregas.
+ * Prioridad: config.whatsapp_pedidos -> DEFAULT_WHATSAPP_PEDIDOS -> config.whatsapp -> DEFAULT_WHATSAPP.
+ */
+export function resolveWhatsappPedidos(config?: {
+  whatsapp_pedidos?: string | null;
+  whatsapp?: string | null;
+} | null): string {
+  const custom = config?.whatsapp_pedidos?.trim();
+  if (custom) return custom;
+  return DEFAULT_WHATSAPP_PEDIDOS;
+}
 
 const FRANJA_HORARIA_LABEL: Record<string, string> = {
   manana: "Mañana (9 am – 12 pm)",
@@ -102,6 +116,7 @@ export function buildWhatsappCarritoUrl(params: WhatsappCarritoParams): string {
 export interface WhatsappPedidoParams {
   whatsapp?: string | null;
   numeroPedido: string;
+  pagadoOnline?: boolean;
   items: CartItem[];
   subtotal: number;
   delivery: number;
@@ -120,8 +135,12 @@ export interface WhatsappPedidoParams {
  * Genera el mensaje completo de WhatsApp para un pedido ya registrado en Supabase (FM-XXXXXX).
  */
 export function buildWhatsappPedidoMessage(params: Omit<WhatsappPedidoParams, "whatsapp">): string {
+  const intro = params.pagadoOnline
+    ? `Hola Florería Miraflores, acabo de pagar mi pedido *${params.numeroPedido}* y quiero coordinar la entrega:`
+    : `Hola Florería Miraflores, acabo de registrar mi pedido *${params.numeroPedido}* y quiero coordinar el pago:`;
+
   const lines: string[] = [
-    `Hola Florería Miraflores, acabo de registrar mi pedido *${params.numeroPedido}* y quiero coordinar el pago:`,
+    intro,
     "",
     "*Detalle del pedido:*",
     formatCartItemsLines(params.items),

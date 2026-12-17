@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
-  GA4_CONSENT_STORAGE_KEY,
   GA4_DEFAULT_MEASUREMENT_ID,
   __resetGa4StateForTests,
   getGa4MeasurementId,
+  getStoredAnalyticsConsent,
   initGa4WithConsent,
   isAllowedAnalyticsHost,
   isBlockedOutboundUrl,
@@ -78,15 +78,15 @@ describe("GA4 — Consentimiento opcional, sin PII, sin publicidad y sin vistas 
     expect(isBlockedOutboundUrl("https://floreriamiraflores.com/producto/miel-rosa")).toBe(false);
   });
 
-  it("no carga gtag.js ni envía page_view sin consentimiento previo", () => {
+  it("no carga gtag.js ni envía page_view si el usuario rechazó cookies (denied)", () => {
+    setStoredAnalyticsConsent("denied");
     expect(initGa4WithConsent({ forceHost: true })).toBe(false);
     expect(trackGa4PageView("/producto/miel-rosa", "", { forceHost: true })).toBe(false);
     expect(document.head.querySelector('script[src*="googletagmanager.com"]')).toBeNull();
   });
 
-  it("con consentimiento otorgado carga gtag.js sin publicidad, con send_page_view=false y sin duplicar vistas SPA", () => {
-    setStoredAnalyticsConsent("granted");
-    expect(window.localStorage.getItem(GA4_CONSENT_STORAGE_KEY)).toBe("granted");
+  it("carga gtag.js automáticamente por defecto (y con consentimiento) sin publicidad, con send_page_view=false y sin duplicar vistas SPA", () => {
+    expect(getStoredAnalyticsConsent()).toBeNull();
 
     const ok = initGa4WithConsent({ forceHost: true });
     expect(ok).toBe(true);
@@ -96,7 +96,12 @@ describe("GA4 — Consentimiento opcional, sin PII, sin publicidad y sin vistas 
     );
     expect(script).not.toBeNull();
 
-    const calls = (window.dataLayer ?? []) as unknown[][];
+    const calls = (window.dataLayer ?? []) as ArrayLike<unknown>[];
+    expect(calls.length).toBeGreaterThan(0);
+    // Verificar que cada entrada en dataLayer sea un objeto Arguments real (requisito de gtag.js)
+    for (const entry of calls) {
+      expect(Object.prototype.toString.call(entry)).toBe("[object Arguments]");
+    }
     const configCall = calls.find((c) => c[0] === "config");
     expect(configCall).toBeDefined();
     expect(configCall?.[1]).toBe(GA4_DEFAULT_MEASUREMENT_ID);

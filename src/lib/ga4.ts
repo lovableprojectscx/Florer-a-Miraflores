@@ -149,11 +149,11 @@ export function setStoredAnalyticsConsent(state: AnalyticsConsentState): void {
 /**
  * Inicializa GA4 en modo estrictamente analítico (sin publicidad, sin señales de Google Ads,
  * sin personalización y con `send_page_view: false` para control SPA sin duplicados).
- * Solo carga el script externo `gtag.js` cuando el usuario ha otorgado consentimiento.
+ * Carga automáticamente salvo que el usuario haya rechazado cookies explícitamente ("denied").
  */
 export function initGa4WithConsent(options?: { forceHost?: boolean }): boolean {
   if (typeof window === "undefined" || typeof document === "undefined") return false;
-  if (getStoredAnalyticsConsent() !== "granted") return false;
+  if (getStoredAnalyticsConsent() === "denied") return false;
 
   const measurementId = getGa4MeasurementId();
   if (!measurementId) return false;
@@ -166,8 +166,11 @@ export function initGa4WithConsent(options?: { forceHost?: boolean }): boolean {
 
   window.dataLayer = window.dataLayer || [];
   if (typeof window.gtag !== "function") {
-    window.gtag = function gtag(...args: unknown[]) {
-      window.dataLayer?.push(args);
+    // gtag.js exige empujar el objeto `arguments` (no un Array de rest params),
+    // de lo contrario ignora silenciosamente los comandos en dataLayer.
+    window.gtag = function gtag() {
+      // eslint-disable-next-line prefer-rest-params
+      window.dataLayer?.push(arguments);
     };
   }
 
@@ -230,7 +233,7 @@ export function trackGa4PageView(
   options?: { title?: string; forceHost?: boolean },
 ): boolean {
   if (typeof window === "undefined") return false;
-  if (getStoredAnalyticsConsent() !== "granted") return false;
+  if (getStoredAnalyticsConsent() === "denied") return false;
   if (shouldExcludeRoute(pathname)) return false;
   if (!options?.forceHost && !isAllowedAnalyticsHost(window.location.hostname)) return false;
 
