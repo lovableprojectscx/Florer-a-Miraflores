@@ -79,7 +79,38 @@ const SECURITY_HEADERS: Record<string, string> = {
 };
 
 const BYPASS_PARAMS = new Set(["preview", "nocache", "v", "t", "fresh"]);
+const TRACKING_PARAMS_TO_STRIP = new Set([
+  "fbclid",
+  "gclid",
+  "gbraid",
+  "wbraid",
+  "msclkid",
+  "ttclid",
+  "mc_cid",
+  "mc_eid",
+  "igshid",
+]);
 const CANONICAL_HOST = "floreriamiraflores.com";
+
+/**
+ * Normaliza la URL para la clave del Edge Cache descartando parámetros de atribución
+ * publicitaria (`utm_*`, `fbclid`, `gclid`, etc.) que fragmentan la caché en campañas pagadas.
+ */
+export function buildNormalizedEdgeCacheUrl(url: URL): string {
+  const normalized = new URL(url.toString());
+  const keysToDelete: string[] = [];
+  for (const key of normalized.searchParams.keys()) {
+    const lower = key.toLowerCase();
+    if (lower.startsWith("utm_") || TRACKING_PARAMS_TO_STRIP.has(lower)) {
+      keysToDelete.push(key);
+    }
+  }
+  for (const key of keysToDelete) {
+    normalized.searchParams.delete(key);
+  }
+  normalized.searchParams.sort();
+  return normalized.toString();
+}
 
 type CfExecutionContext = {
   waitUntil?: (promise: Promise<unknown>) => void;
@@ -206,7 +237,9 @@ export default {
       }
 
       const edgeCache = isCacheablePublicRequest(request) ? getDefaultEdgeCache() : null;
-      const cacheKey = edgeCache ? new Request(url.toString(), { method: "GET" }) : null;
+      const cacheKey = edgeCache
+        ? new Request(buildNormalizedEdgeCacheUrl(url), { method: "GET" })
+        : null;
 
       if (edgeCache && cacheKey) {
         const cached = await edgeCache.match(cacheKey);

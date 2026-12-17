@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import ReactMarkdown from "react-markdown";
 import { ShoppingBag, Zap, Minus, Plus, MapPin, Share2, Check } from "lucide-react";
@@ -11,6 +11,7 @@ import { ProductGrid } from "@/components/ProductGrid";
 import { ResponsiveImage } from "@/components/ResponsiveImage";
 import { useCartStore } from "@/store/cart";
 import { getTagBadgeInfo } from "@/lib/tag-utils";
+import { trackGa4AddToCart, trackGa4ViewItem } from "@/lib/ga4";
 import { formatProductMarkdown, getProductoSlug } from "@/lib/utils";
 import fallbackImg from "@/assets/product-box-romantico.webp";
 import type { ProductoRow, CategoriaRow, TagRow, ConfigRow } from "@/types/database";
@@ -78,6 +79,15 @@ export function ProductDetailView({
   const fallbackClass = "bg-[#2C2420] text-white";
   const imagenes = product.imagenes ?? [];
 
+  useEffect(() => {
+    trackGa4ViewItem({
+      item_id: product.id,
+      item_name: product.nombre,
+      price: Number(product.precio),
+      item_category: subcat?.nombre ?? parentCat?.nombre,
+    });
+  }, [product.id, product.nombre, product.precio, subcat?.nombre, parentCat?.nombre]);
+
   const handleAgregar = () => {
     agregarItem({
       id: product.id,
@@ -85,6 +95,13 @@ export function ProductDetailView({
       precio: product.precio,
       imagen: imagenes[0] ?? "",
       cantidad,
+    });
+    trackGa4AddToCart({
+      item_id: product.id,
+      item_name: product.nombre,
+      price: Number(product.precio),
+      quantity: cantidad,
+      item_category: subcat?.nombre ?? parentCat?.nombre,
     });
     abrirCarrito();
   };
@@ -96,6 +113,13 @@ export function ProductDetailView({
       precio: product.precio,
       imagen: imagenes[0] ?? "",
       cantidad,
+    });
+    trackGa4AddToCart({
+      item_id: product.id,
+      item_name: product.nombre,
+      price: Number(product.precio),
+      quantity: cantidad,
+      item_category: subcat?.nombre ?? parentCat?.nombre,
     });
     navigate({ to: "/checkout" });
   };

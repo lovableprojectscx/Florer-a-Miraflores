@@ -15,6 +15,7 @@ import {
   resolveWhatsappPedidos,
   type WhatsappPedidoParams,
 } from "@/lib/whatsapp-pedido";
+import { trackGa4Purchase } from "@/lib/ga4";
 
 // ─── Search params schema ─────────────────────────────────────────────────────
 
@@ -64,22 +65,31 @@ function ConfirmacionPage() {
 
   useEffect(() => {
     const storageKey = `fm_last_order_${numero}`;
+    let parsed: StoredOrderResumen | null = null;
     try {
       const raw = sessionStorage.getItem(storageKey);
       if (raw) {
-        setPedidoResumen(JSON.parse(raw) as StoredOrderResumen);
+        parsed = JSON.parse(raw) as StoredOrderResumen;
+        setPedidoResumen(parsed);
       }
     } catch {
       // Silencioso si sessionStorage no está disponible
     }
-    return () => {
-      try {
-        sessionStorage.removeItem(storageKey);
-      } catch {
-        // Silencioso
-      }
-    };
-  }, [numero]);
+    if (parsed) {
+      trackGa4Purchase({
+        transactionId: numero,
+        value: Number(parsed.total) || 0,
+        shipping: Number(parsed.delivery) || 0,
+        paymentType: pagadoOnline ? "izipay" : "whatsapp",
+        items: parsed.items.map((item) => ({
+          item_id: item.id,
+          item_name: item.nombre,
+          price: Number(item.precio) || 0,
+          quantity: item.cantidad,
+        })),
+      });
+    }
+  }, [numero, pagadoOnline]);
 
   const email = emailQuery ?? pedidoResumen?.email ?? null;
 

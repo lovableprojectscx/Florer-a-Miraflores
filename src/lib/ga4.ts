@@ -18,7 +18,7 @@ const PRODUCTION_ANALYTICS_HOSTS = new Set([
   "www.floreriamiraflores.com",
 ]);
 
-/** Parámetros inocuos permitidos en URLs públicas de catálogo/filtros */
+/** Parámetros inocuos permitidos en URLs públicas de catálogo/filtros y atribución Paid Media */
 const SAFE_QUERY_PARAMS = new Set([
   "categoria",
   "ocasion",
@@ -28,6 +28,15 @@ const SAFE_QUERY_PARAMS = new Set([
   "tag",
   "pagina",
   "page",
+  "utm_source",
+  "utm_medium",
+  "utm_campaign",
+  "utm_term",
+  "utm_content",
+  "gclid",
+  "fbclid",
+  "gbraid",
+  "wbraid",
 ]);
 
 /** Patrones que nunca deben enviarse a analítica (PII, pedidos, WhatsApp) */
@@ -46,6 +55,15 @@ declare global {
 
 let ga4Initialized = false;
 let lastTrackedPagePath: string | null = null;
+const trackedPurchaseIds = new Set<string>();
+
+export interface Ga4EcommerceItem {
+  item_id: string;
+  item_name: string;
+  price: number;
+  quantity?: number;
+  item_category?: string;
+}
 
 export function getGa4MeasurementId(): string {
   const fromEnv = (import.meta.env.VITE_GA4_MEASUREMENT_ID as string | undefined)?.trim();
@@ -264,8 +282,115 @@ export function trackGa4PageView(
   return true;
 }
 
+function ensureGa4Ready(options?: { forceHost?: boolean }): boolean {
+  if (typeof window === "undefined") return false;
+  if (getStoredAnalyticsConsent() === "denied") return false;
+  if (shouldExcludeRoute(window.location.pathname)) return false;
+  if (!options?.forceHost && !isAllowedAnalyticsHost(window.location.hostname)) return false;
+  if (!ga4Initialized) {
+    const ok = initGa4WithConsent({ forceHost: options?.forceHost });
+    if (!ok) return false;
+  }
+  return typeof window.gtag === "function";
+}
+
+function normalizeItems(items: Ga4EcommerceItem[]) {
+  return items.map((item) => ({
+    item_id: item.item_id,
+    item_name: item.item_name.slice(0, 100),
+    price: Number(item.price) || 0,
+    quantity: item.quantity ?? 1,
+    ...(item.item_category ? { item_category: item.item_category.slice(0, 60) } : {}),
+  }));
+}
+
+export function trackGa4ViewItem(
+  item: Ga4EcommerceItem,
+  options?: { forceHost?: boolean },
+): boolean {
+  if (!ensureGa4Ready(options)) return false;
+  window.gtag?.("event", "view_item", {
+    currency: "PEN",
+    value: Number(item.price) || 0,
+    items: normalizeItems([item]),
+  });
+  return true;
+}
+
+export function trackGa4AddToCart(
+  item: Ga4EcommerceItem,
+  options?: { forceHost?: boolean },
+): boolean {
+  if (!ensureGa4Ready(options)) return false;
+  const qty = item.quantity ?? 1;
+  window.gtag?.("event", "add_to_cart", {
+    currency: "PEN",
+    value: Number(((Number(item.price) || 0) * qty).toFixed(2)),
+    items: normalizeItems([{ ...item, quantity: qty }]),
+  });
+  return true;
+}
+
+export function trackGa4BeginCheckout(
+  items: Ga4EcommerceItem[],
+  value: number,
+  options?: { forceHost?: boolean },
+): boolean {
+  if (!ensureGa4Ready(options)) return false;
+  window.gtag?.("event", "begin_checkout", {
+    currency: "PEN",
+    value: Number(value.toFixed(2)),
+    items: normalizeItems(items),
+  });
+  return true;
+}
+
+export function trackGa4Purchase(
+  params: {
+    transactionId: string;
+    value: number;
+    shipping?: number;
+    items: Ga4EcommerceItem[];
+    paymentType?: string;
+  },
+  options?: { forceHost?: boolean },
+): boolean {
+  if (!params.transactionId || trackedPurchaseIds.has(params.transactionId)) return false;
+  if (!ensureGa4Ready(options)) return false;
+  trackedPurchaseIds.add(params.transactionId);
+  window.gtag?.("event", "purchase", {
+    transaction_id: params.transactionId,
+    currency: "PEN",
+    value: Number(params.value.toFixed(2)),
+    shipping: Number((params.shipping ?? 0).toFixed(2)),
+    payment_type: params.paymentType ?? "whatsapp",
+    items: normalizeItems(params.items),
+  });
+  return true;
+}
+
+export function trackGa4WhatsappLead(
+  params: {
+    source: string;
+    value?: number;
+    items?: Ga4EcommerceItem[];
+  },
+  options?: { forceHost?: boolean },
+): boolean {
+  if (!ensureGa4Ready(options)) return false;
+  window.gtag?.("event", "generate_lead", {
+    currency: "PEN",
+    method: "whatsapp",
+    lead_source: params.source,
+    ...(typeof params.value === "number" ? { value: Number(params.value.toFixed(2)) } : {}),
+    ...(params.items && params.items.length > 0 ? { items: normalizeItems(params.items) } : {}),
+  });
+  return true;
+}
+
 /** Solo para tests unitarios */
 export function __resetGa4StateForTests(): void {
   ga4Initialized = false;
   lastTrackedPagePath = null;
+  trackedPurchaseIds.clear();
 }

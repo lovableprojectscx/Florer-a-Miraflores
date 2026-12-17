@@ -3,7 +3,7 @@ import type { ConfigRow } from "@/types/database";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 const FALLBACK_MESSAGES = [
-  "Pide hasta las 6 PM y recibelo el mismo dia!",
+  "¡Pide antes de las 5:00 p.m. y recíbelo el mismo día!",
   "Delivery en Miraflores, Surco, Barranco, Lince y San Isidro",
   "Consulta por WhatsApp +51 939 777 654",
 ];

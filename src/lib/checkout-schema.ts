@@ -68,8 +68,17 @@ export const checkoutSchema = z
     nombre: z.string().min(2, "Ingresa tu nombre completo"),
     telefono: z
       .string()
-      .min(9, "El teléfono debe tener al menos 9 dígitos")
-      .regex(/^\d+$/, "Solo números"),
+      .transform((val) => {
+        const trimmed = val.trim();
+        const withoutCountry = trimmed.replace(/^\+51[\s-]*/, "");
+        return withoutCountry.replace(/[\s()-]+/g, "");
+      })
+      .pipe(
+        z
+          .string()
+          .min(9, "El teléfono debe tener al menos 9 dígitos")
+          .regex(/^\d+$/, "Solo números"),
+      ),
     email: z.string().email("Ingresa un email válido"),
     distrito_id: z.string().min(1, "Selecciona un distrito"),
     direccion: z.string().min(5, "Ingresa tu dirección completa"),

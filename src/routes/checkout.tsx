@@ -7,11 +7,11 @@ import { X, CheckCircle2, ShoppingBag, ChevronDown, Clock, MessageCircle } from 
 import { AnnouncementBar } from "@/components/AnnouncementBar";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
-import { WhatsappFab } from "@/components/WhatsappFab";
 import { IzipayPaymentModal } from "@/components/IzipayPaymentModal";
 import { useCartStore } from "@/store/cart";
 import { getDistritos, getCategorias, getConfig, crearPedido } from "@/lib/queries";
 import { imagenUrl } from "@/lib/image-utils";
+import { trackGa4BeginCheckout, trackGa4WhatsappLead } from "@/lib/ga4";
 import {
   checkoutSchema,
   getFechaMinima,
@@ -73,6 +73,7 @@ function CheckoutPage() {
   }, [items.length, navigate, modalOpen, izipayModalOpen, numeroPedido]);
 
   const subtotal = total();
+  const [resumenAbiertoMovil, setResumenAbiertoMovil] = useState(false);
 
   // ── Form ──────────────────────────────────────────────────────────────────
   const {
@@ -84,7 +85,25 @@ function CheckoutPage() {
   } = useForm<CheckoutForm>({
     resolver: zodResolver(checkoutSchema),
     mode: "onBlur",
+    defaultValues: {
+      fecha_entrega: getFechaMinima(),
+    },
   });
+
+  useEffect(() => {
+    if (items.length === 0) return;
+    trackGa4BeginCheckout(
+      items.map((item) => ({
+        item_id: item.id,
+        item_name: item.nombre,
+        price: Number(item.precio) || 0,
+        quantity: item.cantidad,
+      })),
+      subtotal,
+    );
+    // Solo al entrar al checkout
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Actualiza delivery al cambiar distrito
   const watchDistritoId = watch("distrito_id");
@@ -104,7 +123,7 @@ function CheckoutPage() {
   const totalConDelivery = delivery !== null ? subtotal + delivery : null;
 
   const whatsappCarritoUrl = buildWhatsappCarritoUrl({
-    whatsapp: config?.whatsapp,
+    whatsapp: resolveWhatsappPedidos(config),
     items,
     subtotal,
     distritoNombre: distritoActual?.nombre ?? null,
@@ -248,7 +267,7 @@ function CheckoutPage() {
                     autoComplete="name"
                     placeholder="María García"
                     {...register("nombre")}
-                    className={`w-full h-12 px-4 bg-white border font-body text-sm text-[#2C2420] placeholder:text-[#8A7A6E]/60 outline-none transition-colors focus:border-[#2C2420] rounded-md shadow-xs ${
+                    className={`w-full h-12 px-4 bg-white border font-body text-base sm:text-sm text-[#2C2420] placeholder:text-[#8A7A6E]/60 outline-none transition-colors focus:border-[#2C2420] rounded-md shadow-xs ${
                       errors.nombre ? "border-red-400" : "border-[#E8DDD0]"
                     }`}
                   />
@@ -276,7 +295,7 @@ function CheckoutPage() {
                       autoComplete="tel"
                       placeholder="999 600 482"
                       {...register("telefono")}
-                      className={`flex-1 h-12 px-4 bg-white border font-body text-sm text-[#2C2420] placeholder:text-[#8A7A6E]/60 outline-none transition-colors focus:border-[#2C2420] rounded-r-md shadow-xs ${
+                      className={`flex-1 h-12 px-4 bg-white border font-body text-base sm:text-sm text-[#2C2420] placeholder:text-[#8A7A6E]/60 outline-none transition-colors focus:border-[#2C2420] rounded-r-md shadow-xs ${
                         errors.telefono ? "border-red-400" : "border-[#E8DDD0]"
                       }`}
                     />
@@ -299,7 +318,7 @@ function CheckoutPage() {
                     autoComplete="email"
                     placeholder="maria@correo.com"
                     {...register("email")}
-                    className={`w-full h-12 px-4 bg-white border font-body text-sm text-[#2C2420] placeholder:text-[#8A7A6E]/60 outline-none transition-colors focus:border-[#2C2420] rounded-md shadow-xs ${
+                    className={`w-full h-12 px-4 bg-white border font-body text-base sm:text-sm text-[#2C2420] placeholder:text-[#8A7A6E]/60 outline-none transition-colors focus:border-[#2C2420] rounded-md shadow-xs ${
                       errors.email ? "border-red-400" : "border-[#E8DDD0]"
                     }`}
                   />
@@ -365,7 +384,7 @@ function CheckoutPage() {
                     autoComplete="street-address"
                     placeholder="Av. Larco 1234, piso 3"
                     {...register("direccion")}
-                    className={`w-full h-12 px-4 bg-white border font-body text-sm text-[#2C2420] placeholder:text-[#8A7A6E]/60 outline-none transition-colors focus:border-[#2C2420] rounded-md shadow-xs ${
+                    className={`w-full h-12 px-4 bg-white border font-body text-base sm:text-sm text-[#2C2420] placeholder:text-[#8A7A6E]/60 outline-none transition-colors focus:border-[#2C2420] rounded-md shadow-xs ${
                       errors.direccion ? "border-red-400" : "border-[#E8DDD0]"
                     }`}
                   />
@@ -556,6 +575,18 @@ function CheckoutPage() {
               href={whatsappCarritoUrl}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() =>
+                trackGa4WhatsappLead({
+                  source: "checkout_whatsapp_btn",
+                  value: totalConDelivery ?? subtotal,
+                  items: items.map((item) => ({
+                    item_id: item.id,
+                    item_name: item.nombre,
+                    price: Number(item.precio) || 0,
+                    quantity: item.cantidad,
+                  })),
+                })
+              }
               className="w-full h-12 bg-[#25D366] hover:bg-[#1fba59] text-white text-[11px] tracking-widest uppercase font-body font-medium transition-colors duration-200 flex items-center justify-center gap-2 rounded-md shadow-xs"
             >
               <MessageCircle className="h-4 w-4" strokeWidth={1.75} />
@@ -576,72 +607,103 @@ function CheckoutPage() {
               Aparece ARRIBA en mobile (flex-col-reverse)
           ══════════════════════════════════════════ */}
           <aside className="w-full lg:w-[40%] lg:sticky lg:top-8">
-            <div className="bg-[#FAF8F5] border border-[#E8DDD0]/80 p-6 md:p-8 rounded-2xl shadow-xs">
-              <h2 className="font-display italic text-2xl text-[#2C2420] mb-6">Tu pedido</h2>
-
-              {/* Lista de items */}
-              <ul className="space-y-4 mb-6">
-                {items.map((item) => (
-                  <li key={item.id} className="flex items-center gap-4">
-                    <div className="w-14 h-14 flex-shrink-0 bg-white overflow-hidden rounded-lg border border-[#E8DDD0]/60">
-                      <img
-                        src={imagenUrl(item.imagen, 480)}
-                        alt={item.nombre}
-                        loading="lazy"
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-body text-sm font-medium text-[#2C2420] truncate">
-                        {item.nombre}
-                      </p>
-                      <p className="font-body text-xs text-[#8A7A6E]">Cantidad: {item.cantidad}</p>
-                    </div>
-                    <p className="font-body text-sm font-semibold text-[#2C2420] flex-shrink-0">
-                      S/ {(item.precio * item.cantidad).toFixed(2)}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-
-              {/* Líneas de totales */}
-              <div className="border-t border-[#E8DDD0] pt-4 space-y-3">
-                <div className="flex justify-between font-body text-sm text-[#8A7A6E]">
-                  <span>Subtotal</span>
-                  <span>S/ {subtotal.toFixed(2)}</span>
-                </div>
-                <div className="flex justify-between font-body text-sm text-[#8A7A6E]">
-                  <span>Delivery</span>
-                  <span>
-                    {delivery !== null ? (
-                      `S/ ${delivery.toFixed(2)}`
-                    ) : (
-                      <span className="italic text-xs">Selecciona un distrito</span>
-                    )}
-                  </span>
-                </div>
-                <div className="flex justify-between font-body text-base font-semibold text-[#2C2420] pt-2.5 border-t border-[#E8DDD0]">
-                  <span>Total</span>
-                  <span>
-                    {totalConDelivery !== null ? `S/ ${totalConDelivery.toFixed(2)} PEN` : "—"}
-                  </span>
-                </div>
-              </div>
-
-              {/* Editar carrito */}
-              <Link
-                to="/"
-                className="mt-6 block text-center font-body text-xs text-[#8A7A6E] hover:text-[#2C2420] transition-colors underline underline-offset-4"
+            <div className="bg-[#FAF8F5] border border-[#E8DDD0]/80 p-5 md:p-8 rounded-2xl shadow-xs">
+              <button
+                type="button"
+                onClick={() => setResumenAbiertoMovil((prev) => !prev)}
+                aria-expanded={resumenAbiertoMovil}
+                className="w-full flex items-center justify-between lg:hidden text-left cursor-pointer"
               >
-                ← Seguir comprando
-              </Link>
+                <div>
+                  <h2 className="font-display italic text-xl text-[#2C2420]">
+                    Tu pedido ({items.reduce((sum, i) => sum + i.cantidad, 0)})
+                  </h2>
+                  <p className="font-body text-xs text-[#5C4D42]">
+                    {resumenAbiertoMovil ? "Ocultar detalle" : "Ver detalle del pedido"}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="font-body text-sm font-semibold text-[#2C2420]">
+                    S/ {(totalConDelivery ?? subtotal).toFixed(2)}
+                  </span>
+                  <ChevronDown
+                    className={`h-4 w-4 text-[#5C4D42] transition-transform ${
+                      resumenAbiertoMovil ? "rotate-180" : ""
+                    }`}
+                  />
+                </div>
+              </button>
+
+              <h2 className="hidden lg:block font-display italic text-2xl text-[#2C2420] mb-6">
+                Tu pedido
+              </h2>
+
+              <div className={`${resumenAbiertoMovil ? "block mt-5" : "hidden"} lg:block`}>
+                {/* Lista de items */}
+                <ul className="space-y-4 mb-6">
+                  {items.map((item) => (
+                    <li key={item.id} className="flex items-center gap-4">
+                      <div className="w-14 h-14 flex-shrink-0 bg-white overflow-hidden rounded-lg border border-[#E8DDD0]/60">
+                        <img
+                          src={imagenUrl(item.imagen, 480)}
+                          alt={item.nombre}
+                          loading="lazy"
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-body text-sm font-medium text-[#2C2420] truncate">
+                          {item.nombre}
+                        </p>
+                        <p className="font-body text-xs text-[#8A7A6E]">
+                          Cantidad: {item.cantidad}
+                        </p>
+                      </div>
+                      <p className="font-body text-sm font-semibold text-[#2C2420] flex-shrink-0">
+                        S/ {(item.precio * item.cantidad).toFixed(2)}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+
+                {/* Líneas de totales */}
+                <div className="border-t border-[#E8DDD0] pt-4 space-y-3">
+                  <div className="flex justify-between font-body text-sm text-[#8A7A6E]">
+                    <span>Subtotal</span>
+                    <span>S/ {subtotal.toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between font-body text-sm text-[#8A7A6E]">
+                    <span>Delivery</span>
+                    <span>
+                      {delivery !== null ? (
+                        `S/ ${delivery.toFixed(2)}`
+                      ) : (
+                        <span className="italic text-xs">Selecciona un distrito</span>
+                      )}
+                    </span>
+                  </div>
+                  <div className="flex justify-between font-body text-base font-semibold text-[#2C2420] pt-2.5 border-t border-[#E8DDD0]">
+                    <span>Total</span>
+                    <span>
+                      {totalConDelivery !== null ? `S/ ${totalConDelivery.toFixed(2)} PEN` : "—"}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Editar carrito */}
+                <Link
+                  to="/"
+                  className="mt-6 block text-center font-body text-xs text-[#8A7A6E] hover:text-[#2C2420] transition-colors underline underline-offset-4"
+                >
+                  ← Seguir comprando
+                </Link>
+              </div>
             </div>
           </aside>
         </div>
       </main>
 
       <Footer config={config} />
-      <WhatsappFab config={config} />
 
       {/* ══════════════════════════════════════════
           MODAL — pedido registrado
