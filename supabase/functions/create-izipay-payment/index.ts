@@ -92,6 +92,13 @@ Deno.serve(async (req: Request) => {
     if (pedido.estado === "cancelado") {
       return jsonResponse({ error: "Este pedido fue cancelado." }, 400, cors);
     }
+    if (pedido.estado !== "pendiente") {
+      return jsonResponse(
+        { error: "Este pedido ya está en proceso y no admite nuevos cobros." },
+        409,
+        cors,
+      );
+    }
 
     const totalNum = Number(pedido.total);
     if (!Number.isFinite(totalNum) || totalNum <= 0) {

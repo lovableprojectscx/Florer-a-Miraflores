@@ -32,7 +32,7 @@ import {
 export const Route = createFileRoute("/")({
   staleTime: 30_000, // 30 segundos en cliente para navegar fluido pero reflejar cambios rápidos
   loader: async ({ location }) => {
-    if (location.searchStr?.includes("fresh=1")) {
+    if (typeof window !== "undefined" && location.searchStr?.includes("fresh=1")) {
       clearQueryCache();
     }
     // Fetch paralelo — todos los datos del home en una sola ronda

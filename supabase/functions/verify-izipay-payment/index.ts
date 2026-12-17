@@ -104,7 +104,7 @@ Deno.serve(async (req: Request) => {
         orderTotalAmount?: number;
         orderCurrency?: string;
       };
-      transactions?: Array<{ uuid?: string }>;
+      transactions?: Array<{ uuid?: string; status?: string }>;
     };
     try {
       answer = JSON.parse(rawClientAnswer);
@@ -116,7 +116,8 @@ Deno.serve(async (req: Request) => {
     const orderStatus = answer.orderStatus ?? "";
     const amountCents = answer.orderDetails?.orderTotalAmount;
     const currency = answer.orderDetails?.orderCurrency;
-    const transactionUuid = answer.transactions?.[0]?.uuid ?? null;
+    const paidTx = answer.transactions?.find((t) => t.status === "PAID");
+    const transactionUuid = paidTx?.uuid ?? answer.transactions?.at(-1)?.uuid ?? null;
 
     if (!/^FM-\d{6}$/.test(orderId)) {
       return jsonResponse({ error: "Número de pedido inválido en la respuesta." }, 400, cors);
@@ -189,25 +190,28 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    const { error: updateErr } = await supabase
+    const { data: updatedRows, error: updateErr } = await supabase
       .from("pedidos")
       .update({
         estado: "pagado",
         izi_transaction_id: transactionUuid,
       })
       .eq("id", pedido.id)
-      .eq("estado", "pendiente");
+      .eq("estado", "pendiente")
+      .select("id");
 
     if (updateErr) {
       console.error("[verify-izipay-payment] Error actualizando pedido:", updateErr.message);
       return jsonResponse({ error: "No se pudo registrar el estado pagado." }, 500, cors);
     }
 
+    const alreadyPaid = !updatedRows || updatedRows.length === 0;
+
     return jsonResponse(
       {
         ok: true,
         paid: true,
-        alreadyPaid: false,
+        alreadyPaid,
         orderId,
         transactionUuid,
       },

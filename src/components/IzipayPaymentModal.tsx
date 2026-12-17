@@ -178,38 +178,44 @@ export function IzipayPaymentModal({
         "kr-language": "es-PE",
       });
 
-      await KR.onError((ev) => {
-        const msg = mapIzipayErrorToSpanish(
-          ev?.errorCode,
-          ev?.detailedErrorMessage ?? ev?.errorMessage,
-        );
-        setErrorMessage(msg);
-      });
+      // Evita acumular listeners duplicados en window.KR tras reintentos o StrictMode
+      const krAny = KR as unknown as { __fmListenersAttached?: boolean };
+      if (!krAny.__fmListenersAttached) {
+        krAny.__fmListenersAttached = true;
 
-      await KR.onSubmit(async (paymentData) => {
-        setStatus("verifying");
-        setErrorMessage(null);
-        try {
-          const verified = await verifyIzipayClientPayment(
-            paymentData.rawClientAnswer,
-            paymentData.hash,
+        await KR.onError((ev) => {
+          const msg = mapIzipayErrorToSpanish(
+            ev?.errorCode,
+            ev?.detailedErrorMessage ?? ev?.errorMessage,
           );
-          if (verified.paid) {
-            onPaidRef.current(verified.transactionUuid);
-          } else {
+          setErrorMessage(msg);
+        });
+
+        await KR.onSubmit(async (paymentData) => {
+          setStatus("verifying");
+          setErrorMessage(null);
+          try {
+            const verified = await verifyIzipayClientPayment(
+              paymentData.rawClientAnswer,
+              paymentData.hash,
+            );
+            if (verified.paid) {
+              onPaidRef.current(verified.transactionUuid);
+            } else {
+              setStatus("error");
+              setErrorMessage(verified.message || mapIzipayErrorToSpanish("REFUSED"));
+            }
+          } catch (verifyErr) {
             setStatus("error");
-            setErrorMessage(verified.message || mapIzipayErrorToSpanish("REFUSED"));
+            setErrorMessage(
+              verifyErr instanceof Error
+                ? verifyErr.message
+                : mapIzipayErrorToSpanish("NETWORK_ERROR"),
+            );
           }
-        } catch (verifyErr) {
-          setStatus("error");
-          setErrorMessage(
-            verifyErr instanceof Error
-              ? verifyErr.message
-              : mapIzipayErrorToSpanish("NETWORK_ERROR"),
-          );
-        }
-        return false; // Evita recarga completa del navegador
-      });
+          return false; // Evita recarga completa del navegador
+        });
+      }
 
       if (containerRef.current) {
         const embeddedDiv = document.createElement("div");

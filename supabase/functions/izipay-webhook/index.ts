@@ -92,7 +92,7 @@ Deno.serve(async (req: Request) => {
         orderTotalAmount?: number;
         orderCurrency?: string;
       };
-      transactions?: Array<{ uuid?: string }>;
+      transactions?: Array<{ uuid?: string; status?: string }>;
     };
     try {
       answer = JSON.parse(krAnswer);
@@ -104,7 +104,8 @@ Deno.serve(async (req: Request) => {
     const orderStatus = answer.orderStatus ?? "";
     const amountCents = answer.orderDetails?.orderTotalAmount;
     const currency = answer.orderDetails?.orderCurrency;
-    const transactionUuid = answer.transactions?.[0]?.uuid ?? null;
+    const paidTx = answer.transactions?.find((t) => t.status === "PAID");
+    const transactionUuid = paidTx?.uuid ?? answer.transactions?.at(-1)?.uuid ?? null;
 
     if (!/^FM-\d{6}$/.test(orderId)) {
       console.warn("[izipay-webhook] orderId fuera de formato FM-XXXXXX:", orderId);
@@ -157,18 +158,26 @@ Deno.serve(async (req: Request) => {
       return new Response("OK - order cancelled", { status: 200 });
     }
 
-    const { error: updateErr } = await supabase
+    const { data: updatedRows, error: updateErr } = await supabase
       .from("pedidos")
       .update({
         estado: "pagado",
         izi_transaction_id: transactionUuid,
       })
       .eq("id", pedido.id)
-      .eq("estado", "pendiente");
+      .eq("estado", "pendiente")
+      .select("id");
 
     if (updateErr) {
       console.error("[izipay-webhook] Error actualizando pedido:", updateErr.message);
       return new Response("Database update failed", { status: 500 });
+    }
+
+    if (!updatedRows || updatedRows.length === 0) {
+      console.info("[izipay-webhook] Pedido ya transicionado concurrentemente:", {
+        orderId,
+        transactionUuid,
+      });
     }
 
     return new Response("OK", { status: 200 });

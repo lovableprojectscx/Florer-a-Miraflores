@@ -23,7 +23,7 @@ export const Route = createFileRoute("/catalogo")({
   }),
   staleTime: 30_000, // 30 segundos de frescura en cliente
   loader: async ({ location }) => {
-    if (location.searchStr?.includes("fresh=1")) {
+    if (typeof window !== "undefined" && location.searchStr?.includes("fresh=1")) {
       clearQueryCache();
     }
     const [productos, categorias, config] = await Promise.all([
@@ -46,10 +46,31 @@ export const Route = createFileRoute("/catalogo")({
       ],
     };
   },
-  errorComponent: ({ error }) => (
-    <div className="min-h-screen flex flex-col items-center justify-center p-8 text-center">
-      <h1 className="font-display text-3xl mb-2 text-[#2C2420]">Algo salió mal</h1>
-      <p className="text-[#8A7A6E]">{error instanceof Error ? error.message : String(error)}</p>
+  errorComponent: ({ reset }) => (
+    <div className="min-h-screen bg-[#FDFAF6] flex flex-col items-center justify-center p-8 text-center">
+      <h1 className="font-display text-3xl mb-2 text-[#2C2420]">
+        No pudimos cargar el catálogo en este momento
+      </h1>
+      <p className="font-body text-sm text-[#5C4D42] max-w-md mb-6">
+        Ocurrió un inconveniente temporal de conexión. Puedes reintentar o escribirnos por WhatsApp.
+      </p>
+      <div className="flex flex-wrap justify-center gap-3">
+        <button
+          type="button"
+          onClick={() => reset()}
+          className="px-6 py-2.5 bg-[#2C2420] text-white text-xs uppercase tracking-widest font-body rounded-md hover:bg-[#1A1513] transition-colors cursor-pointer"
+        >
+          Reintentar
+        </button>
+        <a
+          href="https://wa.me/51939777654"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="px-6 py-2.5 border border-[#2C2420]/25 bg-white text-[#2C2420] text-xs uppercase tracking-widest font-body rounded-md hover:bg-[#F5EFE6] transition-colors"
+        >
+          Escribir por WhatsApp
+        </a>
+      </div>
     </div>
   ),
   component: CatalogoPage,

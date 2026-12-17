@@ -52,6 +52,8 @@ interface CacheEntry<T> {
 }
 
 const memoryCache = new Map<string, CacheEntry<unknown>>();
+const inFlightQueries = new Map<string, Promise<unknown>>();
+const MAX_CACHE_ENTRIES = 500;
 const DEFAULT_TTL_MS = 60 * 1000; // 60 segundos de vida en memoria por defecto
 const STATIC_TTL_MS = 5 * 60 * 1000; // 5 minutos en navegador para tablas maestras
 const CATALOG_TTL_MS = 3 * 60 * 1000; // 3 minutos en navegador para listados de catálogo
@@ -97,6 +99,7 @@ export async function fetchAllRows<T>(buildQuery: () => RangeableQuery<T>): Prom
 export function clearQueryCache(prefixOrKey?: string): void {
   if (!prefixOrKey) {
     memoryCache.clear();
+    inFlightQueries.clear();
     return;
   }
   for (const key of memoryCache.keys()) {
@@ -152,11 +155,36 @@ async function withMemoryCache<T>(
   const now = Date.now();
   const cached = memoryCache.get(key) as CacheEntry<T> | undefined;
   if (cached && now - cached.timestamp < effectiveTtl) {
+    // Refresca orden LRU
+    memoryCache.delete(key);
+    memoryCache.set(key, cached);
     return cached.data;
   }
-  const fresh = await fetcher();
-  memoryCache.set(key, { data: fresh, timestamp: now });
-  return fresh;
+
+  // Deduplicación in-flight (anti-stampede bajo picos de tráfico concurrente)
+  const pending = inFlightQueries.get(key) as Promise<T> | undefined;
+  if (pending) {
+    return pending;
+  }
+
+  const promise = fetcher()
+    .then((fresh) => {
+      // No cachear null para evitar agotar memoria del Worker con slugs 404 aleatorios
+      if (fresh !== null && fresh !== undefined) {
+        if (memoryCache.size >= MAX_CACHE_ENTRIES) {
+          const oldestKey = memoryCache.keys().next().value;
+          if (oldestKey !== undefined) memoryCache.delete(oldestKey);
+        }
+        memoryCache.set(key, { data: fresh, timestamp: Date.now() });
+      }
+      return fresh;
+    })
+    .finally(() => {
+      inFlightQueries.delete(key);
+    });
+
+  inFlightQueries.set(key, promise);
+  return promise;
 }
 
 // ─── Categorías ───────────────────────────────────────────────────────────────
