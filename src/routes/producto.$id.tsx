@@ -188,6 +188,10 @@ function ProductPage() {
         : undefined,
     description: stripMarkdown(product.descripcion) || product.nombre,
     sku: product.id,
+    brand: {
+      "@type": "Brand",
+      name: "Florería Miraflores",
+    },
     category: subcat?.nombre ?? "Flores y Regalos",
     offers: {
       "@type": "Offer",
@@ -203,6 +207,8 @@ function ProductPage() {
       hasMerchantReturnPolicy: {
         "@type": "MerchantReturnPolicy",
         applicableCountry: "PE",
+        returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
+        merchantReturnDays: 1,
         merchantReturnLink: "https://floreriamiraflores.com/cambios-y-devoluciones",
       },
     },

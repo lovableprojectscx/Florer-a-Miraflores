@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { Search, ShoppingBag, Menu, X, ChevronDown } from "lucide-react";
 import { useCartStore } from "@/store/cart";
 import type { CategoriaRow, ConfigRow } from "@/types/database";
@@ -19,6 +19,7 @@ function WhatsappIcon({ className = "h-5 w-5" }: { className?: string }) {
 }
 
 export function Header({ categorias, config }: Props) {
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -45,7 +46,7 @@ export function Header({ categorias, config }: Props) {
     const trimmed = searchQuery.trim();
     if (!trimmed) return;
     setSearchOpen(false);
-    window.location.href = `/catalogo?q=${encodeURIComponent(trimmed)}`;
+    void navigate({ to: "/catalogo", search: { q: trimmed } });
   };
 
   return (
@@ -62,17 +63,23 @@ export function Header({ categorias, config }: Props) {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               autoFocus
-              className="flex-1 bg-transparent border-none outline-none font-body text-sm lg:text-base text-[#2C2420] placeholder-[#8A7A6E]/70 py-1"
+              className="flex-1 bg-transparent border-none outline-none font-body text-base text-[#2C2420] placeholder-[#8A7A6E]/70 py-1"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
-                className="text-[#8A7A6E] hover:text-[#2C2420] text-xs font-body uppercase tracking-wider"
+                className="text-[#5C4D42] hover:text-[#2C2420] text-xs font-body uppercase tracking-wider cursor-pointer"
               >
                 Limpiar
               </button>
             )}
+            <button
+              type="submit"
+              className="px-3.5 py-2 bg-[#2C2420] text-white text-[11px] tracking-widest uppercase font-body font-medium rounded-md hover:bg-[#1A1513] transition-colors cursor-pointer shrink-0"
+            >
+              Buscar
+            </button>
             <button
               type="button"
               onClick={() => setSearchOpen(false)}

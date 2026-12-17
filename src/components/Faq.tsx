@@ -4,6 +4,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
+import { safeJsonLd } from "@/lib/utils";
 
 interface StaticFaq {
   id: string;
@@ -51,8 +52,25 @@ const FAQS_PREDETERMINADAS: StaticFaq[] = [
 ];
 
 export function Faq() {
+  const faqSchema = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: FAQS_PREDETERMINADAS.map((item) => ({
+      "@type": "Question",
+      name: item.pregunta,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: item.respuesta,
+      },
+    })),
+  };
+
   return (
     <section id="faq" className="px-5 md:px-12 lg:px-16 py-16 md:py-24 bg-[#FAF8F5]/50">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(faqSchema) }}
+      />
       <div className="max-w-[1536px] mx-auto">
         <div className="grid lg:grid-cols-12 gap-10 lg:gap-16 items-start">
           <div className="lg:col-span-5">

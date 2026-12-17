@@ -20,6 +20,7 @@ function getLimaDateParts(baseDate: Date = new Date()) {
     month: "2-digit",
     day: "2-digit",
     hour: "2-digit",
+    minute: "2-digit",
     hourCycle: "h23",
   }).formatToParts(baseDate);
 
@@ -28,9 +29,32 @@ function getLimaDateParts(baseDate: Date = new Date()) {
   const month = getPart("month");
   const day = getPart("day");
   const hour = getPart("hour");
+  const minute = getPart("minute");
   const todayIso = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 
-  return { year, month, day, hour, todayIso };
+  return { year, month, day, hour, minute, todayIso };
+}
+
+/**
+ * Calcula cuánto falta en hora Lima (`America/Lima`) para el corte de entrega mismo día (5:00 p.m.).
+ */
+export function getCountdownCorteLima(baseDate: Date = new Date()): {
+  aplicaHoy: boolean;
+  horas: number;
+  minutos: number;
+} {
+  const { hour, minute } = getLimaDateParts(baseDate);
+  const minutosActuales = hour * 60 + minute;
+  const minutosCorte = CORTE_ENTREGA_MISMO_DIA_HORA * 60;
+  if (minutosActuales >= minutosCorte) {
+    return { aplicaHoy: false, horas: 0, minutos: 0 };
+  }
+  const restantes = minutosCorte - minutosActuales;
+  return {
+    aplicaHoy: true,
+    horas: Math.floor(restantes / 60),
+    minutos: restantes % 60,
+  };
 }
 
 export function getFechaMinima(baseDate: Date = new Date()): string {

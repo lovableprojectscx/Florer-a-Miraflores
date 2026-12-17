@@ -5,7 +5,11 @@ import { useCartStore } from "@/store/cart";
 import { getConfig } from "@/lib/queries";
 import { imagenUrl } from "@/lib/image-utils";
 import { isIzipayEnabled } from "@/lib/izipay";
-import { TEMPORAL_WHATSAPP_CHECKOUT, buildWhatsappCarritoUrl } from "@/lib/whatsapp-pedido";
+import {
+  TEMPORAL_WHATSAPP_CHECKOUT,
+  buildWhatsappCarritoUrl,
+  resolveWhatsappPedidos,
+} from "@/lib/whatsapp-pedido";
 
 export function CartDrawer() {
   const { items, isOpen, cerrarCarrito, quitarItem, actualizarCantidad, total } = useCartStore();
@@ -13,10 +17,19 @@ export function CartDrawer() {
   const modoWhatsappTemporal = TEMPORAL_WHATSAPP_CHECKOUT && !isIzipayEnabled();
 
   useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") cerrarCarrito();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, cerrarCarrito]);
+
+  useEffect(() => {
     if (!isOpen || !modoWhatsappTemporal) return;
     getConfig()
       .then((cfg) => {
-        if (cfg?.whatsapp) setWhatsappNum(cfg.whatsapp);
+        setWhatsappNum(resolveWhatsappPedidos(cfg));
       })
       .catch(() => {});
   }, [isOpen, modoWhatsappTemporal]);
@@ -110,7 +123,7 @@ export function CartDrawer() {
                       {item.nombre}
                     </p>
                     <p className="font-body font-semibold text-xs sm:text-sm text-[#2C2420] mt-0.5">
-                      S/. {item.precio.toFixed(2)}{" "}
+                      S/ {item.precio.toFixed(2)}{" "}
                       <span className="text-[10px] font-normal text-[#8A7A6E]">PEN</span>
                     </p>
 
@@ -119,19 +132,19 @@ export function CartDrawer() {
                       <button
                         onClick={() => actualizarCantidad(item.id, item.cantidad - 1)}
                         aria-label="Reducir cantidad"
-                        className="w-7 h-7 flex items-center justify-center border border-[#E8DDD0] text-[#2C2420] hover:bg-[#FAF8F5] transition-colors rounded-md cursor-pointer"
+                        className="w-9 h-9 flex items-center justify-center border border-[#E8DDD0] text-[#2C2420] hover:bg-[#FAF8F5] transition-colors rounded-md cursor-pointer"
                       >
-                        <Minus className="h-3 w-3" strokeWidth={1.5} />
+                        <Minus className="h-3.5 w-3.5" strokeWidth={1.5} />
                       </button>
-                      <span className="font-body text-xs font-medium w-5 text-center text-[#2C2420]">
+                      <span className="font-body text-sm font-medium w-6 text-center text-[#2C2420]">
                         {item.cantidad}
                       </span>
                       <button
                         onClick={() => actualizarCantidad(item.id, item.cantidad + 1)}
                         aria-label="Aumentar cantidad"
-                        className="w-7 h-7 flex items-center justify-center border border-[#E8DDD0] text-[#2C2420] hover:bg-[#FAF8F5] transition-colors rounded-md cursor-pointer"
+                        className="w-9 h-9 flex items-center justify-center border border-[#E8DDD0] text-[#2C2420] hover:bg-[#FAF8F5] transition-colors rounded-md cursor-pointer"
                       >
-                        <Plus className="h-3 w-3" strokeWidth={1.5} />
+                        <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
                       </button>
                     </div>
                   </div>
@@ -141,12 +154,12 @@ export function CartDrawer() {
                     <button
                       onClick={() => quitarItem(item.id)}
                       aria-label={`Eliminar ${item.nombre}`}
-                      className="p-1 text-[#8A7A6E] hover:text-red-500 transition-colors cursor-pointer"
+                      className="p-2 text-[#5C4D42] hover:text-red-500 transition-colors cursor-pointer"
                     >
                       <Trash2 className="h-4 w-4" strokeWidth={1.25} />
                     </button>
                     <p className="font-body font-semibold text-xs sm:text-sm text-[#2C2420]">
-                      S/. {(item.precio * item.cantidad).toFixed(2)}
+                      S/ {(item.precio * item.cantidad).toFixed(2)}
                     </p>
                   </div>
                 </li>

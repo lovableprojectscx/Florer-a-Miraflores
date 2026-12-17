@@ -476,17 +476,19 @@ function CheckoutPage() {
                   </div>
                 </div>
 
-                {/* Notas adicionales (opcional) */}
+                {/* Mensaje para tarjeta dedicatoria gratis / indicaciones */}
                 <div>
                   <label htmlFor="notas" className="block font-body text-sm text-[#2C2420] mb-1.5">
-                    Notas adicionales <span className="text-[#8A7A6E] font-light">(opcional)</span>
+                    Mensaje para la tarjeta dedicatoria{" "}
+                    <span className="text-[#4E7A43] font-medium">(gratis)</span>{" "}
+                    <span className="text-[#8A7A6E] font-light">o indicaciones</span>
                   </label>
                   <textarea
                     id="notas"
                     rows={3}
-                    placeholder="Indicaciones especiales, dedicatoria, color preferido…"
+                    placeholder="Escribe el mensaje para la tarjeta (ej. ¡Feliz aniversario, te amo!) o indicaciones de entrega…"
                     {...register("notas")}
-                    className="w-full px-4 py-3 bg-white border border-[#E8DDD0] font-body text-sm text-[#2C2420] placeholder:text-[#8A7A6E]/60 outline-none transition-colors focus:border-[#2C2420] resize-none rounded-md shadow-xs"
+                    className="w-full px-4 py-3 bg-white border border-[#E8DDD0] font-body text-base sm:text-sm text-[#2C2420] placeholder:text-[#8A7A6E]/60 outline-none transition-colors focus:border-[#2C2420] resize-none rounded-md shadow-xs"
                   />
                 </div>
               </div>

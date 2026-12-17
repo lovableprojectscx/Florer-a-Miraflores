@@ -8,6 +8,7 @@ afterEach(() => {
 });
 
 vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => vi.fn(),
   Link: ({
     children,
     className,

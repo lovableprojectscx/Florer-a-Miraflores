@@ -175,7 +175,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           rel: "stylesheet",
           href: appCss,
         },
-        ...(!isPrivateRoute
+        ...(!isPrivateRoute && !cleanPath.startsWith("/producto/")
           ? [
               {
                 rel: "canonical",

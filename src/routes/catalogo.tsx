@@ -214,13 +214,25 @@ function CatalogoPage() {
                 : "No encontramos productos con esos filtros. Prueba con otra combinación o escríbenos para una pieza personalizada."}
             </p>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-              {queryParam && (
+              {queryParam ? (
                 <Link
                   to="/catalogo"
                   className="inline-block h-12 px-8 border border-[#2C2420] text-[#2C2420] text-[11px] tracking-widest uppercase font-body font-medium leading-[3rem] hover:bg-[#2C2420] hover:text-white transition-colors"
                 >
                   Ver todo el catálogo
                 </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCatFiltro("todas");
+                    setOcasionFiltro("todas");
+                    setSubFiltro("todas");
+                  }}
+                  className="inline-block h-12 px-8 border border-[#2C2420] text-[#2C2420] text-[11px] tracking-widest uppercase font-body font-medium hover:bg-[#2C2420] hover:text-white transition-colors cursor-pointer"
+                >
+                  Limpiar filtros
+                </button>
               )}
               <a
                 href={`https://wa.me/${(config?.whatsapp ?? "+51 939 777 654").replace(/\D/g, "")}`}

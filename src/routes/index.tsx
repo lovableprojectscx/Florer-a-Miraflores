@@ -175,6 +175,10 @@ function HomePage() {
     TAGS_POST_COLECCIONES.has(s.tag.clave),
   );
 
+  const sameAs = [config?.instagram_url, config?.facebook_url, config?.tiktok_url].filter(
+    (u): u is string => Boolean(u && u.trim()),
+  );
+
   const floristSchema = {
     "@context": "https://schema.org",
     "@type": "Florist",
@@ -182,7 +186,19 @@ function HomePage() {
     image: "https://floreriamiraflores.com/Logo.webp",
     telephone: "+51939777654",
     url: "https://floreriamiraflores.com",
-    priceRange: "S/.",
+    priceRange: "S/",
+    ...(sameAs.length > 0 ? { sameAs } : {}),
+    ...(config?.google_rating && config?.google_reviews_count
+      ? {
+          aggregateRating: {
+            "@type": "AggregateRating",
+            ratingValue: Number(config.google_rating).toFixed(1),
+            reviewCount: Number(config.google_reviews_count),
+            bestRating: "5",
+            worstRating: "1",
+          },
+        }
+      : {}),
     address: {
       "@type": "PostalAddress",
       addressLocality: "Miraflores",

@@ -217,6 +217,8 @@ describe("Ficha de Producto (ProductDetailView) — Análisis y Calidad de Propo
     const botonesAgregar = screen.getAllByRole("button", { name: /agregar al carrito/i });
     expect(botonesAgregar.length).toBeGreaterThanOrEqual(1);
     expect(botonesAgregar[0]).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /comprar ahora/i })).toBeInTheDocument();
+    const botonesComprar = screen.getAllByRole("button", { name: /comprar ahora/i });
+    expect(botonesComprar.length).toBeGreaterThanOrEqual(1);
+    expect(botonesComprar[0]).toBeInTheDocument();
   });
 });

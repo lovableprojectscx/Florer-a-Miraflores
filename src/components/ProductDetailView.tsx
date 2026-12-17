@@ -1,7 +1,18 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import ReactMarkdown from "react-markdown";
-import { ShoppingBag, Zap, Minus, Plus, MapPin, Share2, Check } from "lucide-react";
+import {
+  ShoppingBag,
+  Zap,
+  Minus,
+  Plus,
+  MapPin,
+  Share2,
+  Check,
+  Clock,
+  ShieldCheck,
+  Star,
+} from "lucide-react";
 import { toast } from "sonner";
 import { AnnouncementBar } from "@/components/AnnouncementBar";
 import { Header } from "@/components/Header";
@@ -12,6 +23,7 @@ import { ResponsiveImage } from "@/components/ResponsiveImage";
 import { useCartStore } from "@/store/cart";
 import { getTagBadgeInfo } from "@/lib/tag-utils";
 import { trackGa4AddToCart, trackGa4ViewItem } from "@/lib/ga4";
+import { getCountdownCorteLima } from "@/lib/checkout-schema";
 import { formatProductMarkdown, getProductoSlug } from "@/lib/utils";
 import fallbackImg from "@/assets/product-box-romantico.webp";
 import type { ProductoRow, CategoriaRow, TagRow, ConfigRow } from "@/types/database";
@@ -78,6 +90,19 @@ export function ProductDetailView({
   const color = badgeInfo?.color ?? null;
   const fallbackClass = "bg-[#2C2420] text-white";
   const imagenes = product.imagenes ?? [];
+
+  const [corteLima, setCorteLima] = useState<{
+    aplicaHoy: boolean;
+    horas: number;
+    minutos: number;
+  } | null>(null);
+
+  useEffect(() => {
+    const actualizar = () => setCorteLima(getCountdownCorteLima());
+    actualizar();
+    const interval = setInterval(actualizar, 60_000);
+    return () => clearInterval(interval);
+  }, []);
 
   useEffect(() => {
     trackGa4ViewItem({
@@ -302,8 +327,32 @@ export function ProductDetailView({
               </div>
             </div>
 
+            {/* Urgencia real: corte 5:00 p.m. hora Lima */}
+            {corteLima && (
+              <div className="mt-6 flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg bg-[#FAF8F5] border border-[#C4956A]/40">
+                <Clock className="h-4 w-4 text-[#A34E55] shrink-0" strokeWidth={1.75} />
+                <p className="font-body text-xs text-[#2C2420]">
+                  {corteLima.aplicaHoy ? (
+                    <>
+                      Pide en las próximas{" "}
+                      <strong>
+                        {corteLima.horas > 0 ? `${corteLima.horas}h ` : ""}
+                        {corteLima.minutos}m
+                      </strong>{" "}
+                      y recíbelo <strong>HOY</strong> en Lima (corte 5:00 p.m.).
+                    </>
+                  ) : (
+                    <>
+                      Pedidos recibidos ahora se entregan desde <strong>mañana 9:00 a.m.</strong> en
+                      Lima.
+                    </>
+                  )}
+                </p>
+              </div>
+            )}
+
             {/* Botones de acción */}
-            <div className="mt-8 flex flex-col gap-3">
+            <div className="mt-5 flex flex-col gap-3">
               <button
                 onClick={handleAgregar}
                 className="flex items-center justify-center gap-2 w-full h-14 bg-[#2C2420] hover:bg-[#1A1A1A] text-white text-[11px] sm:text-xs tracking-widest uppercase font-body font-medium rounded-md shadow-sm transition-all duration-300 cursor-pointer"
@@ -338,6 +387,33 @@ export function ProductDetailView({
                     </>
                   )}
                 </button>
+              </div>
+            </div>
+
+            {/* Bloque de confianza, reseñas y métodos de pago */}
+            <div className="mt-5 p-4 bg-white border border-[#E8DDD0]/80 rounded-xl space-y-2.5">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-body text-[#2C2420]">
+                {config?.google_rating && (
+                  <span className="inline-flex items-center gap-1 font-medium">
+                    <Star className="h-3.5 w-3.5 fill-[#C4956A] text-[#C4956A]" />
+                    {Number(config.google_rating).toFixed(1)} en Google
+                    {config.google_reviews_count ? ` (${config.google_reviews_count} reseñas)` : ""}
+                  </span>
+                )}
+                <span className="inline-flex items-center gap-1 text-[#5C4D42]">
+                  <ShieldCheck className="h-3.5 w-3.5 text-[#4E7A43]" />
+                  Flores frescas del día · Tarjeta dedicatoria gratis
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[#E8DDD0]/60">
+                {["Visa", "Mastercard", "Amex", "Yape", "Plin"].map((metodo) => (
+                  <span
+                    key={metodo}
+                    className="px-2 py-0.5 text-[10px] font-body font-medium tracking-wide uppercase bg-[#FAF8F5] text-[#5C4D42] border border-[#E8DDD0] rounded"
+                  >
+                    {metodo}
+                  </span>
+                ))}
               </div>
             </div>
 
@@ -376,7 +452,30 @@ export function ProductDetailView({
       </main>
 
       <Footer config={config} />
-      <WhatsappFab config={config} />
+      <WhatsappFab config={config} className="bottom-20 lg:bottom-6" />
+
+      {/* Barra sticky de compra rápida en móvil */}
+      <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-xs border-t border-[#E8DDD0] px-4 py-3 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="font-body text-[10px] uppercase tracking-wider text-[#5C4D42] truncate">
+              {product.nombre}
+            </p>
+            <p className="font-body text-base font-semibold text-[#2C2420]">
+              S/ {(Number(product.precio) * cantidad).toFixed(2)}{" "}
+              <span className="text-[10px] font-normal text-[#5C4D42]">PEN</span>
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleComprarAhora}
+            className="shrink-0 h-11 px-5 bg-[#2C2420] hover:bg-[#1A1A1A] text-white text-[11px] tracking-widest uppercase font-body font-medium rounded-md flex items-center gap-1.5 cursor-pointer"
+          >
+            <Zap className="h-3.5 w-3.5" strokeWidth={1.75} />
+            Comprar ahora
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
