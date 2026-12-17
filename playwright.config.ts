@@ -10,7 +10,8 @@ for (const [k, v] of Object.entries(e2eEnv)) {
 }
 
 const PORT = Number(process.env.PORT || 8080);
-const BASE_URL = `http://localhost:${PORT}`;
+const EXTERNAL_BASE_URL = process.env.PLAYWRIGHT_BASE_URL?.trim();
+const BASE_URL = EXTERNAL_BASE_URL || `http://localhost:${PORT}`;
 
 export default defineConfig({
   testDir: "tests/e2e",
@@ -27,12 +28,16 @@ export default defineConfig({
     trace: "on-first-retry",
     screenshot: "only-on-failure",
   },
-  webServer: {
-    command: "npm run dev",
-    url: BASE_URL,
-    reuseExistingServer: true,
-    timeout: 120_000,
-  },
+  ...(EXTERNAL_BASE_URL
+    ? {}
+    : {
+        webServer: {
+          command: "npm run dev",
+          url: BASE_URL,
+          reuseExistingServer: true,
+          timeout: 120_000,
+        },
+      }),
   projects: [
     {
       name: "mobile",
