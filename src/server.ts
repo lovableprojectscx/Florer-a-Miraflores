@@ -233,7 +233,7 @@ export default {
           }),
           request,
         );
-        if (edgeCache && cacheKey) {
+        if (edgeCache && cacheKey && request.method === "GET") {
           storeInEdgeCache(edgeCache, cacheKey, sitemapRes, ctx);
         }
         return sitemapRes;
@@ -247,13 +247,14 @@ export default {
       if (
         edgeCache &&
         cacheKey &&
+        request.method === "GET" &&
         finalRes.status === 200 &&
         (finalRes.headers.get("cache-control") ?? "").startsWith("public,")
       ) {
         storeInEdgeCache(edgeCache, cacheKey, finalRes, ctx);
         const missHeaders = new Headers(finalRes.headers);
         missHeaders.set("X-Edge-Cache", "MISS");
-        return new Response(request.method === "HEAD" ? null : finalRes.body, {
+        return new Response(finalRes.body, {
           status: finalRes.status,
           statusText: finalRes.statusText,
           headers: missHeaders,

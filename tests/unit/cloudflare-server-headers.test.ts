@@ -100,4 +100,18 @@ describe("Cloudflare Workers Edge Cache y Cabeceras de Seguridad (src/server.ts)
     expect(res.headers.get("X-Edge-Cache")).toBe("HIT");
     expect(await res.text()).toBe("<html>cached</html>");
   });
+
+  it("nunca almacena respuestas HEAD en caches.default para evitar envenenar GET con body vacío", async () => {
+    const matchMock = vi.fn().mockResolvedValue(undefined);
+    const putMock = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("caches", { default: { match: matchMock, put: putMock } });
+
+    const res = await server.fetch(
+      new Request("https://floreriamiraflores.com/sitemap.xml", { method: "HEAD" }),
+      {},
+      {},
+    );
+    expect(res.status).toBe(200);
+    expect(putMock).not.toHaveBeenCalled();
+  });
 });
