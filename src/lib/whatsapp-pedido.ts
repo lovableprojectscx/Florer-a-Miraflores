@@ -18,10 +18,12 @@ export const DEFAULT_WHATSAPP_PEDIDOS = "+51 990 937 273";
  * Resuelve el número de WhatsApp para confirmación de pedidos y coordinación de entregas.
  * Prioridad: config.whatsapp_pedidos -> DEFAULT_WHATSAPP_PEDIDOS -> config.whatsapp -> DEFAULT_WHATSAPP.
  */
-export function resolveWhatsappPedidos(config?: {
-  whatsapp_pedidos?: string | null;
-  whatsapp?: string | null;
-} | null): string {
+export function resolveWhatsappPedidos(
+  config?: {
+    whatsapp_pedidos?: string | null;
+    whatsapp?: string | null;
+  } | null,
+): string {
   const custom = config?.whatsapp_pedidos?.trim();
   if (custom) return custom;
   return DEFAULT_WHATSAPP_PEDIDOS;

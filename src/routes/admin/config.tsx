@@ -206,7 +206,8 @@ function ConfigPage() {
                   placeholder="+51 990 937 273"
                 />
                 <p className="mt-1.5 font-body text-xs text-[#8A7A6E]">
-                  Se usa en la pantalla de confirmación de pedido para coordinar entregas o confirmar pedidos.
+                  Se usa en la pantalla de confirmación de pedido para coordinar entregas o
+                  confirmar pedidos.
                 </p>
               </div>
               <Field

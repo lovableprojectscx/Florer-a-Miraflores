@@ -131,6 +131,8 @@ export function IzipayPaymentModal({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const onPaidRef = useRef(onPaid);
+  onPaidRef.current = onPaid;
 
   const initPayment = useCallback(async () => {
     if (!numeroPedido) return;
@@ -193,7 +195,7 @@ export function IzipayPaymentModal({
             paymentData.hash,
           );
           if (verified.paid) {
-            onPaid(verified.transactionUuid);
+            onPaidRef.current(verified.transactionUuid);
           } else {
             setStatus("error");
             setErrorMessage(verified.message || mapIzipayErrorToSpanish("REFUSED"));
@@ -229,7 +231,7 @@ export function IzipayPaymentModal({
         err instanceof Error ? err.message : mapIzipayErrorToSpanish("NETWORK_ERROR"),
       );
     }
-  }, [numeroPedido, email, onPaid]);
+  }, [numeroPedido, email]);
 
   useEffect(() => {
     if (!open || !numeroPedido) return;

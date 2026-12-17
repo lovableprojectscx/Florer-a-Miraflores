@@ -4,20 +4,22 @@ import { Link } from "@tanstack/react-router";
 import { useCartStore } from "@/store/cart";
 import { getConfig } from "@/lib/queries";
 import { imagenUrl } from "@/lib/image-utils";
+import { isIzipayEnabled } from "@/lib/izipay";
 import { TEMPORAL_WHATSAPP_CHECKOUT, buildWhatsappCarritoUrl } from "@/lib/whatsapp-pedido";
 
 export function CartDrawer() {
   const { items, isOpen, cerrarCarrito, quitarItem, actualizarCantidad, total } = useCartStore();
   const [whatsappNum, setWhatsappNum] = useState<string | null>(null);
+  const modoWhatsappTemporal = TEMPORAL_WHATSAPP_CHECKOUT && !isIzipayEnabled();
 
   useEffect(() => {
-    if (!isOpen || !TEMPORAL_WHATSAPP_CHECKOUT) return;
+    if (!isOpen || !modoWhatsappTemporal) return;
     getConfig()
       .then((cfg) => {
         if (cfg?.whatsapp) setWhatsappNum(cfg.whatsapp);
       })
       .catch(() => {});
-  }, [isOpen]);
+  }, [isOpen, modoWhatsappTemporal]);
 
   const subtotal = total();
   const whatsappCarritoUrl = buildWhatsappCarritoUrl({
@@ -172,7 +174,7 @@ export function CartDrawer() {
               >
                 Continuar al checkout →
               </Link>
-              {TEMPORAL_WHATSAPP_CHECKOUT && (
+              {modoWhatsappTemporal && (
                 <>
                   <a
                     href={whatsappCarritoUrl}

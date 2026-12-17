@@ -3,11 +3,12 @@ import type { ConfigRow } from "@/types/database";
 
 interface Props {
   config?: ConfigRow | null;
+  phoneOverride?: string | null;
   className?: string;
 }
 
-export function WhatsappFab({ config, className }: Props) {
-  const whatsapp = config?.whatsapp ?? "+51 939 777 654";
+export function WhatsappFab({ config, phoneOverride, className }: Props) {
+  const whatsapp = phoneOverride?.trim() || config?.whatsapp || "+51 939 777 654";
   const digits = whatsapp.replace(/\D/g, "") || "51939777654";
 
   return (

@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_WHATSAPP_PEDIDOS,
   buildWhatsappCarritoMessage,
   buildWhatsappCarritoUrl,
   buildWhatsappPedidoMessage,
   buildWhatsappPedidoUrl,
   formatWhatsappPhone,
+  resolveWhatsappPedidos,
 } from "@/lib/whatsapp-pedido";
 
 describe("whatsapp-pedido helpers", () => {
@@ -75,5 +77,25 @@ describe("whatsapp-pedido helpers", () => {
 
     expect(url).toContain("https://wa.me/51939777654?text=");
     expect(decodeURIComponent(url)).toContain("FM-123456");
+  });
+
+  it("resuelve whatsapp_pedidos desde config y usa +51 990 937 273 por defecto", () => {
+    expect(resolveWhatsappPedidos({ whatsapp_pedidos: "+51 999 000 111" })).toBe("+51 999 000 111");
+    expect(resolveWhatsappPedidos({ whatsapp_pedidos: "  " })).toBe(DEFAULT_WHATSAPP_PEDIDOS);
+    expect(resolveWhatsappPedidos(null)).toBe(DEFAULT_WHATSAPP_PEDIDOS);
+    expect(DEFAULT_WHATSAPP_PEDIDOS).toBe("+51 990 937 273");
+  });
+
+  it("cuando pagadoOnline es true pide coordinar la entrega en lugar de coordinar el pago", () => {
+    const msg = buildWhatsappPedidoMessage({
+      numeroPedido: "FM-654321",
+      pagadoOnline: true,
+      items: sampleItems,
+      subtotal: 320,
+      delivery: 15,
+      total: 335,
+    });
+    expect(msg).toContain("acabo de pagar mi pedido *FM-654321* y quiero coordinar la entrega");
+    expect(msg).not.toContain("coordinar el pago");
   });
 });

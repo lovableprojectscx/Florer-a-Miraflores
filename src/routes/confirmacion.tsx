@@ -8,6 +8,7 @@ import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { WhatsappFab } from "@/components/WhatsappFab";
 import { getCategorias, getConfig } from "@/lib/queries";
+import { isIzipayEnabled } from "@/lib/izipay";
 import {
   TEMPORAL_WHATSAPP_CHECKOUT,
   buildWhatsappPedidoUrl,
@@ -136,7 +137,7 @@ function ConfirmacionPage() {
             <span className="font-medium text-[#2C2420]">{email}</span>.
           </p>
         )}
-        {TEMPORAL_WHATSAPP_CHECKOUT && !pagadoOnline && (
+        {TEMPORAL_WHATSAPP_CHECKOUT && !isIzipayEnabled() && !pagadoOnline && (
           <div className="max-w-lg mx-auto my-5 p-4 bg-[#FAF8F5] border border-[#C4956A]/60 rounded-xl text-xs text-[#5C4D42] leading-relaxed">
             <strong className="text-[#2C2420] block mb-1">
               Pago online temporalmente por WhatsApp
@@ -175,7 +176,7 @@ function ConfirmacionPage() {
       </main>
 
       <Footer config={config} />
-      <WhatsappFab config={config} />
+      <WhatsappFab config={config} phoneOverride={whatsappPedidos} />
     </div>
   );
 }
