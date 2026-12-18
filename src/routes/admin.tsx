@@ -21,6 +21,7 @@ import {
   BookOpen,
   Users,
   FileText,
+  TicketPercent,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import logoImg from "@/assets/logo-miraflores.webp";
@@ -50,6 +51,7 @@ const NAV_ITEMS = [
   { to: "/admin/distritos", label: "Distritos", icon: MapPin },
   { to: "/admin/tags", label: "Tags", icon: Tag },
   { to: "/admin/pedidos", label: "Pedidos", icon: ShoppingBag },
+  { to: "/admin/cupones", label: "Cupones", icon: TicketPercent },
   { to: "/admin/reclamaciones", label: "Reclamaciones", icon: HelpCircle },
   { to: "/admin/legales", label: "Páginas Legales", icon: FileText },
   { to: "/admin/config", label: "Configuracion", icon: Settings },

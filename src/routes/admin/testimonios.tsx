@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
+import { clearQueryCache } from "@/lib/queries";
 import type { TestimonioRow, TestimonioFuente, ConfigRow } from "@/types/database";
 import { validateTestimonioForm, formatRating } from "@/lib/resenas-utils";
 import { subirImagenConMiniaturas, eliminarImagenConMiniaturas } from "@/lib/image-optimizer";
@@ -530,6 +531,7 @@ function TestimoniosAdminPage() {
         if (error) throw error;
       }
 
+      clearQueryCache("config");
       toast.success("Configuración de Google Reviews actualizada correctamente.");
       await cargarDatos();
     } catch (err: unknown) {

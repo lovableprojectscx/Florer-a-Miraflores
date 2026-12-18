@@ -255,6 +255,8 @@ export interface PedidoRow {
   hora_entrega: string | null;
   productos: PedidoProducto[]; // jsonb
   subtotal: number | null;
+  cupon_codigo?: string | null;
+  descuento?: number | null;
   delivery: number | null;
   total: number | null;
   estado: EstadoPedido;
@@ -367,6 +369,42 @@ export interface PaginaLegalRow {
 export type PaginaLegalInsert = Omit<PaginaLegalRow, "updated_at">;
 export type PaginaLegalUpdate = Partial<Omit<PaginaLegalRow, "slug">>;
 
+// ─── cupones ──────────────────────────────────────────────────────────────────
+
+export type CuponTipo = "porcentaje" | "monto_fijo" | "delivery_gratis";
+
+export interface CuponRow {
+  id: string;
+  codigo: string;
+  descripcion: string | null;
+  tipo: CuponTipo;
+  valor: number;
+  monto_minimo: number;
+  descuento_maximo: number | null;
+  usos_maximos: number | null;
+  usos_por_cliente: number | null;
+  usos_actuales: number;
+  fecha_inicio: string | null;
+  fecha_fin: string | null;
+  categoria_ids: string[] | null;
+  producto_ids: string[] | null;
+  activo: boolean;
+  created_at: string;
+}
+
+export type CuponInsert = Omit<CuponRow, "id" | "usos_actuales" | "created_at">;
+export type CuponUpdate = Partial<CuponInsert>;
+
+export interface ValidarCuponResult {
+  valido: boolean;
+  mensaje: string;
+  codigo?: string;
+  tipo?: CuponTipo;
+  valor?: number;
+  descuento?: number;
+  delivery_gratis?: boolean;
+}
+
 // --- Database (interfaz para el cliente tipado de Supabase) ---
 
 export interface Database {
@@ -466,6 +504,12 @@ export interface Database {
         Row: PaginaLegalRow;
         Insert: PaginaLegalInsert;
         Update: PaginaLegalUpdate;
+        Relationships: [];
+      };
+      cupones: {
+        Row: CuponRow;
+        Insert: CuponInsert;
+        Update: CuponUpdate;
         Relationships: [];
       };
     };

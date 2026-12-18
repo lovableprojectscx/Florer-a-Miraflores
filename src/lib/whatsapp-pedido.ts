@@ -68,7 +68,7 @@ function formatCartItemsLines(items: CartItem[]): string {
   return items
     .map(
       (item) =>
-        `• ${item.cantidad}x ${item.nombre} — S/ ${(item.precio * item.cantidad).toFixed(2)}`,
+        `• ${item.cantidad}x ${item.nombre}${item.sku ? ` [${item.sku}]` : ""} — S/ ${(item.precio * item.cantidad).toFixed(2)}`,
     )
     .join("\n");
 }
@@ -77,6 +77,8 @@ export interface WhatsappCarritoParams {
   whatsapp?: string | null;
   items: CartItem[];
   subtotal: number;
+  cuponCodigo?: string | null;
+  descuento?: number;
   distritoNombre?: string | null;
   delivery?: number | null;
   nombre?: string;
@@ -94,6 +96,8 @@ export interface WhatsappCarritoParams {
 export function buildWhatsappCarritoMessage({
   items,
   subtotal,
+  cuponCodigo,
+  descuento = 0,
   distritoNombre,
   delivery,
   nombre,
@@ -103,6 +107,8 @@ export function buildWhatsappCarritoMessage({
   fechaEntrega,
   horaEntrega,
 }: Omit<WhatsappCarritoParams, "whatsapp">): string {
+  const descuentoVal = Math.max(0, Number(descuento) || 0);
+  const subtotalConDescuento = Math.max(0, subtotal - descuentoVal);
   const lines: string[] = [
     "Hola Florería Miraflores, vengo desde su página web y quiero coordinar mi pedido por WhatsApp:",
     "",
@@ -110,14 +116,22 @@ export function buildWhatsappCarritoMessage({
     formatCartItemsLines(items),
     "",
     `Subtotal: S/ ${subtotal.toFixed(2)}`,
+    ...(cuponCodigo && descuentoVal > 0
+      ? [`Descuento (${cuponCodigo}): -S/ ${descuentoVal.toFixed(2)}`]
+      : cuponCodigo
+        ? [`Cupón aplicado: ${cuponCodigo}`]
+        : []),
   ];
 
-  if (distritoNombre && typeof delivery === "number") {
-    lines.push(`Delivery (${distritoNombre}): S/ ${delivery.toFixed(2)}`);
-    lines.push(`*Total estimado: S/ ${(subtotal + delivery).toFixed(2)} PEN*`);
+  if (typeof delivery === "number" && (distritoNombre || delivery === 0)) {
+    const labelDistrito = distritoNombre ? ` (${distritoNombre})` : "";
+    lines.push(
+      `Delivery${labelDistrito}: ${delivery === 0 ? "GRATIS" : `S/ ${delivery.toFixed(2)}`}`,
+    );
+    lines.push(`*Total estimado: S/ ${(subtotalConDescuento + delivery).toFixed(2)} PEN*`);
   } else {
     lines.push(
-      "*Total productos: S/ " + subtotal.toFixed(2) + " PEN* (más delivery según distrito)",
+      `*Total productos: S/ ${subtotalConDescuento.toFixed(2)} PEN* (más delivery según distrito)`,
     );
   }
 
@@ -162,6 +176,8 @@ export interface WhatsappPedidoParams {
   metodoPago?: MetodoPagoCheckout;
   items: CartItem[];
   subtotal: number;
+  cuponCodigo?: string | null;
+  descuento?: number;
   delivery: number;
   total: number;
   nombreCliente?: string;
@@ -194,7 +210,12 @@ export function buildWhatsappPedidoMessage(params: Omit<WhatsappPedidoParams, "w
     formatCartItemsLines(params.items),
     "",
     `Subtotal: S/ ${params.subtotal.toFixed(2)}`,
-    `Delivery${params.distritoNombre ? ` (${params.distritoNombre})` : ""}: S/ ${params.delivery.toFixed(2)}`,
+    ...(params.cuponCodigo && params.descuento && params.descuento > 0
+      ? [`Descuento (${params.cuponCodigo}): -S/ ${params.descuento.toFixed(2)}`]
+      : params.cuponCodigo
+        ? [`Cupón aplicado: ${params.cuponCodigo}`]
+        : []),
+    `Delivery${params.distritoNombre ? ` (${params.distritoNombre})` : ""}: ${params.delivery === 0 ? "GRATIS" : `S/ ${params.delivery.toFixed(2)}`}`,
     `*Total: S/ ${params.total.toFixed(2)} PEN*`,
   ];
 

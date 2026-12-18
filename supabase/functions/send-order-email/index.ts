@@ -54,6 +54,7 @@ interface ProductoSnapshot {
   nombre: string;
   precio: number;
   cantidad: number;
+  sku?: string | null;
 }
 
 interface PedidoRow {
@@ -72,6 +73,8 @@ interface PedidoRow {
   notas: string | null;
   productos: ProductoSnapshot[] | null;
   subtotal: number | null;
+  cupon_codigo?: string | null;
+  descuento?: number | null;
   delivery: number | null;
   total: number | null;
   estado: string | null;
@@ -84,7 +87,7 @@ function renderItemRows(items: ProductoSnapshot[]): string {
       (item) => `
       <tr>
         <td style="padding:8px 0;border-bottom:1px solid #E8DDD0;color:#2C2420;font-size:14px;">
-          ${escapeHtml(String(item.cantidad))}x ${escapeHtml(item.nombre)}
+          ${escapeHtml(String(item.cantidad))}x ${escapeHtml(item.nombre)}${item.sku ? ` <span style="color:#8A7A6E;font-size:11px;">[${escapeHtml(item.sku)}]</span>` : ""}
         </td>
         <td style="padding:8px 0;border-bottom:1px solid #E8DDD0;color:#2C2420;font-size:14px;text-align:right;white-space:nowrap;">
           ${escapeHtml(formatPen(Number(item.precio) * Number(item.cantidad)))}
@@ -96,7 +99,10 @@ function renderItemRows(items: ProductoSnapshot[]): string {
 
 function renderItemText(items: ProductoSnapshot[]): string {
   return items
-    .map((item) => `- ${item.cantidad}x ${item.nombre} (${formatPen(Number(item.precio) * Number(item.cantidad))})`)
+    .map(
+      (item) =>
+        `- ${item.cantidad}x ${item.nombre}${item.sku ? ` [${item.sku}]` : ""} (${formatPen(Number(item.precio) * Number(item.cantidad))})`,
+    )
     .join("\n");
 }
 
@@ -128,7 +134,14 @@ function buildAdminEmail(pedido: PedidoRow, distritoNombre: string) {
     renderItemText(items),
     "",
     `Subtotal: ${formatPen(Number(pedido.subtotal ?? 0))}`,
-    `Delivery: ${formatPen(Number(pedido.delivery ?? 0))}`,
+    ...(pedido.cupon_codigo || Number(pedido.descuento ?? 0) > 0
+      ? [
+          Number(pedido.descuento ?? 0) > 0
+            ? `Descuento${pedido.cupon_codigo ? ` (${pedido.cupon_codigo})` : ""}: -${formatPen(Number(pedido.descuento ?? 0))}`
+            : `Cupón${pedido.cupon_codigo ? ` (${pedido.cupon_codigo})` : ""}: Delivery gratis`,
+        ]
+      : []),
+    `Delivery: ${Number(pedido.delivery ?? 0) === 0 ? "GRATIS" : formatPen(Number(pedido.delivery ?? 0))}`,
     `TOTAL: ${formatPen(Number(pedido.total ?? 0))} PEN`,
     "",
     "Ver en el panel: https://floreriamiraflores.com/admin/pedidos",
@@ -178,9 +191,17 @@ function buildAdminEmail(pedido: PedidoRow, distritoNombre: string) {
             <td style="padding:8px 0 4px;font-size:14px;color:#5C4D42;">Subtotal</td>
             <td style="padding:8px 0 4px;font-size:14px;color:#5C4D42;text-align:right;">${escapeHtml(formatPen(Number(pedido.subtotal ?? 0)))}</td>
           </tr>
+          ${
+            pedido.cupon_codigo || Number(pedido.descuento ?? 0) > 0
+              ? `<tr>
+            <td style="padding:4px 0;font-size:14px;color:#15803D;">${Number(pedido.descuento ?? 0) > 0 ? `Descuento${pedido.cupon_codigo ? ` (${escapeHtml(pedido.cupon_codigo)})` : ""}` : `Cupón${pedido.cupon_codigo ? ` (${escapeHtml(pedido.cupon_codigo)})` : ""}`}</td>
+            <td style="padding:4px 0;font-size:14px;color:#15803D;text-align:right;">${Number(pedido.descuento ?? 0) > 0 ? `-${escapeHtml(formatPen(Number(pedido.descuento ?? 0)))}` : "Delivery gratis"}</td>
+          </tr>`
+              : ""
+          }
           <tr>
             <td style="padding:4px 0;font-size:14px;color:#5C4D42;">Delivery</td>
-            <td style="padding:4px 0;font-size:14px;color:#5C4D42;text-align:right;">${escapeHtml(formatPen(Number(pedido.delivery ?? 0)))}</td>
+            <td style="padding:4px 0;font-size:14px;color:#5C4D42;text-align:right;">${Number(pedido.delivery ?? 0) === 0 ? "GRATIS" : escapeHtml(formatPen(Number(pedido.delivery ?? 0)))}</td>
           </tr>
           <tr>
             <td style="padding:10px 0 0;font-size:16px;font-weight:700;color:#2C2420;border-top:1px solid #2C2420;">Total</td>
@@ -228,7 +249,14 @@ function buildClientEmail(pedido: PedidoRow, distritoNombre: string, whatsappPed
     renderItemText(items),
     "",
     `Subtotal: ${formatPen(Number(pedido.subtotal ?? 0))}`,
-    `Delivery (${distritoNombre}): ${formatPen(Number(pedido.delivery ?? 0))}`,
+    ...(pedido.cupon_codigo || Number(pedido.descuento ?? 0) > 0
+      ? [
+          Number(pedido.descuento ?? 0) > 0
+            ? `Descuento${pedido.cupon_codigo ? ` (${pedido.cupon_codigo})` : ""}: -${formatPen(Number(pedido.descuento ?? 0))}`
+            : `Cupón${pedido.cupon_codigo ? ` (${pedido.cupon_codigo})` : ""}: Delivery gratis`,
+        ]
+      : []),
+    `Delivery (${distritoNombre}): ${Number(pedido.delivery ?? 0) === 0 ? "GRATIS" : formatPen(Number(pedido.delivery ?? 0))}`,
     `Total: ${formatPen(Number(pedido.total ?? 0))} PEN`,
     "",
     ...(pedido.nombre_destinatario?.trim() ? [`Recibe: ${pedido.nombre_destinatario.trim()}`] : []),
@@ -261,9 +289,17 @@ function buildClientEmail(pedido: PedidoRow, distritoNombre: string, whatsappPed
             <td style="padding:8px 0 4px;font-size:14px;color:#5C4D42;">Subtotal</td>
             <td style="padding:8px 0 4px;font-size:14px;color:#5C4D42;text-align:right;">${escapeHtml(formatPen(Number(pedido.subtotal ?? 0)))}</td>
           </tr>
+          ${
+            pedido.cupon_codigo || Number(pedido.descuento ?? 0) > 0
+              ? `<tr>
+            <td style="padding:4px 0;font-size:14px;color:#15803D;">${Number(pedido.descuento ?? 0) > 0 ? `Descuento${pedido.cupon_codigo ? ` (${escapeHtml(pedido.cupon_codigo)})` : ""}` : `Cupón${pedido.cupon_codigo ? ` (${escapeHtml(pedido.cupon_codigo)})` : ""}`}</td>
+            <td style="padding:4px 0;font-size:14px;color:#15803D;text-align:right;">${Number(pedido.descuento ?? 0) > 0 ? `-${escapeHtml(formatPen(Number(pedido.descuento ?? 0)))}` : "Delivery gratis"}</td>
+          </tr>`
+              : ""
+          }
           <tr>
             <td style="padding:4px 0;font-size:14px;color:#5C4D42;">Delivery (${escapeHtml(distritoNombre)})</td>
-            <td style="padding:4px 0;font-size:14px;color:#5C4D42;text-align:right;">${escapeHtml(formatPen(Number(pedido.delivery ?? 0)))}</td>
+            <td style="padding:4px 0;font-size:14px;color:#5C4D42;text-align:right;">${Number(pedido.delivery ?? 0) === 0 ? "GRATIS" : escapeHtml(formatPen(Number(pedido.delivery ?? 0)))}</td>
           </tr>
           <tr>
             <td style="padding:10px 0 0;font-size:16px;font-weight:700;color:#2C2420;border-top:1px solid #2C2420;">Total</td>
@@ -344,7 +380,7 @@ Deno.serve(async (req: Request) => {
     const { data: pedido, error: dbError } = await supabase
       .from("pedidos")
       .select(
-        "id, numero, nombre_cliente, nombre_destinatario, es_anonimo, telefono, email, distrito_id, direccion, referencia, fecha_entrega, hora_entrega, notas, productos, subtotal, delivery, total, estado, correo_enviado_at",
+        "id, numero, nombre_cliente, nombre_destinatario, es_anonimo, telefono, email, distrito_id, direccion, referencia, fecha_entrega, hora_entrega, notas, productos, subtotal, cupon_codigo, descuento, delivery, total, estado, correo_enviado_at",
       )
       .eq("numero", numeroPedido)
       .maybeSingle<PedidoRow>();

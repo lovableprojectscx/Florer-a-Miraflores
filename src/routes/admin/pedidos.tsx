@@ -304,14 +304,34 @@ function DetalleModal({ pedido, onClose, onUpdate }: DetalleModalProps) {
                   S/ {pedido.subtotal != null ? Number(pedido.subtotal).toFixed(2) : "-"}
                 </p>
               </div>
+              {(pedido.cupon_codigo ||
+                (pedido.descuento != null && Number(pedido.descuento) > 0)) && (
+                <div className="flex justify-between px-4 py-2.5 bg-emerald-50/60">
+                  <p className="font-body text-sm text-emerald-800">
+                    Cupón{" "}
+                    {pedido.cupon_codigo && (
+                      <span className="font-mono font-semibold">{pedido.cupon_codigo}</span>
+                    )}
+                  </p>
+                  <p className="font-body text-sm font-medium text-emerald-800">
+                    {Number(pedido.descuento ?? 0) > 0
+                      ? `-S/ ${Number(pedido.descuento).toFixed(2)}`
+                      : "Delivery gratis"}
+                  </p>
+                </div>
+              )}
               <div className="flex justify-between px-4 py-2.5">
                 <p className="font-body text-sm text-[#8A7A6E]">Delivery</p>
                 <p className="font-body text-sm text-[#2C2420]">
-                  S/ {pedido.delivery != null ? Number(pedido.delivery).toFixed(2) : "-"}
+                  {pedido.delivery != null && Number(pedido.delivery) === 0
+                    ? "GRATIS"
+                    : `S/ ${pedido.delivery != null ? Number(pedido.delivery).toFixed(2) : "-"}`}
                 </p>
               </div>
               <div className="flex justify-between px-4 py-2.5 bg-[#FDFAF6]">
-                <p className="font-body text-sm font-medium text-[#2C2420]">Total pagado</p>
+                <p className="font-body text-sm font-medium text-[#2C2420]">
+                  {pedido.estado === "pagado" ? "Total pagado" : "Total"}
+                </p>
                 <p className="font-body text-sm font-semibold text-[#2C2420]">
                   S/ {pedido.total != null ? Number(pedido.total).toFixed(2) : "-"}
                 </p>
@@ -535,7 +555,19 @@ function PedidosPage() {
                       {formatFecha(p.fecha_entrega)}
                     </td>
                     <td className="px-4 py-3 font-body text-sm text-[#2C2420] font-medium">
-                      {p.total != null ? `S/ ${Number(p.total).toFixed(2)}` : "-"}
+                      <div>{p.total != null ? `S/ ${Number(p.total).toFixed(2)}` : "-"}</div>
+                      <div className="flex items-center gap-1 mt-0.5 flex-wrap">
+                        {p.cupon_codigo && (
+                          <span className="px-1.5 py-0.5 text-[10px] font-mono rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
+                            {p.cupon_codigo}
+                          </span>
+                        )}
+                        {p.delivery != null && Number(p.delivery) === 0 && (
+                          <span className="px-1.5 py-0.5 text-[10px] font-medium uppercase rounded bg-[#F5EFE6] text-[#5C4D42]">
+                            Envío gratis
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="px-4 py-3">
                       <EstadoBadge estado={p.estado} />
@@ -575,7 +607,7 @@ function PedidosPage() {
           ) : filtrados.length === 0 ? (
             <div className="bg-white border border-[#E8DDD0] p-8 text-center font-body text-sm text-[#8A7A6E] rounded-lg">
               {filtro === "todos"
-                ? "Aun no hay pedidos."
+                ? "Aún no hay pedidos."
                 : `No hay pedidos con estado "${ESTADO_LABEL[filtro as EstadoPedido]}".`}
             </div>
           ) : (
@@ -617,6 +649,18 @@ function PedidosPage() {
                     <span className="text-[#2C2420] font-semibold block">
                       {p.total != null ? `S/ ${Number(p.total).toFixed(2)}` : "-"}
                     </span>
+                    <div className="flex items-center gap-1 mt-0.5 flex-wrap">
+                      {p.cupon_codigo && (
+                        <span className="px-1.5 py-0.5 text-[10px] font-mono rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
+                          {p.cupon_codigo}
+                        </span>
+                      )}
+                      {p.delivery != null && Number(p.delivery) === 0 && (
+                        <span className="px-1.5 py-0.5 text-[10px] font-medium uppercase rounded bg-[#F5EFE6] text-[#5C4D42]">
+                          Envío gratis
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
                 <div className="border-t border-[#F5EFE6] pt-2.5 flex justify-end">

@@ -19,6 +19,7 @@ import { ProductGrid } from "@/components/ProductGrid";
 import { ResponsiveImage } from "@/components/ResponsiveImage";
 import { useCartStore } from "@/store/cart";
 import { getRecuerdoPorSlug, getCategorias, getConfig } from "@/lib/queries";
+import { getPrecioVigente } from "@/lib/producto-pricing";
 import { imagenUrl, onImageThumbError } from "@/lib/image-utils";
 import { safeJsonLd, truncateMetaDescription } from "@/lib/utils";
 import {
@@ -273,11 +274,14 @@ function RecuerdoDetailPage() {
                     <button
                       type="button"
                       onClick={() => {
+                        const pv = getPrecioVigente(productoRelacionado);
                         agregarItem({
                           id: productoRelacionado.id,
                           nombre: productoRelacionado.nombre,
-                          precio: Number(productoRelacionado.precio),
+                          precio: pv.precioFinal,
                           imagen: productoRelacionado.imagenes?.[0] ?? "",
+                          sku: pv.sku,
+                          deliveryGratis: pv.deliveryGratis,
                         });
                         abrirCarrito();
                       }}

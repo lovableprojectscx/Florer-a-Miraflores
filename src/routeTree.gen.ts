@@ -28,6 +28,7 @@ import { Route as AdminBlogRouteImport } from './routes/admin/blog'
 import { Route as AdminCategoriasRouteImport } from './routes/admin/categorias'
 import { Route as AdminColeccionesHomeRouteImport } from './routes/admin/colecciones-home'
 import { Route as AdminConfigRouteImport } from './routes/admin/config'
+import { Route as AdminCuponesRouteImport } from './routes/admin/cupones'
 import { Route as AdminDashboardRouteImport } from './routes/admin/dashboard'
 import { Route as AdminDistritosRouteImport } from './routes/admin/distritos'
 import { Route as AdminLegalesRouteImport } from './routes/admin/legales'
@@ -142,6 +143,11 @@ const AdminConfigRoute = AdminConfigRouteImport.update({
   path: '/config',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminCuponesRoute = AdminCuponesRouteImport.update({
+  id: '/cupones',
+  path: '/cupones',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminDashboardRoute = AdminDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -253,6 +259,7 @@ export interface FileRoutesByFullPath {
   '/admin/categorias': typeof AdminCategoriasRoute
   '/admin/colecciones-home': typeof AdminColeccionesHomeRoute
   '/admin/config': typeof AdminConfigRoute
+  '/admin/cupones': typeof AdminCuponesRoute
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/distritos': typeof AdminDistritosRoute
   '/admin/legales': typeof AdminLegalesRoute
@@ -292,6 +299,7 @@ export interface FileRoutesByTo {
   '/admin/categorias': typeof AdminCategoriasRoute
   '/admin/colecciones-home': typeof AdminColeccionesHomeRoute
   '/admin/config': typeof AdminConfigRoute
+  '/admin/cupones': typeof AdminCuponesRoute
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/distritos': typeof AdminDistritosRoute
   '/admin/legales': typeof AdminLegalesRoute
@@ -332,6 +340,7 @@ export interface FileRoutesById {
   '/admin/categorias': typeof AdminCategoriasRoute
   '/admin/colecciones-home': typeof AdminColeccionesHomeRoute
   '/admin/config': typeof AdminConfigRoute
+  '/admin/cupones': typeof AdminCuponesRoute
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/distritos': typeof AdminDistritosRoute
   '/admin/legales': typeof AdminLegalesRoute
@@ -373,6 +382,7 @@ export interface FileRouteTypes {
     | '/admin/categorias'
     | '/admin/colecciones-home'
     | '/admin/config'
+    | '/admin/cupones'
     | '/admin/dashboard'
     | '/admin/distritos'
     | '/admin/legales'
@@ -412,6 +422,7 @@ export interface FileRouteTypes {
     | '/admin/categorias'
     | '/admin/colecciones-home'
     | '/admin/config'
+    | '/admin/cupones'
     | '/admin/dashboard'
     | '/admin/distritos'
     | '/admin/legales'
@@ -451,6 +462,7 @@ export interface FileRouteTypes {
     | '/admin/categorias'
     | '/admin/colecciones-home'
     | '/admin/config'
+    | '/admin/cupones'
     | '/admin/dashboard'
     | '/admin/distritos'
     | '/admin/legales'
@@ -626,6 +638,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminConfigRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/cupones': {
+      id: '/admin/cupones'
+      path: '/cupones'
+      fullPath: '/admin/cupones'
+      preLoaderRoute: typeof AdminCuponesRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/dashboard': {
       id: '/admin/dashboard'
       path: '/dashboard'
@@ -761,6 +780,7 @@ interface AdminRouteChildren {
   AdminCategoriasRoute: typeof AdminCategoriasRoute
   AdminColeccionesHomeRoute: typeof AdminColeccionesHomeRoute
   AdminConfigRoute: typeof AdminConfigRoute
+  AdminCuponesRoute: typeof AdminCuponesRoute
   AdminDashboardRoute: typeof AdminDashboardRoute
   AdminDistritosRoute: typeof AdminDistritosRoute
   AdminLegalesRoute: typeof AdminLegalesRoute
@@ -781,6 +801,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminCategoriasRoute: AdminCategoriasRoute,
   AdminColeccionesHomeRoute: AdminColeccionesHomeRoute,
   AdminConfigRoute: AdminConfigRoute,
+  AdminCuponesRoute: AdminCuponesRoute,
   AdminDashboardRoute: AdminDashboardRoute,
   AdminDistritosRoute: AdminDistritosRoute,
   AdminLegalesRoute: AdminLegalesRoute,

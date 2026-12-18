@@ -350,4 +350,116 @@ describe("RLS — Políticas de seguridad con anon key", () => {
       `ANTI_TAMPER_VERIFIED:subtotal=${expectedSubtotal}|delivery=${expectedDelivery}|total=${expectedTotal}|estado=pendiente`,
     );
   });
+
+  it("anon PUEDE leer 'paginas_legales' pero NO modificarla", async () => {
+    const { data: rows, error: readErr } = await anonClient
+      .from("paginas_legales")
+      .select("slug")
+      .limit(3);
+    expect(readErr).toBeNull();
+    expect((rows ?? []).length).toBeGreaterThan(0);
+
+    const { error: insertErr } = await anonClient.from("paginas_legales").insert({
+      slug: "terminos",
+      titulo: "Hacked",
+      contenido_markdown: "Hacked",
+      ultima_actualizacion: "",
+    });
+    expect(isRlsError(insertErr)).toBe(true);
+
+    const { data: updRows, error: updErr } = await anonClient
+      .from("paginas_legales")
+      .update({ titulo: "Hacked" })
+      .eq("slug", "terminos")
+      .select("slug");
+    expect(updErr !== null || (updRows ?? []).length === 0).toBe(true);
+
+    const { data: delRows, error: delErr } = await anonClient
+      .from("paginas_legales")
+      .delete()
+      .eq("slug", "terminos")
+      .select("slug");
+    expect(delErr !== null || (delRows ?? []).length === 0).toBe(true);
+  });
+
+  it("anon NO PUEDE listar ni escribir en 'cupones', y RPC validar_cupon rechaza códigos inexistentes y payloads inválidos", async () => {
+    const { data: cupones, error: readErr } = await anonClient.from("cupones").select("*").limit(5);
+    expect(readErr !== null || (cupones ?? []).length === 0).toBe(true);
+
+    const { error: insertErr } = await anonClient.from("cupones").insert({
+      codigo: "HACK99",
+      tipo: "porcentaje",
+      valor: 99,
+      activo: true,
+    });
+    expect(isRlsError(insertErr)).toBe(true);
+
+    const { data: updRows, error: updErr } = await anonClient
+      .from("cupones")
+      .update({ activo: false })
+      .eq("codigo", "NOEXISTE999")
+      .select("id");
+    expect(updErr !== null || (updRows ?? []).length === 0).toBe(true);
+
+    const { data: delRows, error: delErr } = await anonClient
+      .from("cupones")
+      .delete()
+      .eq("codigo", "NOEXISTE999")
+      .select("id");
+    expect(delErr !== null || (delRows ?? []).length === 0).toBe(true);
+
+    const { data: rpcRes, error: rpcErr } = await anonClient.rpc("validar_cupon", {
+      p_codigo: "NOEXISTE999",
+      p_productos: [],
+      p_email: null,
+    });
+    expect(rpcErr).toBeNull();
+    expect((rpcRes as { valido?: boolean } | null)?.valido).toBe(false);
+
+    const tooMany = Array.from({ length: 51 }, () => ({
+      id: "00000000-0000-0000-0000-000000000001",
+      cantidad: 1,
+    }));
+    const { data: rpcLimitRes, error: rpcLimitErr } = await anonClient.rpc("validar_cupon", {
+      p_codigo: "NOEXISTE999",
+      p_productos: tooMany,
+      p_email: null,
+    });
+    expect(rpcLimitErr).toBeNull();
+    expect((rpcLimitRes as { valido?: boolean } | null)?.valido).toBe(false);
+  });
+
+  it("Trigger SECURITY DEFINER en 'pedidos' valida cupones para anon sin error RLS y rechaza códigos inexistentes", async () => {
+    const [{ data: prods }, { data: dists }] = await Promise.all([
+      anonClient.from("productos").select("id, nombre, precio").eq("activo", true).limit(1),
+      anonClient.from("distritos").select("id, precio_delivery").eq("activo", true).limit(1),
+    ]);
+    const prod = prods?.[0];
+    const dist = dists?.[0];
+    if (!prod || !dist) return;
+
+    const { error: badCouponErr } = await anonClient.from("pedidos").insert({
+      numero: `FM-TEST${Math.floor(100000 + Math.random() * 899999)}`,
+      nombre_cliente: "RLS Coupon Test",
+      telefono: "999999999",
+      email: "rls-coupon@example.com",
+      distrito_id: dist.id,
+      direccion: "Av. Prueba 123",
+      fecha_entrega: "2027-01-15",
+      hora_entrega: "manana",
+      productos: [{ id: prod.id, nombre: prod.nombre, precio: 0.01, cantidad: 1 }],
+      subtotal: 0.01,
+      cupon_codigo: "CUPONFALSO99",
+      descuento: 999,
+      delivery: 0,
+      total: 0.01,
+      estado: "pendiente",
+      acepto_terminos: true,
+      notas: "__RLS_TAMPER_DRY_RUN__",
+    });
+
+    expect(badCouponErr).not.toBeNull();
+    expect(badCouponErr?.code).toBe("22023");
+    expect(badCouponErr?.message).toContain("CUPONFALSO99");
+  });
 });

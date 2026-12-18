@@ -33,6 +33,10 @@ import type {
   SuscriptorRow,
   PaginaLegalRow,
   PaginaLegalSlug,
+  CuponRow,
+  CuponInsert,
+  CuponUpdate,
+  ValidarCuponResult,
 } from "@/types/database";
 import { resolverClavesTag } from "@/lib/tag-utils";
 import { normalizarSlugCategoria } from "@/lib/categorias-utils";
@@ -306,7 +310,9 @@ export async function getProductosRelacionados(
     async () => {
       const { data, error } = await supabase
         .from("productos")
-        .select("id, slug, nombre, precio, imagenes, tags, categoria_id, activo, orden, created_at")
+        .select(
+          "id, slug, nombre, precio, precio_oferta, sku, delivery_gratis, variantes, imagenes, tags, categoria_id, activo, orden, created_at",
+        )
         .eq("categoria_id", categoriaId)
         .eq("activo", true)
         .neq("id", excludeId)
@@ -329,7 +335,9 @@ export async function getProductosPorCategoria(categoriaId: string): Promise<Pro
     async () => {
       const { data, error } = await supabase
         .from("productos")
-        .select("id, slug, nombre, precio, imagenes, tags, categoria_id, activo, orden, created_at")
+        .select(
+          "id, slug, nombre, precio, precio_oferta, sku, delivery_gratis, variantes, imagenes, tags, categoria_id, activo, orden, created_at",
+        )
         .eq("categoria_id", categoriaId)
         .eq("activo", true)
         .order("orden", { ascending: true });
@@ -351,7 +359,9 @@ export async function getProductosPorCategorias(categoriaIds: string[]): Promise
     async () => {
       const { data, error } = await supabase
         .from("productos")
-        .select("id, slug, nombre, precio, imagenes, tags, categoria_id, activo, orden, created_at")
+        .select(
+          "id, slug, nombre, precio, precio_oferta, sku, delivery_gratis, variantes, imagenes, tags, categoria_id, activo, orden, created_at",
+        )
         .in("categoria_id", categoriaIds)
         .eq("activo", true)
         .order("orden", { ascending: true });
@@ -375,7 +385,7 @@ export async function getProductosActivos(): Promise<ProductoRow[]> {
         supabase
           .from("productos")
           .select(
-            "id, slug, nombre, precio, imagenes, tags, categoria_id, activo, orden, created_at",
+            "id, slug, nombre, precio, precio_oferta, sku, delivery_gratis, variantes, imagenes, tags, categoria_id, activo, orden, created_at",
           )
           .eq("activo", true)
           .order("orden", { ascending: true })
@@ -630,7 +640,9 @@ export async function getProductosPorTag(clave: string, limit = 5): Promise<Prod
 
       let query = supabase
         .from("productos")
-        .select("id, slug, nombre, precio, imagenes, tags, categoria_id, activo, orden, created_at")
+        .select(
+          "id, slug, nombre, precio, precio_oferta, sku, delivery_gratis, variantes, imagenes, tags, categoria_id, activo, orden, created_at",
+        )
         .eq("activo", true);
 
       if (isOrquideas) {
@@ -667,7 +679,9 @@ export async function getTodosProductosPorTag(clave: string): Promise<ProductoRo
   const claves = resolverClavesTag(clave);
   let query = supabase
     .from("productos")
-    .select("id, slug, nombre, precio, imagenes, tags, categoria_id, activo, orden, created_at")
+    .select(
+      "id, slug, nombre, precio, precio_oferta, sku, delivery_gratis, variantes, imagenes, tags, categoria_id, activo, orden, created_at",
+    )
     .eq("activo", true);
 
   if (isOrquideas) {
@@ -838,6 +852,8 @@ export interface CrearPedidoInput {
   notas?: string;
   productos: PedidoProducto[];
   subtotal: number;
+  cupon_codigo?: string | null;
+  descuento?: number;
   delivery: number;
   total: number;
   acepto_terminos: boolean;
@@ -908,8 +924,9 @@ export async function crearPedido(input: CrearPedidoInput): Promise<string> {
   }
 
   const subtotalFinal = Math.max(0, subtotalCalculado || input.subtotal);
+  const descuentoFinal = Math.max(0, Number(input.descuento ?? 0) || 0);
   const deliveryFinal = Math.max(0, deliveryCalculado);
-  const totalFinal = subtotalFinal + deliveryFinal;
+  const totalFinal = Math.max(0, subtotalFinal - descuentoFinal) + deliveryFinal;
 
   for (let intento = 1; intento <= MAX_INTENTOS; intento++) {
     // Generar número de pedido aleatorio FM-XXXXXX
@@ -930,6 +947,10 @@ export async function crearPedido(input: CrearPedidoInput): Promise<string> {
       notas: input.notas ?? null,
       productos: input.productos,
       subtotal: subtotalFinal,
+      ...(input.cupon_codigo?.trim()
+        ? { cupon_codigo: input.cupon_codigo.trim().toUpperCase() }
+        : {}),
+      ...(input.descuento && input.descuento > 0 ? { descuento: input.descuento } : {}),
       delivery: deliveryFinal,
       total: totalFinal,
       estado: "pendiente" as const,
@@ -1425,4 +1446,59 @@ export async function savePaginaLegal(input: {
 
   clearQueryCache(`legal:${input.slug}`);
   return data;
+}
+
+// ─── Cupones ──────────────────────────────────────────────────────────────────
+
+/**
+ * Valida un cupón puntual en el servidor (RPC SECURITY DEFINER).
+ * No expone el listado de cupones al cliente anónimo.
+ */
+export async function validarCupon(params: {
+  codigo: string;
+  productos: Array<{ id: string; cantidad: number; variante_id?: string | null }>;
+  email?: string | null;
+}): Promise<ValidarCuponResult> {
+  const { data, error } = await supabase.rpc("validar_cupon", {
+    p_codigo: params.codigo.trim().toUpperCase(),
+    p_productos: params.productos,
+    p_email: params.email?.trim().toLowerCase() || null,
+  });
+
+  if (error) {
+    return { valido: false, mensaje: error.message || "No se pudo validar el cupón." };
+  }
+
+  return data as ValidarCuponResult;
+}
+
+export async function getAdminCupones(): Promise<CuponRow[]> {
+  const { data, error } = await supabase
+    .from("cupones")
+    .select("*")
+    .order("created_at", { ascending: false });
+  if (error) throw new Error(`[Supabase] ${error.message}`);
+  return data ?? [];
+}
+
+export async function createCupon(input: CuponInsert): Promise<CuponRow> {
+  const { data, error } = await supabase.from("cupones").insert(input).select("*").single();
+  if (error) throw error;
+  return data;
+}
+
+export async function updateCupon(id: string, input: CuponUpdate): Promise<CuponRow> {
+  const { data, error } = await supabase
+    .from("cupones")
+    .update(input)
+    .eq("id", id)
+    .select("*")
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function deleteCupon(id: string): Promise<void> {
+  const { error } = await supabase.from("cupones").delete().eq("id", id);
+  if (error) throw new Error(`[Supabase] ${error.message}`);
 }

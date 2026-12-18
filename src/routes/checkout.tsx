@@ -9,7 +9,7 @@ import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { IzipayPaymentModal } from "@/components/IzipayPaymentModal";
 import { useCartStore, getCartItemKey } from "@/store/cart";
-import { getDistritos, getCategorias, getConfig, crearPedido } from "@/lib/queries";
+import { getDistritos, getCategorias, getConfig, crearPedido, validarCupon } from "@/lib/queries";
 import { imagenUrl } from "@/lib/image-utils";
 import { trackGa4BeginCheckout, trackGa4WhatsappLead } from "@/lib/ga4";
 import {
@@ -35,7 +35,7 @@ import {
   resolveWhatsappPedidos,
   type WhatsappPedidoParams,
 } from "@/lib/whatsapp-pedido";
-import type { DistritoRow } from "@/types/database";
+import type { DistritoRow, ValidarCuponResult } from "@/types/database";
 
 // ─── Loader ───────────────────────────────────────────────────────────────────
 
@@ -62,7 +62,7 @@ function CheckoutPage() {
   const { items: rawItems, total: rawTotal, vaciarCarrito } = useCartStore();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  const items = mounted ? rawItems : [];
+  const items = useMemo(() => (mounted ? rawItems : []), [mounted, rawItems]);
 
   // Estado local — todos los hooks ANTES de cualquier early return
   const [modalOpen, setModalOpen] = useState(false);
@@ -72,6 +72,10 @@ function CheckoutPage() {
   const [lastOrderKey, setLastOrderKey] = useState<string | null>(null);
   const [pedidoResumen, setPedidoResumen] = useState<WhatsappPedidoParams | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [cuponInput, setCuponInput] = useState("");
+  const [cuponAplicado, setCuponAplicado] = useState<ValidarCuponResult | null>(null);
+  const [cuponCargando, setCuponCargando] = useState(false);
+  const [cuponError, setCuponError] = useState<string | null>(null);
 
   const izipayActivo = isIzipayEnabled();
   const modoWhatsappTemporal = TEMPORAL_WHATSAPP_CHECKOUT && !izipayActivo;
@@ -165,14 +169,103 @@ function CheckoutPage() {
     items,
     deliveryGratisDesde: config?.delivery_gratis_desde,
   });
+  const cuponDeliveryGratis = Boolean(cuponAplicado?.valido && cuponAplicado?.delivery_gratis);
+  const deliveryEsGratis = deliveryInfo.esGratis || cuponDeliveryGratis;
+  const descuentoCupon = cuponAplicado?.valido ? Number(cuponAplicado.descuento ?? 0) : 0;
   const delivery =
-    deliveryBase !== null || deliveryInfo.esGratis ? deliveryInfo.deliveryFinal : null;
-  const totalConDelivery = delivery !== null ? subtotal + delivery : null;
+    deliveryBase !== null || deliveryEsGratis
+      ? deliveryEsGratis
+        ? 0
+        : deliveryInfo.deliveryFinal
+      : null;
+  const subtotalConDescuento = Math.max(0, subtotal - descuentoCupon);
+  const totalConDelivery = delivery !== null ? subtotalConDescuento + delivery : null;
+
+  const watchEmail = watch("email");
+
+  // Si el usuario cambia el correo o los productos después de aplicar un cupón,
+  // revalidar en segundo plano para evitar fallos silenciosos al confirmar el pedido.
+  const cuponCodigoActivo = cuponAplicado?.valido ? (cuponAplicado.codigo ?? null) : null;
+  const itemsFingerprint = items
+    .map((i) => `${i.id}:${i.varianteId ?? ""}:${i.cantidad}`)
+    .join("|");
+  useEffect(() => {
+    if (!cuponCodigoActivo) return;
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await validarCupon({
+          codigo: cuponCodigoActivo,
+          productos: items.map((i) => ({
+            id: i.id,
+            cantidad: i.cantidad,
+            variante_id: i.varianteId ?? null,
+          })),
+          email: watchEmail || null,
+        });
+        if (cancelled) return;
+        if (!res.valido) {
+          setCuponAplicado(null);
+          setCuponError(res.mensaje || "El cupón ya no aplica a tu pedido.");
+        } else {
+          setCuponAplicado(res);
+          setCuponError(null);
+        }
+      } catch {
+        // Silencioso en revalidación automática para no bloquear el formulario
+      }
+    }, 450);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [cuponCodigoActivo, watchEmail, itemsFingerprint, items]);
+
+  const handleAplicarCupon = async () => {
+    const code = cuponInput.trim().toUpperCase();
+    if (!code) {
+      setCuponError("Ingresa un código de cupón.");
+      return;
+    }
+    setCuponCargando(true);
+    setCuponError(null);
+    try {
+      const res = await validarCupon({
+        codigo: code,
+        productos: items.map((i) => ({
+          id: i.id,
+          cantidad: i.cantidad,
+          variante_id: i.varianteId ?? null,
+        })),
+        email: watchEmail || null,
+      });
+      if (!res.valido) {
+        setCuponAplicado(null);
+        setCuponError(res.mensaje || "Cupón no válido.");
+      } else {
+        setCuponAplicado(res);
+        setCuponInput(res.codigo ?? code);
+      }
+    } catch {
+      setCuponAplicado(null);
+      setCuponError("No se pudo validar el cupón en este momento.");
+    } finally {
+      setCuponCargando(false);
+    }
+  };
+
+  const handleQuitarCupon = () => {
+    setCuponAplicado(null);
+    setCuponInput("");
+    setCuponError(null);
+  };
 
   const whatsappCarritoUrl = buildWhatsappCarritoUrl({
     whatsapp: resolveWhatsappPedidos(config),
     items,
     subtotal,
+    cuponCodigo: cuponAplicado?.valido ? cuponAplicado.codigo : null,
+    descuento: descuentoCupon,
     distritoNombre: distritoActual?.nombre ?? null,
     delivery,
     nombre: watchNombre,
@@ -189,17 +282,20 @@ function CheckoutPage() {
 
     try {
       const deliveryValue = delivery ?? 0;
-      const totalValue = totalConDelivery ?? subtotal;
+      const totalValue = totalConDelivery ?? subtotalConDescuento;
 
       const orderFingerprint = JSON.stringify({
         items: items.map((i) => [i.id, i.varianteId ?? null, i.cantidad, i.precio]),
         distrito_id: data.distrito_id,
+        cupon_codigo: cuponAplicado?.valido ? cuponAplicado.codigo : null,
         email: data.email.trim().toLowerCase(),
         nombre: data.nombre.trim(),
         nombre_destinatario: data.nombre_destinatario.trim(),
         es_anonimo: Boolean(data.es_anonimo),
         telefono: data.telefono.trim(),
         direccion: data.direccion.trim(),
+        referencia: data.referencia?.trim() || "",
+        notas: data.notas?.trim() || "",
         fecha_entrega: data.fecha_entrega,
         hora_entrega: data.hora_entrega,
       });
@@ -235,6 +331,8 @@ function CheckoutPage() {
             ...(item.varianteNombre ? { variante_nombre: item.varianteNombre } : {}),
           })),
           subtotal,
+          cupon_codigo: cuponAplicado?.valido ? cuponAplicado.codigo : null,
+          descuento: descuentoCupon,
           delivery: deliveryValue,
           total: totalValue,
         });
@@ -249,6 +347,8 @@ function CheckoutPage() {
         numeroPedido: numero,
         items: items.map((item) => ({ ...item })),
         subtotal,
+        cuponCodigo: cuponAplicado?.valido ? cuponAplicado.codigo : null,
+        descuento: descuentoCupon,
         delivery: deliveryValue,
         total: totalValue,
         nombreCliente: data.nombre,
@@ -272,13 +372,19 @@ function CheckoutPage() {
       }
 
       setNumeroPedido(numero);
-      if (izipayActivo) {
+      if (izipayActivo && totalValue > 0) {
         setIzipayModalOpen(true);
       } else {
         setModalOpen(true);
       }
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Ocurrió un error. Intenta nuevamente.");
+      const rawMsg = err instanceof Error ? err.message : "Ocurrió un error. Intenta nuevamente.";
+      const cleanMsg = rawMsg.replace(/^\[Supabase\]\s*/i, "");
+      if (/cup[oó]n/i.test(cleanMsg)) {
+        setCuponAplicado(null);
+        setCuponError(cleanMsg);
+      }
+      setSubmitError(cleanMsg);
     }
   };
 
@@ -467,7 +573,10 @@ function CheckoutPage() {
                       <option value="">Selecciona tu distrito</option>
                       {distritos.map((d: DistritoRow) => (
                         <option key={d.id} value={d.id}>
-                          {d.nombre} — delivery S/ {Number(d.precio_delivery).toFixed(2)}
+                          {d.nombre} —{" "}
+                          {Number(d.precio_delivery) === 0
+                            ? "delivery Gratis"
+                            : `delivery S/ ${Number(d.precio_delivery).toFixed(2)}`}
                         </option>
                       ))}
                     </select>
@@ -688,9 +797,11 @@ function CheckoutPage() {
               <ShoppingBag className="h-4 w-4" strokeWidth={1.5} />
               {isSubmitting
                 ? "Procesando…"
-                : modoWhatsappTemporal
-                  ? `Confirmar pedido — S/ ${totalConDelivery !== null ? totalConDelivery.toFixed(2) : subtotal.toFixed(2)} PEN`
-                  : `Pagar con IZIPay — S/ ${totalConDelivery !== null ? totalConDelivery.toFixed(2) : subtotal.toFixed(2)} PEN`}
+                : totalConDelivery === 0
+                  ? "Confirmar pedido gratis — S/ 0.00 PEN"
+                  : modoWhatsappTemporal
+                    ? `Confirmar pedido — S/ ${(totalConDelivery ?? subtotalConDescuento).toFixed(2)} PEN`
+                    : `Pagar con IZIPay — S/ ${(totalConDelivery ?? subtotalConDescuento).toFixed(2)} PEN`}
             </button>
 
             <a
@@ -700,7 +811,7 @@ function CheckoutPage() {
               onClick={() => {
                 trackGa4WhatsappLead({
                   source: "checkout_whatsapp_btn",
-                  value: totalConDelivery ?? subtotal,
+                  value: totalConDelivery ?? subtotalConDescuento,
                   items: items.map((item) => ({
                     item_id: item.id,
                     item_name: item.nombre,
@@ -710,7 +821,7 @@ function CheckoutPage() {
                 });
                 trackMetaContact({
                   source: "checkout_whatsapp_btn",
-                  value: totalConDelivery ?? subtotal,
+                  value: totalConDelivery ?? subtotalConDescuento,
                   items: items.map((item) => ({
                     id: item.id,
                     name: item.nombre,
@@ -751,12 +862,12 @@ function CheckoutPage() {
                     Tu pedido ({items.reduce((sum, i) => sum + i.cantidad, 0)})
                   </h2>
                   <p className="font-body text-xs text-[#5C4D42]">
-                    {resumenAbiertoMovil ? "Ocultar detalle" : "Ver detalle del pedido"}
+                    {resumenAbiertoMovil ? "Ocultar detalle" : "Ver detalle / ¿Tienes cupón?"}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="font-body text-sm font-semibold text-[#2C2420]">
-                    S/ {(totalConDelivery ?? subtotal).toFixed(2)}
+                    S/ {(totalConDelivery ?? subtotalConDescuento).toFixed(2)}
                   </span>
                   <ChevronDown
                     className={`h-4 w-4 text-[#5C4D42] transition-transform ${
@@ -807,16 +918,96 @@ function CheckoutPage() {
                   ))}
                 </ul>
 
+                {/* Cupón de descuento */}
+                <div className="border-t border-[#E8DDD0] pt-4 pb-4">
+                  <label
+                    htmlFor="cupon_codigo"
+                    className="block font-body text-xs uppercase tracking-wider text-[#2C2420]/80 mb-2 font-medium"
+                  >
+                    ¿Tienes un cupón de descuento?
+                  </label>
+                  {cuponAplicado?.valido ? (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2 px-3 py-2 bg-emerald-50 border border-emerald-200 rounded-md">
+                        <div className="text-xs font-body text-emerald-900">
+                          <span className="font-mono font-semibold">{cuponAplicado.codigo}</span>{" "}
+                          <span>{cuponAplicado.mensaje}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleQuitarCupon}
+                          className="text-xs font-body text-emerald-900 underline hover:text-red-700 cursor-pointer shrink-0"
+                        >
+                          Quitar
+                        </button>
+                      </div>
+                      {cuponDeliveryGratis && deliveryInfo.esGratis && (
+                        <p className="text-[11px] font-body text-amber-800">
+                          Tu pedido ya tenía delivery gratis; puedes quitar este cupón para
+                          guardarlo para otra compra.
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="flex gap-2">
+                      <input
+                        id="cupon_codigo"
+                        type="text"
+                        value={cuponInput}
+                        onChange={(e) => {
+                          setCuponInput(e.target.value.toUpperCase());
+                          if (cuponError) setCuponError(null);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            void handleAplicarCupon();
+                          }
+                        }}
+                        placeholder="Ej. FLORES15"
+                        aria-invalid={Boolean(cuponError)}
+                        className={`flex-1 min-w-0 h-10 px-3 bg-white border font-mono text-xs text-[#2C2420] uppercase outline-none rounded-md ${
+                          cuponError
+                            ? "border-red-400 focus:border-red-500"
+                            : "border-[#E8DDD0] focus:border-[#2C2420]"
+                        }`}
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAplicarCupon}
+                        disabled={cuponCargando}
+                        className="h-10 px-4 bg-[#2C2420] text-white font-body text-[11px] uppercase tracking-wider rounded-md hover:bg-[#1A1513] disabled:opacity-50 cursor-pointer shrink-0"
+                      >
+                        {cuponCargando ? "..." : "Aplicar"}
+                      </button>
+                    </div>
+                  )}
+                  {cuponError && (
+                    <p className="mt-1.5 text-xs font-body text-red-600">{cuponError}</p>
+                  )}
+                </div>
+
                 {/* Líneas de totales */}
                 <div className="border-t border-[#E8DDD0] pt-4 space-y-3">
-                  <div className="flex justify-between font-body text-sm text-[#8A7A6E]">
+                  <div className="flex justify-between font-body text-sm text-[#5C4D42]">
                     <span>Subtotal</span>
                     <span>S/ {subtotal.toFixed(2)}</span>
                   </div>
-                  <div className="flex justify-between font-body text-sm text-[#8A7A6E]">
+                  {descuentoCupon > 0 ? (
+                    <div className="flex justify-between font-body text-sm text-emerald-700 font-medium">
+                      <span>Descuento ({cuponAplicado?.codigo})</span>
+                      <span>-S/ {descuentoCupon.toFixed(2)}</span>
+                    </div>
+                  ) : cuponDeliveryGratis ? (
+                    <div className="flex justify-between font-body text-sm text-emerald-700 font-medium">
+                      <span>Cupón ({cuponAplicado?.codigo})</span>
+                      <span>Delivery gratis</span>
+                    </div>
+                  ) : null}
+                  <div className="flex justify-between font-body text-sm text-[#5C4D42]">
                     <span>Delivery</span>
                     <span>
-                      {deliveryInfo.esGratis ? (
+                      {deliveryEsGratis ? (
                         <span className="text-emerald-700 font-semibold">GRATIS</span>
                       ) : delivery !== null ? (
                         `S/ ${delivery.toFixed(2)}`
@@ -930,7 +1121,7 @@ function CheckoutPage() {
         open={izipayModalOpen}
         numeroPedido={numeroPedido}
         email={pedidoEmail || watch("email") || ""}
-        total={pedidoResumen?.total ?? totalConDelivery ?? subtotal}
+        total={pedidoResumen?.total ?? totalConDelivery ?? subtotalConDescuento}
         whatsappFallbackUrl={
           pedidoResumen
             ? buildWhatsappPedidoUrl(pedidoResumen)
