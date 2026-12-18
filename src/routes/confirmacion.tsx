@@ -89,16 +89,18 @@ function ConfirmacionPage() {
           quantity: item.cantidad,
         })),
       });
-      trackMetaPurchase({
-        transactionId: numero,
-        value: Number(parsed.total) || 0,
-        items: parsed.items.map((item) => ({
-          id: item.id,
-          name: item.nombre,
-          price: Number(item.precio) || 0,
-          quantity: item.cantidad,
-        })),
-      });
+      if (pagadoOnline) {
+        trackMetaPurchase({
+          transactionId: numero,
+          value: Number(parsed.total) || 0,
+          items: parsed.items.map((item) => ({
+            id: item.id,
+            name: item.nombre,
+            price: Number(item.precio) || 0,
+            quantity: item.cantidad,
+          })),
+        });
+      }
     }
   }, [numero, pagadoOnline]);
 

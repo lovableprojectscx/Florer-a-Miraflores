@@ -28,7 +28,7 @@
 | `AddToCart` | [`cart.ts`](../../src/store/cart.ts) (`agregarItem`) | `content_ids`, `content_name`, `content_type: "product"`, `contents`, `value`, `currency: "PEN"`. Cubre Home, Novedades, Catálogo, Ficha y Recuerdos. |
 | `InitiateCheckout` | [`checkout.tsx`](../../src/routes/checkout.tsx) al entrar al checkout | `content_ids`, `contents`, `num_items`, `value` (subtotal), `currency: "PEN"`. |
 | `Contact` | [`checkout.tsx`](../../src/routes/checkout.tsx) al hacer clic en WhatsApp | `content_name`, `content_ids`, `value`, `currency: "PEN"`. |
-| `Purchase` | [`confirmacion.tsx`](../../src/routes/confirmacion.tsx) al mostrar confirmación | `content_ids`, `contents`, `num_items`, `value` (total), `currency: "PEN"` + `{ eventID: "FM-XXXXXX" }` deduplicado en memoria (listo para deduplicación futura con Conversions API / CAPI). |
+| `Purchase` | [`confirmacion.tsx`](../../src/routes/confirmacion.tsx) **solo cuando `pagado=1` (pago aprobado con Izipay)** | `content_ids`, `contents`, `num_items`, `value` (total), `currency: "PEN"` + `{ eventID: "FM-XXXXXX" }` deduplicado en memoria (listo para deduplicación futura con Conversions API / CAPI). |
 
 ---
 
