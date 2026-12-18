@@ -52,7 +52,10 @@ describe("Meta Pixel (src/lib/meta-pixel.ts)", () => {
     expect(initMetaPixel({ forceHost: true })).toBe(true);
     expect(typeof window.fbq).toBe("function");
     expect(document.querySelectorAll(`script[src="${META_PIXEL_SCRIPT_URL}"]`)).toHaveLength(1);
-    expect(window.fbq?.queue?.[0]).toEqual(["init", META_PIXEL_DEFAULT_ID]);
+    expect(Array.from((window.fbq?.queue?.[0] as ArrayLike<unknown>) ?? [])).toEqual([
+      "init",
+      META_PIXEL_DEFAULT_ID,
+    ]);
 
     // Re-invocar no duplica el script ni el init
     expect(initMetaPixel({ forceHost: true })).toBe(true);
@@ -68,9 +71,9 @@ describe("Meta Pixel (src/lib/meta-pixel.ts)", () => {
     expect(trackMetaPageView("/catalogo", "?categoria=rosas", { forceHost: true })).toBe(false);
     expect(trackMetaPageView("/producto/miel-rosa", "", { forceHost: true })).toBe(true);
 
-    const pageViews = (window.fbq?.queue ?? []).filter(
-      (call) => Array.isArray(call) && call[0] === "track" && call[1] === "PageView",
-    );
+    const pageViews = (window.fbq?.queue ?? [])
+      .map((call) => Array.from(call as ArrayLike<unknown>))
+      .filter((call) => call[0] === "track" && call[1] === "PageView");
     expect(pageViews).toHaveLength(2);
   });
 
@@ -131,7 +134,7 @@ describe("Meta Pixel (src/lib/meta-pixel.ts)", () => {
       ),
     ).toBe(false);
 
-    const queue = (window.fbq?.queue ?? []) as unknown[][];
+    const queue = (window.fbq?.queue ?? []).map((c) => Array.from(c as ArrayLike<unknown>));
     const purchaseCalls = queue.filter((c) => c[0] === "track" && c[1] === "Purchase");
     expect(purchaseCalls).toHaveLength(1);
     expect(purchaseCalls[0][2]).toMatchObject({
@@ -147,7 +150,7 @@ describe("Meta Pixel (src/lib/meta-pixel.ts)", () => {
   it("revoca consentimiento en Meta Pixel al llamar revokeMetaPixelConsent", () => {
     expect(initMetaPixel({ forceHost: true })).toBe(true);
     revokeMetaPixelConsent();
-    const queue = (window.fbq?.queue ?? []) as unknown[][];
+    const queue = (window.fbq?.queue ?? []).map((c) => Array.from(c as ArrayLike<unknown>));
     expect(queue).toContainEqual(["consent", "revoke"]);
   });
 
@@ -163,7 +166,7 @@ describe("Meta Pixel (src/lib/meta-pixel.ts)", () => {
       { forceHost: true },
     );
 
-    const queue = (window.fbq?.queue ?? []) as unknown[][];
+    const queue = (window.fbq?.queue ?? []).map((c) => Array.from(c as ArrayLike<unknown>));
     const events = ["ViewContent", "AddToCart", "InitiateCheckout", "Purchase"];
     for (const ev of events) {
       const call = queue.find((c) => c[0] === "track" && c[1] === ev);

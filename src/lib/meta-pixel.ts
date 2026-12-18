@@ -71,11 +71,14 @@ export function initMetaPixel(options?: { forceHost?: boolean }): boolean {
   if (metaPixelInitialized) return true;
 
   if (typeof window.fbq !== "function") {
-    const fbqStub: FbqFunction = function fbq(...args: unknown[]) {
+    const fbqStub: FbqFunction = function fbq() {
       if (fbqStub.callMethod) {
-        fbqStub.callMethod(...args);
+        // fbevents.js exige pasar el objeto `arguments` con .apply(fbqStub, arguments)
+        // eslint-disable-next-line prefer-rest-params, prefer-spread
+        fbqStub.callMethod.apply(fbqStub, arguments as unknown as unknown[]);
       } else {
-        fbqStub.queue?.push(args);
+        // eslint-disable-next-line prefer-rest-params
+        fbqStub.queue?.push(arguments);
       }
     };
     fbqStub.push = fbqStub;
