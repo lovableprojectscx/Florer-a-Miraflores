@@ -218,6 +218,7 @@ Deno.serve(async (req: Request) => {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          apikey: serviceRoleKey,
           Authorization: `Bearer ${serviceRoleKey}`,
         },
         body: JSON.stringify({
@@ -225,6 +226,7 @@ Deno.serve(async (req: Request) => {
           clientIp,
           clientUserAgent,
         }),
+        signal: AbortSignal.timeout(5000),
       }).catch((err) => {
         console.warn("[verify-izipay-payment] Error invocando meta-capi (no bloqueante):", err);
       });

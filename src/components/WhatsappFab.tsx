@@ -1,4 +1,6 @@
 import { Phone } from "lucide-react";
+import { trackGa4WhatsappLead } from "@/lib/ga4";
+import { trackMetaContact } from "@/lib/meta-pixel";
 import { buildWhatsappContactoUrl } from "@/lib/whatsapp-pedido";
 import type { ConfigRow } from "@/types/database";
 
@@ -11,7 +13,7 @@ interface Props {
 export function WhatsappFab({ config, phoneOverride, className }: Props) {
   const whatsapp = phoneOverride?.trim() || config?.whatsapp || "+51 939 777 654";
   const digits = whatsapp.replace(/\D/g, "") || "51939777654";
-  const whatsappUrl = buildWhatsappContactoUrl(whatsapp);
+  const whatsappUrl = buildWhatsappContactoUrl(whatsapp, config?.whatsapp_mensaje_contacto);
 
   return (
     <div
@@ -40,6 +42,10 @@ export function WhatsappFab({ config, phoneOverride, className }: Props) {
         href={whatsappUrl}
         target="_blank"
         rel="noopener noreferrer"
+        onClick={() => {
+          trackGa4WhatsappLead({ source: "whatsapp_fab" });
+          trackMetaContact({ source: "whatsapp_fab" });
+        }}
         aria-label="Chatea por WhatsApp con Florería Miraflores"
         className="flex items-center gap-2 group"
       >
