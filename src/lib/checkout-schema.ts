@@ -104,6 +104,7 @@ export const checkoutSchema = z
           .regex(/^\d+$/, "Solo números"),
       ),
     email: z.string().email("Ingresa un email válido"),
+    nombre_destinatario: z.string().trim().min(2, "Ingresa el nombre y apellido de quien recibe"),
     distrito_id: z.string().min(1, "Selecciona un distrito"),
     direccion: z.string().min(5, "Ingresa tu dirección completa"),
     referencia: z.string().optional(),

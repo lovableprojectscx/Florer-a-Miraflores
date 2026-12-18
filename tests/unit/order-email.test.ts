@@ -22,6 +22,7 @@ vi.mock("@/lib/supabase", () => ({
 const SAMPLE_ORDER: OrderEmailData = {
   numero: "FM-123456",
   nombreCliente: 'Sofía <script>alert("x")</script>',
+  nombreDestinatario: "Ana Torres",
   telefono: "999888777",
   email: "cliente@ejemplo.com",
   distritoNombre: "Miraflores",
@@ -56,6 +57,7 @@ describe("order-email helpers (RF-080)", () => {
     const text = buildOrderEmailAdminText(SAMPLE_ORDER);
 
     expect(html).toContain("FM-123456");
+    expect(html).toContain("Ana Torres");
     expect(html).toContain("2x Ramo Primavera");
     expect(html).toContain("S/ 505.00 PEN");
     expect(html).toContain("https://floreriamiraflores.com/admin/pedidos");
@@ -63,6 +65,7 @@ describe("order-email helpers (RF-080)", () => {
     expect(html).toContain("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;");
 
     expect(text).toContain("FM-123456");
+    expect(text).toContain("Recibe: Ana Torres");
     expect(text).toContain("TOTAL: S/ 505.00 PEN");
     expect(text).toContain("Horario: Tarde (12:00 pm – 5:00 pm)");
   });
@@ -72,11 +75,13 @@ describe("order-email helpers (RF-080)", () => {
     const text = buildOrderEmailClientText(SAMPLE_ORDER);
 
     expect(html).toContain("FM-123456");
+    expect(html).toContain("Ana Torres");
     expect(html).toContain("S/ 505.00 PEN");
     expect(html).toContain("https://wa.me/51990937273?text=");
     expect(html).not.toContain("<script>");
 
     expect(text).toContain("FM-123456");
+    expect(text).toContain("Recibe: Ana Torres");
     expect(text).toContain("Total: S/ 505.00 PEN");
   });
 

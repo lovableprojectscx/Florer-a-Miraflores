@@ -203,6 +203,14 @@ function DetalleModal({ pedido, onClose, onUpdate }: DetalleModalProps) {
               Entrega
             </p>
             <div className="grid grid-cols-2 gap-x-6 gap-y-2">
+              {pedido.nombre_destinatario && (
+                <div className="col-span-2">
+                  <p className="font-body text-xs text-[#8A7A6E]">Persona que recibe</p>
+                  <p className="font-body text-sm font-medium text-[#2C2420]">
+                    {pedido.nombre_destinatario}
+                  </p>
+                </div>
+              )}
               <div>
                 <p className="font-body text-xs text-[#8A7A6E]">Fecha</p>
                 <p className="font-body text-sm text-[#2C2420]">

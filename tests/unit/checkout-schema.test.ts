@@ -5,6 +5,7 @@ const baseValidData = () => ({
   nombre: "María García",
   telefono: "999600482",
   email: "maria@correo.com",
+  nombre_destinatario: "Ana Torres",
   distrito_id: "dist-miraflores",
   direccion: "Av. Larco 1234, Miraflores",
   referencia: "Frente al parque",
@@ -22,6 +23,20 @@ describe("checkoutSchema", () => {
   it("acepta un formulario válido", () => {
     const res = checkoutSchema.safeParse(baseValidData());
     expect(res.success).toBe(true);
+  });
+
+  it("rechaza si falta o es muy corto el nombre y apellido de quien recibe", () => {
+    const vacio = checkoutSchema.safeParse({
+      ...baseValidData(),
+      nombre_destinatario: "   ",
+    });
+    expect(vacio.success).toBe(false);
+
+    const muyCorto = checkoutSchema.safeParse({
+      ...baseValidData(),
+      nombre_destinatario: "A",
+    });
+    expect(muyCorto.success).toBe(false);
   });
 
   it("rechaza si no se aceptan los términos y condiciones (acepto_terminos false o ausente)", () => {

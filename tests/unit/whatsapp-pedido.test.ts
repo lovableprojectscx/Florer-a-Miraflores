@@ -55,6 +55,7 @@ describe("whatsapp-pedido helpers", () => {
       delivery: 15,
       total: 335,
       nombreCliente: "Sofía Pérez",
+      nombreDestinatario: "Ana Torres",
       telefono: "987654321",
       distritoNombre: "San Isidro",
       direccion: "Av. Conquistadores 450",
@@ -67,6 +68,7 @@ describe("whatsapp-pedido helpers", () => {
     expect(msg).toContain("Delivery (San Isidro): S/ 15.00");
     expect(msg).toContain("*Total: S/ 335.00 PEN*");
     expect(msg).toContain("Cliente: Sofía Pérez");
+    expect(msg).toContain("Recibe: Ana Torres");
     expect(msg).toContain("Horario: Tarde (12 pm – 5 pm)");
 
     const url = buildWhatsappPedidoUrl({

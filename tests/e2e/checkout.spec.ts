@@ -16,12 +16,19 @@ test.describe("Checkout E2E — Flujo completo con interceptación segura", () =
     page,
   }) => {
     let interceptedCount = 0;
+    let interceptedPayload: Record<string, unknown> | null = null;
     let emailInterceptedCount = 0;
 
     // Regla de oro: interceptar SIEMPRE el POST a pedidos para no crear datos reales en producción
     await page.route("**/rest/v1/pedidos*", async (route) => {
       if (route.request().method() === "POST") {
         interceptedCount++;
+        try {
+          const parsed = route.request().postDataJSON();
+          interceptedPayload = Array.isArray(parsed) ? parsed[0] : parsed;
+        } catch {
+          interceptedPayload = null;
+        }
         await route.fulfill({
           status: 201,
           contentType: "application/json",
@@ -63,6 +70,7 @@ test.describe("Checkout E2E — Flujo completo con interceptación segura", () =
     await expect(form.getByText("Ingresa tu nombre completo")).toBeVisible();
     await expect(form.getByText("El teléfono debe tener al menos 9 dígitos")).toBeVisible();
     await expect(form.getByText("Ingresa un email válido")).toBeVisible();
+    await expect(form.getByText("Ingresa el nombre y apellido de quien recibe")).toBeVisible();
     await expect(form.getByText("Selecciona un distrito")).toBeVisible();
     await expect(form.getByText("Ingresa tu dirección completa")).toBeVisible();
     await expect(page.locator("#fecha_entrega")).not.toHaveValue("");
@@ -95,6 +103,7 @@ test.describe("Checkout E2E — Flujo completo con interceptación segura", () =
     await page.locator("#nombre").fill("Cliente Prueba E2E");
     await page.locator("#telefono").fill("999888777");
     await page.locator("#email").fill("e2e@floreriamiraflores.com");
+    await page.locator("#nombre_destinatario").fill("Ana Torres Destinatario");
     await page.locator("#direccion").fill("Av. Larco 1234, Miraflores");
     await page.locator("#fecha_entrega").fill(getSafeFutureDate());
     await page.locator("#hora_entrega").selectOption("manana");
@@ -112,6 +121,7 @@ test.describe("Checkout E2E — Flujo completo con interceptación segura", () =
     // Verificar que la interceptación de red ocurrió (0 escrituras en BD real y disparo de correo)
     await expect.poll(() => interceptedCount).toBe(1);
     await expect.poll(() => emailInterceptedCount).toBe(1);
+    expect(interceptedPayload?.nombre_destinatario).toBe("Ana Torres Destinatario");
 
     // Modal de pedido registrado -> verificar enlace WhatsApp con detalle y navegar a /confirmacion
     await expect(page.getByRole("heading", { name: "¡Pedido registrado!" })).toBeVisible();
@@ -120,6 +130,7 @@ test.describe("Checkout E2E — Flujo completo con interceptación segura", () =
       .getAttribute("href");
     expect(modalWaHref).toContain("wa.me/");
     expect(decodeURIComponent(modalWaHref || "")).toContain("Detalle del pedido:");
+    expect(decodeURIComponent(modalWaHref || "")).toContain("Recibe: Ana Torres Destinatario");
 
     await page.getByRole("button", { name: "Ver resumen del pedido" }).click();
 

@@ -76,6 +76,7 @@ export interface WhatsappCarritoParams {
   distritoNombre?: string | null;
   delivery?: number | null;
   nombre?: string;
+  nombreDestinatario?: string;
   direccion?: string;
   fechaEntrega?: string;
   horaEntrega?: string;
@@ -91,6 +92,7 @@ export function buildWhatsappCarritoMessage({
   distritoNombre,
   delivery,
   nombre,
+  nombreDestinatario,
   direccion,
   fechaEntrega,
   horaEntrega,
@@ -115,6 +117,7 @@ export function buildWhatsappCarritoMessage({
 
   const extras: string[] = [];
   if (nombre?.trim()) extras.push(`Nombre: ${nombre.trim()}`);
+  if (nombreDestinatario?.trim()) extras.push(`Recibe: ${nombreDestinatario.trim()}`);
   if (distritoNombre) extras.push(`Distrito: ${distritoNombre}`);
   if (direccion?.trim()) extras.push(`Dirección: ${direccion.trim()}`);
   if (fechaEntrega?.trim()) extras.push(`Fecha de entrega: ${fechaEntrega.trim()}`);
@@ -144,6 +147,7 @@ export interface WhatsappPedidoParams {
   delivery: number;
   total: number;
   nombreCliente?: string;
+  nombreDestinatario?: string;
   telefono?: string;
   distritoNombre?: string;
   direccion?: string;
@@ -175,6 +179,9 @@ export function buildWhatsappPedidoMessage(params: Omit<WhatsappPedidoParams, "w
   const entregaLines: string[] = [];
   if (params.nombreCliente?.trim()) entregaLines.push(`Cliente: ${params.nombreCliente.trim()}`);
   if (params.telefono?.trim()) entregaLines.push(`Teléfono: +51 ${params.telefono.trim()}`);
+  if (params.nombreDestinatario?.trim()) {
+    entregaLines.push(`Recibe: ${params.nombreDestinatario.trim()}`);
+  }
   if (params.distritoNombre?.trim()) entregaLines.push(`Distrito: ${params.distritoNombre.trim()}`);
   if (params.direccion?.trim()) entregaLines.push(`Dirección: ${params.direccion.trim()}`);
   if (params.referencia?.trim()) entregaLines.push(`Referencia: ${params.referencia.trim()}`);

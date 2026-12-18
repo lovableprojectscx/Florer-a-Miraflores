@@ -9,6 +9,7 @@ export interface OrderEmailItem {
 export interface OrderEmailData {
   numero: string;
   nombreCliente: string;
+  nombreDestinatario?: string | null;
   telefono: string;
   email: string;
   distritoNombre?: string | null;
@@ -62,6 +63,7 @@ export function buildOrderEmailAdminText(order: OrderEmailData): string {
     `Correo: ${order.email}`,
     "",
     "DATOS DE ENTREGA:",
+    ...(order.nombreDestinatario?.trim() ? [`Recibe: ${order.nombreDestinatario.trim()}`] : []),
     `Distrito: ${order.distritoNombre || "No especificado"}`,
     `Dirección: ${order.direccion}`,
   ];
@@ -132,6 +134,7 @@ export function buildOrderEmailAdminHtml(order: OrderEmailData): string {
 
         <h2 style="margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:1px;color:#8A7A6E;">Entrega</h2>
         <p style="margin:0 0 16px;font-size:14px;line-height:1.6;">
+          ${order.nombreDestinatario?.trim() ? `<strong>Recibe:</strong> ${escapeEmailHtml(order.nombreDestinatario.trim())}<br/>` : ""}
           <strong>Distrito:</strong> ${escapeEmailHtml(order.distritoNombre || "No especificado")}<br/>
           <strong>Dirección:</strong> ${escapeEmailHtml(order.direccion)}<br/>
           ${order.referencia?.trim() ? `<strong>Referencia:</strong> ${escapeEmailHtml(order.referencia.trim())}<br/>` : ""}
@@ -190,6 +193,7 @@ export function buildOrderEmailClientText(order: OrderEmailData): string {
     `Total: ${formatPen(order.total)} PEN`,
     "",
     "Datos de entrega:",
+    ...(order.nombreDestinatario?.trim() ? [`Recibe: ${order.nombreDestinatario.trim()}`] : []),
     `Dirección: ${order.direccion}`,
     `Fecha: ${order.fechaEntrega} · ${formatHorario(order.horaEntrega)}`,
     "",
@@ -250,6 +254,7 @@ export function buildOrderEmailClientHtml(order: OrderEmailData): string {
         </table>
 
         <p style="margin:0 0 20px;font-size:14px;line-height:1.6;background:#FDFAF6;padding:12px 14px;border:1px solid #E8DDD0;border-radius:6px;">
+          ${order.nombreDestinatario?.trim() ? `<strong>Recibe:</strong> ${escapeEmailHtml(order.nombreDestinatario.trim())}<br/>` : ""}
           <strong>Entrega:</strong> ${escapeEmailHtml(order.direccion)}<br/>
           <strong>Fecha y horario:</strong> ${escapeEmailHtml(order.fechaEntrega)} · ${escapeEmailHtml(formatHorario(order.horaEntrega))}
         </p>

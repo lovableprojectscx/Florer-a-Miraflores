@@ -109,6 +109,7 @@ function CheckoutPage() {
   // Actualiza delivery al cambiar distrito
   const watchDistritoId = watch("distrito_id");
   const watchNombre = watch("nombre");
+  const watchNombreDestinatario = watch("nombre_destinatario");
   const watchDireccion = watch("direccion");
   const watchFecha = watch("fecha_entrega");
   const watchHora = watch("hora_entrega");
@@ -130,6 +131,7 @@ function CheckoutPage() {
     distritoNombre: distritoActual?.nombre ?? null,
     delivery,
     nombre: watchNombre,
+    nombreDestinatario: watchNombreDestinatario,
     direccion: watchDireccion,
     fechaEntrega: watchFecha,
     horaEntrega: watchHora,
@@ -148,6 +150,7 @@ function CheckoutPage() {
         distrito_id: data.distrito_id,
         email: data.email.trim().toLowerCase(),
         nombre: data.nombre.trim(),
+        nombre_destinatario: data.nombre_destinatario.trim(),
         telefono: data.telefono.trim(),
         direccion: data.direccion.trim(),
         fecha_entrega: data.fecha_entrega,
@@ -159,6 +162,7 @@ function CheckoutPage() {
       if (!numero || lastOrderKey !== orderFingerprint) {
         numero = await crearPedido({
           nombre_cliente: data.nombre,
+          nombre_destinatario: data.nombre_destinatario,
           telefono: data.telefono,
           email: data.email,
           distrito_id: data.distrito_id,
@@ -193,6 +197,7 @@ function CheckoutPage() {
         delivery: deliveryValue,
         total: totalValue,
         nombreCliente: data.nombre,
+        nombreDestinatario: data.nombre_destinatario,
         telefono: data.telefono,
         distritoNombre: distritoActual?.nombre,
         direccion: data.direccion,
@@ -338,6 +343,31 @@ function CheckoutPage() {
                 Datos de entrega
               </legend>
               <div className="space-y-5">
+                {/* Nombre de quien recibe */}
+                <div>
+                  <label
+                    htmlFor="nombre_destinatario"
+                    className="block font-body text-sm text-[#2C2420] mb-1.5"
+                  >
+                    Nombre y apellido de quien recibe <span className="text-[#C4956A]">*</span>
+                  </label>
+                  <input
+                    id="nombre_destinatario"
+                    type="text"
+                    autoComplete="off"
+                    placeholder="Ej. Ana Torres"
+                    {...register("nombre_destinatario")}
+                    className={`w-full h-12 px-4 bg-white border font-body text-base sm:text-sm text-[#2C2420] placeholder:text-[#8A7A6E]/60 outline-none transition-colors focus:border-[#2C2420] rounded-md shadow-xs ${
+                      errors.nombre_destinatario ? "border-red-400" : "border-[#E8DDD0]"
+                    }`}
+                  />
+                  {errors.nombre_destinatario && (
+                    <p className="mt-1.5 text-xs font-body text-red-500">
+                      {errors.nombre_destinatario.message}
+                    </p>
+                  )}
+                </div>
+
                 {/* Distrito */}
                 <div>
                   <label

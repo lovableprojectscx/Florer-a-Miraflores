@@ -824,6 +824,7 @@ export async function getColecciones(): Promise<ColeccionConCategoria[]> {
 
 export interface CrearPedidoInput {
   nombre_cliente: string;
+  nombre_destinatario?: string;
   telefono: string;
   email: string;
   distrito_id: string;
@@ -911,6 +912,7 @@ export async function crearPedido(input: CrearPedidoInput): Promise<string> {
     const { error } = await supabase.from("pedidos").insert({
       numero,
       nombre_cliente: input.nombre_cliente,
+      nombre_destinatario: input.nombre_destinatario?.trim() || null,
       telefono: input.telefono,
       email: input.email,
       distrito_id: input.distrito_id,

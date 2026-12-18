@@ -60,6 +60,7 @@ interface PedidoRow {
   id: string;
   numero: string;
   nombre_cliente: string | null;
+  nombre_destinatario: string | null;
   telefono: string | null;
   email: string | null;
   distrito_id: string | null;
@@ -113,6 +114,7 @@ function buildAdminEmail(pedido: PedidoRow, distritoNombre: string) {
     `Teléfono: +51 ${pedido.telefono ?? ""}`,
     `Correo: ${pedido.email ?? ""}`,
     "",
+    pedido.nombre_destinatario?.trim() ? `Recibe: ${pedido.nombre_destinatario.trim()}` : null,
     `Distrito: ${distritoNombre}`,
     `Dirección: ${pedido.direccion ?? ""}`,
     pedido.referencia?.trim() ? `Referencia: ${pedido.referencia.trim()}` : null,
@@ -157,6 +159,7 @@ function buildAdminEmail(pedido: PedidoRow, distritoNombre: string) {
         </p>
         <h2 style="margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:1px;color:#8A7A6E;">Entrega</h2>
         <p style="margin:0 0 16px;font-size:14px;line-height:1.6;">
+          ${pedido.nombre_destinatario?.trim() ? `<strong>Recibe:</strong> ${escapeHtml(pedido.nombre_destinatario.trim())}<br/>` : ""}
           <strong>Distrito:</strong> ${escapeHtml(distritoNombre)}<br/>
           <strong>Dirección:</strong> ${escapeHtml(pedido.direccion)}<br/>
           ${pedido.referencia?.trim() ? `<strong>Referencia:</strong> ${escapeHtml(pedido.referencia.trim())}<br/>` : ""}
@@ -218,6 +221,7 @@ function buildClientEmail(pedido: PedidoRow, distritoNombre: string) {
     `Delivery (${distritoNombre}): ${formatPen(Number(pedido.delivery ?? 0))}`,
     `Total: ${formatPen(Number(pedido.total ?? 0))} PEN`,
     "",
+    ...(pedido.nombre_destinatario?.trim() ? [`Recibe: ${pedido.nombre_destinatario.trim()}`] : []),
     `Entrega: ${pedido.direccion ?? ""}`,
     `Fecha y horario: ${pedido.fecha_entrega ?? ""} · ${horario}`,
     "",
@@ -256,6 +260,7 @@ function buildClientEmail(pedido: PedidoRow, distritoNombre: string) {
           </tr>
         </table>
         <p style="margin:0 0 20px;font-size:14px;line-height:1.6;background:#FDFAF6;padding:12px 14px;border:1px solid #E8DDD0;border-radius:6px;">
+          ${pedido.nombre_destinatario?.trim() ? `<strong>Recibe:</strong> ${escapeHtml(pedido.nombre_destinatario.trim())}<br/>` : ""}
           <strong>Entrega:</strong> ${escapeEmailHtmlInline(pedido.direccion)}<br/>
           <strong>Fecha y horario:</strong> ${escapeHtml(pedido.fecha_entrega)} · ${escapeHtml(horario)}
         </p>
@@ -327,7 +332,7 @@ Deno.serve(async (req: Request) => {
     const { data: pedido, error: dbError } = await supabase
       .from("pedidos")
       .select(
-        "id, numero, nombre_cliente, telefono, email, distrito_id, direccion, referencia, fecha_entrega, hora_entrega, notas, productos, subtotal, delivery, total, estado, correo_enviado_at",
+        "id, numero, nombre_cliente, nombre_destinatario, telefono, email, distrito_id, direccion, referencia, fecha_entrega, hora_entrega, notas, productos, subtotal, delivery, total, estado, correo_enviado_at",
       )
       .eq("numero", numeroPedido)
       .maybeSingle<PedidoRow>();

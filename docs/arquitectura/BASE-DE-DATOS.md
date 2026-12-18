@@ -43,7 +43,7 @@ Se crearon las 10 tablas requeridas en el esquema `public`, utilizando `uuid` co
 | `colecciones_home` | Colecciones destacadas en el Home. Campos: `categoria_id`, `imagen_custom_url`, `orden`, `activo`.                                                                                                                                                                                           |
 | `faqs`             | Preguntas frecuentes. Campos: `pregunta`, `respuesta`, `orden`, `activo`.                                                                                                                                                                                                                    |
 | `distritos`        | Zonas de cobertura y costos de delivery. Campos: `nombre`, `precio_delivery`, `activo`.                                                                                                                                                                                                      |
-| `pedidos`          | Órdenes de los clientes. Campos: `numero` (único), `nombre_cliente`, `telefono`, `email`, `distrito_id`, `direccion`, `referencia`, `fecha_entrega`, `hora_entrega`, `productos` (jsonb), desglose de precios (subtotal, delivery, total), `estado`, `izi_transaction_id` (Izipay), `notas`. |
+| `pedidos`          | Órdenes de los clientes. Campos: `numero` (único), `nombre_cliente`, `nombre_destinatario`, `telefono`, `email`, `distrito_id`, `direccion`, `referencia`, `fecha_entrega`, `hora_entrega`, `productos` (jsonb), desglose de precios (subtotal, delivery, total), `estado`, `izi_transaction_id` (Izipay), `notas`, `acepto_terminos`, `acepto_terminos_at`, `correo_enviado_at`. |
 | `suscriptores`     | Leads capturados vía popup y listón lateral. Campos: `id`, `telefono`, `origen`, `created_at`.                                                                                                                                                                                               |
 
 ### Relaciones (Claves Foráneas)
@@ -309,3 +309,15 @@ Evolución arquitectónica para reemplazar los artículos teóricos de blog por 
 
 - Se aprovechan los buckets públicos `testimonios` y `blog` (o nuevo alias `recuerdos`) con lectura pública libre y escritura/borrado restringidos a `is_admin()`.
 - Optimización estricta: imágenes en WebP de alta fidelidad con miniaturas responsivas para carga ultrarrápida mediante `subirImagenConMiniaturas`.
+
+---
+
+## 12. Nombre del Destinatario en Pedidos (Migración 020)
+
+Script: [`docs/sql/020-pedidos-nombre-destinatario.sql`](../sql/020-pedidos-nombre-destinatario.sql) (aplicado en producción `sdrkiomeesoctsxeidmu`).
+
+- **Columna añadida:** `public.pedidos.nombre_destinatario` (`text`, `NULL` permitido).
+- **Propósito:** Registrar el nombre y apellido completo de la persona que recibe el arreglo floral (distinto al comprador `nombre_cliente`).
+- **Validación:** Obligatorio en el formulario de checkout (`checkoutSchema` en `src/lib/checkout-schema.ts`, mínimo 2 caracteres); nullable en PostgreSQL para mantener retrocompatibilidad con pedidos históricos y el dry-run de seguridad RLS (`__RLS_TAMPER_DRY_RUN__`).
+- **Impacto en RLS y Trigger Anti-Tampering:** Ninguno. La política `insert_public` (`INSERT` para `anon` y `authenticated` con `WITH CHECK (true)`) y el trigger `trg_pedidos_zz_integridad_precios` siguen operando sin cambios; `anon` continúa sin permisos de `SELECT`, `UPDATE` ni `DELETE` sobre `pedidos`.
+- **Visualización:** Incluido en el detalle del pedido del panel admin (`/admin/pedidos`), mensajes de WhatsApp (`src/lib/whatsapp-pedido.ts`) y correos transaccionales (`src/lib/order-email.ts` y Edge Function `send-order-email`).

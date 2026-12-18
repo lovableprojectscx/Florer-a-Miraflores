@@ -108,6 +108,7 @@ describe("Sprint 1 — Persistencia carrito, Edge Cache, GA4 E-Commerce y UX Che
     const base = {
       nombre: "María García",
       email: "maria@correo.com",
+      nombre_destinatario: "Ana Torres",
       distrito_id: "dist-1",
       direccion: "Av. Larco 123, Miraflores",
       fecha_entrega: getFechaMinima(),

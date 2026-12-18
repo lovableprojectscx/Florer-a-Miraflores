@@ -203,6 +203,7 @@ export interface PedidoRow {
   id: string;
   numero: string | null;
   nombre_cliente: string | null;
+  nombre_destinatario?: string | null;
   telefono: string | null;
   email: string | null;
   distrito_id: string | null;
