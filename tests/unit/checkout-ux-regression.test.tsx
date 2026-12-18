@@ -42,7 +42,9 @@ describe("Regresiones de Checkout, Izipay y WhatsApp", () => {
       name: /Chatea por WhatsApp/i,
     });
     expect(waLinkDefault.getAttribute("href")).toContain("https://wa.me/51939777654?text=");
-    expect(decodeURIComponent(waLinkDefault.getAttribute("href") ?? "")).toContain("página web");
+    expect(decodeURIComponent(waLinkDefault.getAttribute("href") ?? "")).toContain(
+      "vengo de la web",
+    );
 
     rerender(<WhatsappFab config={BASE_CONFIG} phoneOverride={BASE_CONFIG.whatsapp_pedidos} />);
     const waLinkOverride = screen.getByRole("link", {

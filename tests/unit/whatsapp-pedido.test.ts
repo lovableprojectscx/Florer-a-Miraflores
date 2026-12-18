@@ -110,7 +110,7 @@ describe("whatsapp-pedido helpers", () => {
     expect(urlDefault).toBe(
       `https://wa.me/51939777654?text=${encodeURIComponent(DEFAULT_WHATSAPP_CONTACTO_MENSAJE)}`,
     );
-    expect(decodeURIComponent(urlDefault)).toContain("página web");
+    expect(decodeURIComponent(urlDefault)).toContain("vengo de la web");
 
     const urlCustom = buildWhatsappContactoUrl("+51 990 937 273", "Consulta personalizada web");
     expect(urlCustom).toBe(
