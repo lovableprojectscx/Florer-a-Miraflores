@@ -14,6 +14,7 @@ import {
   trackMetaPurchase,
   trackMetaViewContent,
 } from "@/lib/meta-pixel";
+import { useCartStore } from "@/store/cart";
 
 describe("Meta Pixel (src/lib/meta-pixel.ts)", () => {
   beforeEach(() => {
@@ -148,5 +149,42 @@ describe("Meta Pixel (src/lib/meta-pixel.ts)", () => {
     revokeMetaPixelConsent();
     const queue = (window.fbq?.queue ?? []) as unknown[][];
     expect(queue).toContainEqual(["consent", "revoke"]);
+  });
+
+  it("mantiene exactamente el mismo product.id en content_ids y currency PEN en todo el embudo e-commerce", () => {
+    const productId = "550e8400-e29b-41d4-a716-446655440000";
+    const item = { id: productId, name: "Box Rosas Rojas", price: 185.5, quantity: 2 };
+
+    trackMetaViewContent(item, { forceHost: true });
+    trackMetaAddToCart(item, { forceHost: true });
+    trackMetaInitiateCheckout([item], 371, { forceHost: true });
+    trackMetaPurchase(
+      { transactionId: "FM-777111", value: 386, items: [item] },
+      { forceHost: true },
+    );
+
+    const queue = (window.fbq?.queue ?? []) as unknown[][];
+    const events = ["ViewContent", "AddToCart", "InitiateCheckout", "Purchase"];
+    for (const ev of events) {
+      const call = queue.find((c) => c[0] === "track" && c[1] === ev);
+      expect(call, `Falta el evento ${ev}`).toBeDefined();
+      const payload = call![2] as { content_ids?: string[]; currency?: string; value?: number };
+      expect(payload.content_ids).toEqual([productId]);
+      expect(payload.currency).toBe("PEN");
+      expect(typeof payload.value).toBe("number");
+      expect(payload.value).toBeGreaterThan(0);
+    }
+
+    // useCartStore.agregarItem también dispara AddToCart en hosts productivos (en localhost es no-op seguro)
+    useCartStore.setState({ items: [], isOpen: false });
+    useCartStore.getState().agregarItem({
+      id: productId,
+      nombre: "Box Rosas Rojas",
+      precio: 185.5,
+      imagen: "/box.webp",
+      cantidad: 1,
+    });
+    expect(useCartStore.getState().items).toHaveLength(1);
+    useCartStore.setState({ items: [], isOpen: false });
   });
 });
