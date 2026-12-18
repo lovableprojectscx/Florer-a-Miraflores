@@ -63,6 +63,10 @@ describe("Cloudflare Workers Edge Cache y Cabeceras de Seguridad (src/server.ts)
     expect(prodRes.headers.get("Content-Security-Policy")).toContain(
       "floreriamiraflores.b-cdn.net",
     );
+    expect(prodRes.headers.get("Content-Security-Policy")).toContain(
+      "https://connect.facebook.net",
+    );
+    expect(prodRes.headers.get("Content-Security-Policy")).toContain("https://www.facebook.com");
     expect(prodRes.headers.get("X-Robots-Tag")).toBeNull();
 
     const previewRes = applyResponseHeaders(

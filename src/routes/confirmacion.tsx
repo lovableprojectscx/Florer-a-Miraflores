@@ -16,6 +16,7 @@ import {
   type WhatsappPedidoParams,
 } from "@/lib/whatsapp-pedido";
 import { trackGa4Purchase } from "@/lib/ga4";
+import { trackMetaPurchase } from "@/lib/meta-pixel";
 
 // ─── Search params schema ─────────────────────────────────────────────────────
 
@@ -84,6 +85,16 @@ function ConfirmacionPage() {
         items: parsed.items.map((item) => ({
           item_id: item.id,
           item_name: item.nombre,
+          price: Number(item.precio) || 0,
+          quantity: item.cantidad,
+        })),
+      });
+      trackMetaPurchase({
+        transactionId: numero,
+        value: Number(parsed.total) || 0,
+        items: parsed.items.map((item) => ({
+          id: item.id,
+          name: item.nombre,
           price: Number(item.precio) || 0,
           quantity: item.cantidad,
         })),

@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
+import { trackMetaAddToCart } from "@/lib/meta-pixel";
 
 export const CART_STORAGE_KEY = "fm_cart_v1";
 
@@ -50,20 +51,25 @@ export const useCartStore = create<CartStore>()(
       isOpen: false,
 
       agregarItem: (producto) => {
+        const qty = producto.cantidad ?? 1;
         set((state) => {
           const existente = state.items.find((i) => i.id === producto.id);
           if (existente) {
             return {
               items: state.items.map((i) =>
-                i.id === producto.id
-                  ? { ...i, cantidad: i.cantidad + (producto.cantidad ?? 1) }
-                  : i,
+                i.id === producto.id ? { ...i, cantidad: i.cantidad + qty } : i,
               ),
             };
           }
           return {
-            items: [...state.items, { ...producto, cantidad: producto.cantidad ?? 1 }],
+            items: [...state.items, { ...producto, cantidad: qty }],
           };
+        });
+        trackMetaAddToCart({
+          id: producto.id,
+          name: producto.nombre,
+          price: Number(producto.precio),
+          quantity: qty,
         });
       },
 

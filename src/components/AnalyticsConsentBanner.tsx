@@ -9,6 +9,7 @@ import {
   trackGa4PageView,
   type AnalyticsConsentState,
 } from "@/lib/ga4";
+import { initMetaPixel, revokeMetaPixelConsent, trackMetaPageView } from "@/lib/meta-pixel";
 
 /**
  * Gestiona el consentimiento opcional previo de Google Analytics 4 (sin publicidad ni PII)
@@ -28,6 +29,7 @@ export function AnalyticsConsentBanner() {
     setHydrated(true);
     if (stored !== "denied") {
       initGa4WithConsent();
+      initMetaPixel();
     }
   }, []);
 
@@ -35,6 +37,7 @@ export function AnalyticsConsentBanner() {
   useEffect(() => {
     if (!hydrated || consent === "denied") return;
     trackGa4PageView(pathname, searchStr);
+    trackMetaPageView(pathname, searchStr);
   }, [hydrated, consent, pathname, searchStr]);
 
   const handleAccept = () => {
@@ -43,10 +46,14 @@ export function AnalyticsConsentBanner() {
     if (initGa4WithConsent()) {
       trackGa4PageView(pathname, searchStr);
     }
+    if (initMetaPixel()) {
+      trackMetaPageView(pathname, searchStr);
+    }
   };
 
   const handleDecline = () => {
     revokeGa4Consent();
+    revokeMetaPixelConsent();
     setConsent("denied");
   };
 

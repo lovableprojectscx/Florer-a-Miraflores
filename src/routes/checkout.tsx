@@ -12,6 +12,7 @@ import { useCartStore } from "@/store/cart";
 import { getDistritos, getCategorias, getConfig, crearPedido } from "@/lib/queries";
 import { imagenUrl } from "@/lib/image-utils";
 import { trackGa4BeginCheckout, trackGa4WhatsappLead } from "@/lib/ga4";
+import { trackMetaContact, trackMetaInitiateCheckout } from "@/lib/meta-pixel";
 import {
   checkoutSchema,
   getFechaMinima,
@@ -97,6 +98,15 @@ function CheckoutPage() {
       items.map((item) => ({
         item_id: item.id,
         item_name: item.nombre,
+        price: Number(item.precio) || 0,
+        quantity: item.cantidad,
+      })),
+      subtotal,
+    );
+    trackMetaInitiateCheckout(
+      items.map((item) => ({
+        id: item.id,
+        name: item.nombre,
         price: Number(item.precio) || 0,
         quantity: item.cantidad,
       })),
@@ -610,7 +620,7 @@ function CheckoutPage() {
               href={whatsappCarritoUrl}
               target="_blank"
               rel="noopener noreferrer"
-              onClick={() =>
+              onClick={() => {
                 trackGa4WhatsappLead({
                   source: "checkout_whatsapp_btn",
                   value: totalConDelivery ?? subtotal,
@@ -620,8 +630,18 @@ function CheckoutPage() {
                     price: Number(item.precio) || 0,
                     quantity: item.cantidad,
                   })),
-                })
-              }
+                });
+                trackMetaContact({
+                  source: "checkout_whatsapp_btn",
+                  value: totalConDelivery ?? subtotal,
+                  items: items.map((item) => ({
+                    id: item.id,
+                    name: item.nombre,
+                    price: Number(item.precio) || 0,
+                    quantity: item.cantidad,
+                  })),
+                });
+              }}
               className="w-full h-12 bg-[#25D366] hover:bg-[#1fba59] text-white text-[11px] tracking-widest uppercase font-body font-medium transition-colors duration-200 flex items-center justify-center gap-2 rounded-md shadow-xs"
             >
               <MessageCircle className="h-4 w-4" strokeWidth={1.75} />

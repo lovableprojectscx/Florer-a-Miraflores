@@ -23,6 +23,7 @@ import { ResponsiveImage } from "@/components/ResponsiveImage";
 import { useCartStore } from "@/store/cart";
 import { getTagBadgeInfo } from "@/lib/tag-utils";
 import { trackGa4AddToCart, trackGa4ViewItem } from "@/lib/ga4";
+import { trackMetaViewContent } from "@/lib/meta-pixel";
 import { getCountdownCorteLima } from "@/lib/checkout-schema";
 import { formatProductMarkdown, getProductoSlug } from "@/lib/utils";
 import fallbackImg from "@/assets/product-box-romantico.webp";
@@ -110,6 +111,12 @@ export function ProductDetailView({
       item_name: product.nombre,
       price: Number(product.precio),
       item_category: subcat?.nombre ?? parentCat?.nombre,
+    });
+    trackMetaViewContent({
+      id: product.id,
+      name: product.nombre,
+      price: Number(product.precio),
+      category: subcat?.nombre ?? parentCat?.nombre,
     });
   }, [product.id, product.nombre, product.precio, subcat?.nombre, parentCat?.nombre]);
 
