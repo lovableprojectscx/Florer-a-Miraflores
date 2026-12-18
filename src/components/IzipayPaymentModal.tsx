@@ -60,15 +60,23 @@ function loadKryptonAssets(publicKey: string): Promise<void> {
       document.head.appendChild(link);
     }
 
-    // 2. Cargar script del tema Neon
-    const loadThemeJs = () => {
-      if (!document.querySelector(`script[src="${IZIPAY_KRYPTON_THEME_JS_URL}"]`)) {
+    // 2. Cargar script del tema Neon y esperar a que cargue antes de renderizar kr-smart-form
+    const loadThemeJs = (): Promise<void> =>
+      new Promise<void>((res) => {
+        const existingTheme = document.querySelector(
+          `script[src="${IZIPAY_KRYPTON_THEME_JS_URL}"]`,
+        ) as HTMLScriptElement | null;
+        if (existingTheme) {
+          res();
+          return;
+        }
         const themeScript = document.createElement("script");
         themeScript.src = IZIPAY_KRYPTON_THEME_JS_URL;
         themeScript.async = true;
+        themeScript.onload = () => res();
+        themeScript.onerror = () => res(); // No bloquear el pago si el tema tarda o falla
         document.head.appendChild(themeScript);
-      }
-    };
+      });
 
     // 3. Cargar script JS principal de Krypton
     const existing = document.querySelector(
@@ -76,12 +84,17 @@ function loadKryptonAssets(publicKey: string): Promise<void> {
     ) as HTMLScriptElement | null;
 
     if (existing) {
-      loadThemeJs();
       if (window.KR) {
-        resolve();
+        void loadThemeJs().then(() => resolve());
         return;
       }
-      existing.addEventListener("load", () => resolve(), { once: true });
+      existing.addEventListener(
+        "load",
+        () => {
+          void loadThemeJs().then(() => resolve());
+        },
+        { once: true },
+      );
       existing.addEventListener(
         "error",
         () => {
@@ -99,12 +112,13 @@ function loadKryptonAssets(publicKey: string): Promise<void> {
     script.setAttribute("kr-public-key", publicKey);
     script.setAttribute("kr-language", "es-PE");
     script.onload = () => {
-      loadThemeJs();
-      if (window.KR) resolve();
-      else {
-        kryptonLoaderPromise = null;
-        reject(new Error(mapIzipayErrorToSpanish("NETWORK_ERROR")));
-      }
+      void loadThemeJs().then(() => {
+        if (window.KR) resolve();
+        else {
+          kryptonLoaderPromise = null;
+          reject(new Error(mapIzipayErrorToSpanish("NETWORK_ERROR")));
+        }
+      });
     };
     script.onerror = () => {
       kryptonLoaderPromise = null;

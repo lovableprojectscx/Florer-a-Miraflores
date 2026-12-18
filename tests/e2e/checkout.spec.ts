@@ -114,8 +114,7 @@ test.describe("Checkout E2E — Flujo completo con interceptación segura", () =
       form.getByText("Debes aceptar los Términos y la Política de cambios"),
     ).toBeVisible();
 
-    // 5. Seleccionar Yape/Plin (o mantener default), marcar casilla de términos y enviar
-    await form.getByLabel(/Pagos con Yape o Plin/i).check();
+    // 5. Marcar casilla de términos y enviar
     await page.locator("#acepto_terminos").check();
     await submitBtn.click();
 
@@ -132,7 +131,6 @@ test.describe("Checkout E2E — Flujo completo con interceptación segura", () =
     expect(modalWaHref).toContain("wa.me/");
     expect(decodeURIComponent(modalWaHref || "")).toContain("Detalle del pedido:");
     expect(decodeURIComponent(modalWaHref || "")).toContain("Recibe: Ana Torres Destinatario");
-    expect(decodeURIComponent(modalWaHref || "")).toContain("Yape o Plin");
 
     await page.getByRole("button", { name: "Ver resumen del pedido" }).click();
 

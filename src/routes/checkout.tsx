@@ -2,17 +2,7 @@ import { useState, useEffect } from "react";
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  X,
-  CheckCircle2,
-  ShoppingBag,
-  ChevronDown,
-  Clock,
-  MessageCircle,
-  CreditCard,
-  Smartphone,
-  Building2,
-} from "lucide-react";
+import { X, CheckCircle2, ShoppingBag, ChevronDown, Clock, MessageCircle } from "lucide-react";
 
 import { AnnouncementBar } from "@/components/AnnouncementBar";
 import { Header } from "@/components/Header";
@@ -36,7 +26,6 @@ import {
   buildWhatsappCarritoUrl,
   buildWhatsappPedidoUrl,
   resolveWhatsappPedidos,
-  type MetodoPagoCheckout,
   type WhatsappPedidoParams,
 } from "@/lib/whatsapp-pedido";
 import type { DistritoRow } from "@/types/database";
@@ -76,9 +65,6 @@ function CheckoutPage() {
 
   const izipayActivo = isIzipayEnabled();
   const modoWhatsappTemporal = TEMPORAL_WHATSAPP_CHECKOUT && !izipayActivo;
-  const [metodoPago, setMetodoPago] = useState<MetodoPagoCheckout>(
-    izipayActivo ? "izipay" : "yape_plin",
-  );
 
   // Redirect si el carrito está vacío — no redirigir si ya hay un pedido procesado
   useEffect(() => {
@@ -206,7 +192,6 @@ function CheckoutPage() {
       const resumen: WhatsappPedidoParams & { email?: string } = {
         whatsapp: whatsappPedidos,
         numeroPedido: numero,
-        metodoPago,
         items: items.map((item) => ({ ...item })),
         subtotal,
         delivery: deliveryValue,
@@ -231,7 +216,7 @@ function CheckoutPage() {
       }
 
       setNumeroPedido(numero);
-      if (izipayActivo && metodoPago === "izipay") {
+      if (izipayActivo) {
         setIzipayModalOpen(true);
       } else {
         setModalOpen(true);
@@ -542,105 +527,6 @@ function CheckoutPage() {
               </div>
             </fieldset>
 
-            {/* ── Método de pago ── */}
-            <fieldset>
-              <legend className="font-body text-xs tracking-widest uppercase text-[#8A7A6E] mb-4 pb-3 border-b border-[#E8DDD0] w-full">
-                Método de pago
-              </legend>
-              <div className="space-y-3" role="radiogroup" aria-label="Método de pago">
-                {izipayActivo && (
-                  <label
-                    className={`flex items-start gap-3 p-4 rounded-xl border cursor-pointer transition-colors ${
-                      metodoPago === "izipay"
-                        ? "bg-[#FAF8F5] border-[#2C2420]"
-                        : "bg-white border-[#E8DDD0] hover:border-[#C4956A]"
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="metodo_pago"
-                      value="izipay"
-                      checked={metodoPago === "izipay"}
-                      onChange={() => setMetodoPago("izipay")}
-                      className="mt-1 h-4 w-4 accent-[#2C2420] cursor-pointer"
-                    />
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 font-body text-sm font-medium text-[#2C2420]">
-                        <CreditCard
-                          className="h-4 w-4 text-[#C4956A] flex-shrink-0"
-                          strokeWidth={1.75}
-                        />
-                        <span>Pago online con tarjeta o Yape (Izipay)</span>
-                      </div>
-                      <p className="mt-1 font-body text-xs text-[#8A7A6E]">
-                        Visa, Mastercard, Amex, Diners y billeteras habilitadas con confirmación
-                        inmediata.
-                      </p>
-                    </div>
-                  </label>
-                )}
-
-                <label
-                  className={`flex items-start gap-3 p-4 rounded-xl border cursor-pointer transition-colors ${
-                    metodoPago === "yape_plin"
-                      ? "bg-[#FAF8F5] border-[#2C2420]"
-                      : "bg-white border-[#E8DDD0] hover:border-[#C4956A]"
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="metodo_pago"
-                    value="yape_plin"
-                    checked={metodoPago === "yape_plin"}
-                    onChange={() => setMetodoPago("yape_plin")}
-                    className="mt-1 h-4 w-4 accent-[#2C2420] cursor-pointer"
-                  />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 font-body text-sm font-medium text-[#2C2420]">
-                      <Smartphone
-                        className="h-4 w-4 text-[#C4956A] flex-shrink-0"
-                        strokeWidth={1.75}
-                      />
-                      <span>Pagos con Yape o Plin</span>
-                    </div>
-                    <p className="mt-1 font-body text-xs text-[#8A7A6E]">
-                      Registra tu pedido al instante y envía tu constancia de Yape o Plin por
-                      WhatsApp.
-                    </p>
-                  </div>
-                </label>
-
-                <label
-                  className={`flex items-start gap-3 p-4 rounded-xl border cursor-pointer transition-colors ${
-                    metodoPago === "transferencia"
-                      ? "bg-[#FAF8F5] border-[#2C2420]"
-                      : "bg-white border-[#E8DDD0] hover:border-[#C4956A]"
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="metodo_pago"
-                    value="transferencia"
-                    checked={metodoPago === "transferencia"}
-                    onChange={() => setMetodoPago("transferencia")}
-                    className="mt-1 h-4 w-4 accent-[#2C2420] cursor-pointer"
-                  />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 font-body text-sm font-medium text-[#2C2420]">
-                      <Building2
-                        className="h-4 w-4 text-[#C4956A] flex-shrink-0"
-                        strokeWidth={1.75}
-                      />
-                      <span>Transferencia bancaria directa</span>
-                    </div>
-                    <p className="mt-1 font-body text-xs text-[#8A7A6E]">
-                      Registra tu pedido y recibe nuestros números de cuenta / CCI por WhatsApp.
-                    </p>
-                  </div>
-                </label>
-              </div>
-            </fieldset>
-
             {/* ── Aceptación de términos y condiciones ── */}
             <div className="pt-2">
               <label className="flex items-start gap-3 cursor-pointer select-none">
@@ -715,11 +601,9 @@ function CheckoutPage() {
               <ShoppingBag className="h-4 w-4" strokeWidth={1.5} />
               {isSubmitting
                 ? "Procesando…"
-                : izipayActivo && metodoPago === "izipay"
-                  ? `Pagar con IZIPay — S/ ${totalConDelivery !== null ? totalConDelivery.toFixed(2) : subtotal.toFixed(2)} PEN`
-                  : metodoPago === "transferencia"
-                    ? `Confirmar pedido (Transferencia) — S/ ${totalConDelivery !== null ? totalConDelivery.toFixed(2) : subtotal.toFixed(2)} PEN`
-                    : `Confirmar pedido — S/ ${totalConDelivery !== null ? totalConDelivery.toFixed(2) : subtotal.toFixed(2)} PEN`}
+                : modoWhatsappTemporal
+                  ? `Confirmar pedido — S/ ${totalConDelivery !== null ? totalConDelivery.toFixed(2) : subtotal.toFixed(2)} PEN`
+                  : `Pagar con IZIPay — S/ ${totalConDelivery !== null ? totalConDelivery.toFixed(2) : subtotal.toFixed(2)} PEN`}
             </button>
 
             <a
