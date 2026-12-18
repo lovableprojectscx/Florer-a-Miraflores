@@ -108,9 +108,10 @@ describe("whatsapp-pedido helpers", () => {
   it("construye enlace de contacto general con mensaje identificador de origen web", () => {
     const urlDefault = buildWhatsappContactoUrl();
     expect(urlDefault).toBe(
-      `https://wa.me/51939777654?text=${encodeURIComponent(DEFAULT_WHATSAPP_CONTACTO_MENSAJE)}`,
+      "https://wa.me/51939777654?text=Hola%2C%20%C2%A1vengo%20de%20la%20web%21",
     );
-    expect(decodeURIComponent(urlDefault)).toContain("vengo de la web");
+    expect(urlDefault.endsWith("%21")).toBe(true);
+    expect(decodeURIComponent(urlDefault)).toContain(DEFAULT_WHATSAPP_CONTACTO_MENSAJE);
 
     const urlCustom = buildWhatsappContactoUrl("+51 990 937 273", "Consulta personalizada web");
     expect(urlCustom).toBe(

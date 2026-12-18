@@ -21,6 +21,17 @@ export const DEFAULT_WHATSAPP_PEDIDOS = "+51 990 937 273";
 export const DEFAULT_WHATSAPP_CONTACTO_MENSAJE = "Hola, ¡vengo de la web!";
 
 /**
+ * Codifica texto para enlaces wa.me siguiendo RFC 3986 (incluyendo `!`, `'`, `(`, `)` y `*`),
+ * para que apps como WhatsApp no recorten el signo de cierre `!` al detectar la URL.
+ */
+export function encodeWhatsappText(text: string): string {
+  return encodeURIComponent(text).replace(
+    /[!'()*]/g,
+    (ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+}
+
+/**
  * Construye el enlace oficial wa.me con mensaje prellenado para identificar
  * leads provenientes de la web y campañas de publicidad.
  */
@@ -30,7 +41,7 @@ export function buildWhatsappContactoUrl(
 ): string {
   const digits = formatWhatsappPhone(phone);
   const message = customMessage?.trim() || DEFAULT_WHATSAPP_CONTACTO_MENSAJE;
-  return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
+  return `https://wa.me/${digits}?text=${encodeWhatsappText(message)}`;
 }
 
 /**
@@ -134,7 +145,7 @@ export function buildWhatsappCarritoMessage({
 export function buildWhatsappCarritoUrl(params: WhatsappCarritoParams): string {
   const phone = formatWhatsappPhone(params.whatsapp);
   const message = buildWhatsappCarritoMessage(params);
-  return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+  return `https://wa.me/${phone}?text=${encodeWhatsappText(message)}`;
 }
 
 export type MetodoPagoCheckout = "izipay" | "yape_plin" | "transferencia";
@@ -212,5 +223,5 @@ export function buildWhatsappPedidoMessage(params: Omit<WhatsappPedidoParams, "w
 export function buildWhatsappPedidoUrl(params: WhatsappPedidoParams): string {
   const phone = formatWhatsappPhone(params.whatsapp);
   const message = buildWhatsappPedidoMessage(params);
-  return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+  return `https://wa.me/${phone}?text=${encodeWhatsappText(message)}`;
 }
