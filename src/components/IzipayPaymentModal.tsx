@@ -218,11 +218,11 @@ export function IzipayPaymentModal({
       }
 
       if (containerRef.current) {
-        const embeddedDiv = document.createElement("div");
-        embeddedDiv.className = "kr-embedded";
-        embeddedDiv.setAttribute("kr-card-form-expanded", "true");
-        embeddedDiv.setAttribute("kr-form-token", tokenRes.formToken);
-        containerRef.current.replaceChildren(embeddedDiv);
+        const smartFormDiv = document.createElement("div");
+        smartFormDiv.className = "kr-smart-form";
+        smartFormDiv.setAttribute("kr-card-form-expanded", "");
+        smartFormDiv.setAttribute("kr-form-token", tokenRes.formToken);
+        containerRef.current.replaceChildren(smartFormDiv);
       }
 
       await KR.renderElements("#izipay-krypton-host");

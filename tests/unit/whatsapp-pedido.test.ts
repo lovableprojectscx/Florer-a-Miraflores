@@ -50,6 +50,7 @@ describe("whatsapp-pedido helpers", () => {
   it("arma el mensaje y URL del pedido registrado con FM-XXXXXX y datos de entrega", () => {
     const msg = buildWhatsappPedidoMessage({
       numeroPedido: "FM-123456",
+      metodoPago: "yape_plin",
       items: sampleItems,
       subtotal: 320,
       delivery: 15,
@@ -64,6 +65,7 @@ describe("whatsapp-pedido helpers", () => {
     });
 
     expect(msg).toContain("FM-123456");
+    expect(msg).toContain("*Método de pago:* Yape o Plin");
     expect(msg).toContain("• 2x Ramo Primavera — S/ 170.00");
     expect(msg).toContain("Delivery (San Isidro): S/ 15.00");
     expect(msg).toContain("*Total: S/ 335.00 PEN*");

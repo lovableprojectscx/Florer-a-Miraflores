@@ -138,10 +138,19 @@ export function buildWhatsappCarritoUrl(params: WhatsappCarritoParams): string {
   return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
 }
 
+export type MetodoPagoCheckout = "izipay" | "yape_plin" | "transferencia";
+
+const METODO_PAGO_LABEL: Record<MetodoPagoCheckout, string> = {
+  izipay: "Tarjeta / Izipay",
+  yape_plin: "Yape o Plin",
+  transferencia: "Transferencia bancaria",
+};
+
 export interface WhatsappPedidoParams {
   whatsapp?: string | null;
   numeroPedido: string;
   pagadoOnline?: boolean;
+  metodoPago?: MetodoPagoCheckout;
   items: CartItem[];
   subtotal: number;
   delivery: number;
@@ -168,6 +177,9 @@ export function buildWhatsappPedidoMessage(params: Omit<WhatsappPedidoParams, "w
   const lines: string[] = [
     intro,
     "",
+    ...(params.metodoPago && !params.pagadoOnline
+      ? [`*Método de pago:* ${METODO_PAGO_LABEL[params.metodoPago]}`, ""]
+      : []),
     "*Detalle del pedido:*",
     formatCartItemsLines(params.items),
     "",

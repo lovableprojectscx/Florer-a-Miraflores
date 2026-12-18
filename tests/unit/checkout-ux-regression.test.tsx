@@ -103,9 +103,10 @@ describe("Regresiones de Checkout, Izipay y WhatsApp", () => {
       />,
     );
 
-    // Debe mantenerse en 1 llamada y NO borrar el formulario del cliente
+    // Debe mantenerse en 1 llamada, usar kr-smart-form (soporte Yape/billeteras) y NO borrar el formulario del cliente
     expect(createTokenSpy).toHaveBeenCalledTimes(1);
     expect(window.KR.renderElements).toHaveBeenCalledTimes(1);
+    expect(document.querySelector(".kr-smart-form")).not.toBeNull();
   });
 
   it("CartDrawer oculta el aviso de pasarela temporal cuando Izipay está activo y lo muestra cuando está apagado", () => {
