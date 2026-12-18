@@ -31,6 +31,8 @@ import type {
   BlogPostInsert,
   BlogPostUpdate,
   SuscriptorRow,
+  PaginaLegalRow,
+  PaginaLegalSlug,
 } from "@/types/database";
 import { resolverClavesTag } from "@/lib/tag-utils";
 import { normalizarSlugCategoria } from "@/lib/categorias-utils";
@@ -1351,4 +1353,76 @@ export async function darDeBajaSuscriptor(id: string): Promise<void> {
   if (error) {
     throw error;
   }
+}
+
+/**
+ * Obtiene una página legal por slug (terminos, privacidad, cambios-y-devoluciones).
+ */
+export async function getPaginaLegal(slug: PaginaLegalSlug): Promise<PaginaLegalRow | null> {
+  return withMemoryCache(
+    `legal:${slug}`,
+    async () => {
+      const { data, error } = await supabase
+        .from("paginas_legales")
+        .select("*")
+        .eq("slug", slug)
+        .maybeSingle();
+
+      if (error) {
+        console.warn(`[getPaginaLegal] Error cargando ${slug}:`, error.message);
+        return null;
+      }
+
+      return data;
+    },
+    STATIC_TTL_MS,
+  );
+}
+
+/**
+ * Lista todas las páginas legales para el panel admin (sin caché).
+ */
+export async function getAdminPaginasLegales(): Promise<PaginaLegalRow[]> {
+  const { data, error } = await supabase
+    .from("paginas_legales")
+    .select("*")
+    .order("slug", { ascending: true });
+
+  if (error) {
+    throw new Error(`[Supabase] ${error.message}`);
+  }
+
+  return data ?? [];
+}
+
+/**
+ * Guarda (upsert) una página legal desde el panel admin e invalida su caché.
+ */
+export async function savePaginaLegal(input: {
+  slug: PaginaLegalSlug;
+  titulo: string;
+  ultima_actualizacion: string;
+  contenido_markdown: string;
+}): Promise<PaginaLegalRow> {
+  const { data, error } = await supabase
+    .from("paginas_legales")
+    .upsert(
+      {
+        slug: input.slug,
+        titulo: input.titulo,
+        ultima_actualizacion: input.ultima_actualizacion,
+        contenido_markdown: input.contenido_markdown,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "slug" },
+    )
+    .select("*")
+    .single();
+
+  if (error) {
+    throw new Error(`[Supabase] ${error.message}`);
+  }
+
+  clearQueryCache(`legal:${input.slug}`);
+  return data;
 }

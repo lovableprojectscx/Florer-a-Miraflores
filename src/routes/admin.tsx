@@ -20,6 +20,7 @@ import {
   Camera,
   BookOpen,
   Users,
+  FileText,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import logoImg from "@/assets/logo-miraflores.webp";
@@ -50,6 +51,7 @@ const NAV_ITEMS = [
   { to: "/admin/tags", label: "Tags", icon: Tag },
   { to: "/admin/pedidos", label: "Pedidos", icon: ShoppingBag },
   { to: "/admin/reclamaciones", label: "Reclamaciones", icon: HelpCircle },
+  { to: "/admin/legales", label: "Páginas Legales", icon: FileText },
   { to: "/admin/config", label: "Configuracion", icon: Settings },
 ] as const;
 

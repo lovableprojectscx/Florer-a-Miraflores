@@ -30,6 +30,7 @@ import { Route as AdminColeccionesHomeRouteImport } from './routes/admin/colecci
 import { Route as AdminConfigRouteImport } from './routes/admin/config'
 import { Route as AdminDashboardRouteImport } from './routes/admin/dashboard'
 import { Route as AdminDistritosRouteImport } from './routes/admin/distritos'
+import { Route as AdminLegalesRouteImport } from './routes/admin/legales'
 import { Route as AdminOcasionesRouteImport } from './routes/admin/ocasiones'
 import { Route as AdminPedidosRouteImport } from './routes/admin/pedidos'
 import { Route as AdminPopupRouteImport } from './routes/admin/popup'
@@ -151,6 +152,11 @@ const AdminDistritosRoute = AdminDistritosRouteImport.update({
   path: '/distritos',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminLegalesRoute = AdminLegalesRouteImport.update({
+  id: '/legales',
+  path: '/legales',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminOcasionesRoute = AdminOcasionesRouteImport.update({
   id: '/ocasiones',
   path: '/ocasiones',
@@ -249,6 +255,7 @@ export interface FileRoutesByFullPath {
   '/admin/config': typeof AdminConfigRoute
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/distritos': typeof AdminDistritosRoute
+  '/admin/legales': typeof AdminLegalesRoute
   '/admin/ocasiones': typeof AdminOcasionesRoute
   '/admin/pedidos': typeof AdminPedidosRoute
   '/admin/popup': typeof AdminPopupRoute
@@ -287,6 +294,7 @@ export interface FileRoutesByTo {
   '/admin/config': typeof AdminConfigRoute
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/distritos': typeof AdminDistritosRoute
+  '/admin/legales': typeof AdminLegalesRoute
   '/admin/ocasiones': typeof AdminOcasionesRoute
   '/admin/pedidos': typeof AdminPedidosRoute
   '/admin/popup': typeof AdminPopupRoute
@@ -326,6 +334,7 @@ export interface FileRoutesById {
   '/admin/config': typeof AdminConfigRoute
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/distritos': typeof AdminDistritosRoute
+  '/admin/legales': typeof AdminLegalesRoute
   '/admin/ocasiones': typeof AdminOcasionesRoute
   '/admin/pedidos': typeof AdminPedidosRoute
   '/admin/popup': typeof AdminPopupRoute
@@ -366,6 +375,7 @@ export interface FileRouteTypes {
     | '/admin/config'
     | '/admin/dashboard'
     | '/admin/distritos'
+    | '/admin/legales'
     | '/admin/ocasiones'
     | '/admin/pedidos'
     | '/admin/popup'
@@ -404,6 +414,7 @@ export interface FileRouteTypes {
     | '/admin/config'
     | '/admin/dashboard'
     | '/admin/distritos'
+    | '/admin/legales'
     | '/admin/ocasiones'
     | '/admin/pedidos'
     | '/admin/popup'
@@ -442,6 +453,7 @@ export interface FileRouteTypes {
     | '/admin/config'
     | '/admin/dashboard'
     | '/admin/distritos'
+    | '/admin/legales'
     | '/admin/ocasiones'
     | '/admin/pedidos'
     | '/admin/popup'
@@ -628,6 +640,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminDistritosRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/legales': {
+      id: '/admin/legales'
+      path: '/legales'
+      fullPath: '/admin/legales'
+      preLoaderRoute: typeof AdminLegalesRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/ocasiones': {
       id: '/admin/ocasiones'
       path: '/ocasiones'
@@ -744,6 +763,7 @@ interface AdminRouteChildren {
   AdminConfigRoute: typeof AdminConfigRoute
   AdminDashboardRoute: typeof AdminDashboardRoute
   AdminDistritosRoute: typeof AdminDistritosRoute
+  AdminLegalesRoute: typeof AdminLegalesRoute
   AdminOcasionesRoute: typeof AdminOcasionesRoute
   AdminPedidosRoute: typeof AdminPedidosRoute
   AdminPopupRoute: typeof AdminPopupRoute
@@ -763,6 +783,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminConfigRoute: AdminConfigRoute,
   AdminDashboardRoute: AdminDashboardRoute,
   AdminDistritosRoute: AdminDistritosRoute,
+  AdminLegalesRoute: AdminLegalesRoute,
   AdminOcasionesRoute: AdminOcasionesRoute,
   AdminPedidosRoute: AdminPedidosRoute,
   AdminPopupRoute: AdminPopupRoute,

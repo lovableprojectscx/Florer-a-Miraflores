@@ -18,8 +18,7 @@ export const DEFAULT_WHATSAPP_PEDIDOS = "+51 990 937 273";
  * Mensaje prellenado para identificar a los clientes que llegan desde la página web
  * (botón flotante, cabecera, pie de página y enlaces de consulta general).
  */
-export const DEFAULT_WHATSAPP_CONTACTO_MENSAJE =
-  "Hola Florería Miraflores, vengo desde su página web y quisiera asesoría para un arreglo floral.";
+export const DEFAULT_WHATSAPP_CONTACTO_MENSAJE = "Hola, ¡vengo de la web!";
 
 /**
  * Construye el enlace oficial wa.me con mensaje prellenado para identificar

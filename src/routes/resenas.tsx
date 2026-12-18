@@ -41,7 +41,8 @@ function ResenasPage() {
   const { categorias, config, testimonios } = Route.useLoaderData();
 
   const googleSummary = formatGoogleSummary(config?.google_rating, config?.google_reviews_count);
-  const googleReviewsUrl = config?.google_reviews_url?.trim() || null;
+  const rawGoogleUrl = config?.google_reviews_url?.trim() || null;
+  const googleReviewsUrl = rawGoogleUrl && /^https?:\/\//i.test(rawGoogleUrl) ? rawGoogleUrl : null;
 
   return (
     <div className="min-h-screen bg-[#FAF8F5]/40 flex flex-col">

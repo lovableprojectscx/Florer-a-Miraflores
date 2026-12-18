@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -18,10 +18,11 @@ import {
   trackMetaInitiateCheckout,
 } from "@/lib/meta-pixel";
 import {
-  checkoutSchema,
+  createCheckoutSchema,
   getFechaMinima,
+  getFranjasActivasConfig,
   getHorariosDisponibles,
-  HORARIOS_ENTREGA,
+  isFechaBloqueada,
   type CheckoutForm,
 } from "@/lib/checkout-schema";
 import { isIzipayEnabled } from "@/lib/izipay";
@@ -81,6 +82,14 @@ function CheckoutPage() {
   const subtotal = total();
   const [resumenAbiertoMovil, setResumenAbiertoMovil] = useState(false);
 
+  const horariosConfig = config?.horarios_config ?? null;
+  const dynamicCheckoutSchema = useMemo(
+    () => createCheckoutSchema(horariosConfig),
+    [horariosConfig],
+  );
+  const fechaMinima = getFechaMinima(new Date(), horariosConfig);
+  const franjasActivas = useMemo(() => getFranjasActivasConfig(horariosConfig), [horariosConfig]);
+
   // ── Form ──────────────────────────────────────────────────────────────────
   const {
     register,
@@ -89,10 +98,10 @@ function CheckoutPage() {
     setValue,
     formState: { errors, isSubmitting },
   } = useForm<CheckoutForm>({
-    resolver: zodResolver(checkoutSchema),
+    resolver: zodResolver(dynamicCheckoutSchema),
     mode: "onBlur",
     defaultValues: {
-      fecha_entrega: getFechaMinima(),
+      fecha_entrega: fechaMinima,
       es_anonimo: false,
     },
   });
@@ -129,10 +138,14 @@ function CheckoutPage() {
   const watchDireccion = watch("direccion");
   const watchFecha = watch("fecha_entrega");
   const watchHora = watch("hora_entrega");
-  const horariosDisponibles = getHorariosDisponibles(watchFecha);
+  const fechaEstaBloqueada = isFechaBloqueada(watchFecha, horariosConfig);
+  const horariosDisponibles = useMemo(
+    () => getHorariosDisponibles(watchFecha, new Date(), horariosConfig),
+    [watchFecha, horariosConfig],
+  );
 
   useEffect(() => {
-    if (watchHora && horariosDisponibles.length > 0 && !horariosDisponibles.includes(watchHora)) {
+    if (watchHora && !horariosDisponibles.includes(watchHora)) {
       setValue("hora_entrega", "" as CheckoutForm["hora_entrega"], { shouldValidate: false });
     }
   }, [watchHora, horariosDisponibles, setValue]);
@@ -506,12 +519,19 @@ function CheckoutPage() {
                     <input
                       id="fecha_entrega"
                       type="date"
-                      min={getFechaMinima()}
+                      min={fechaMinima}
                       {...register("fecha_entrega")}
                       className={`w-full h-12 px-4 bg-white border font-body text-sm text-[#2C2420] outline-none transition-colors focus:border-[#2C2420] cursor-pointer rounded-md shadow-xs ${
-                        errors.fecha_entrega ? "border-red-400" : "border-[#E8DDD0]"
+                        errors.fecha_entrega || fechaEstaBloqueada
+                          ? "border-red-400"
+                          : "border-[#E8DDD0]"
                       }`}
                     />
+                    {fechaEstaBloqueada && !errors.fecha_entrega && (
+                      <p className="mt-1.5 text-xs font-body text-red-500">
+                        No realizamos entregas en la fecha seleccionada; elige otro día.
+                      </p>
+                    )}
                     {errors.fecha_entrega && (
                       <p className="mt-1.5 text-xs font-body text-red-500">
                         {errors.fecha_entrega.message}
@@ -536,13 +556,13 @@ function CheckoutPage() {
                         }`}
                       >
                         <option value="">Selecciona un horario</option>
-                        {HORARIOS_ENTREGA.filter((h) => horariosDisponibles.includes(h.value)).map(
-                          (h) => (
+                        {franjasActivas
+                          .filter((h) => horariosDisponibles.includes(h.value))
+                          .map((h) => (
                             <option key={h.value} value={h.value}>
                               {h.label}
                             </option>
-                          ),
-                        )}
+                          ))}
                       </select>
                       <ChevronDown
                         className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#8A7A6E]"

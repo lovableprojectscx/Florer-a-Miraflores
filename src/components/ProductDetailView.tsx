@@ -96,14 +96,16 @@ export function ProductDetailView({
     aplicaHoy: boolean;
     horas: number;
     minutos: number;
+    horaCorteLabel: string;
   } | null>(null);
 
   useEffect(() => {
-    const actualizar = () => setCorteLima(getCountdownCorteLima());
+    const actualizar = () =>
+      setCorteLima(getCountdownCorteLima(new Date(), config?.horarios_config));
     actualizar();
     const interval = setInterval(actualizar, 60_000);
     return () => clearInterval(interval);
-  }, []);
+  }, [config?.horarios_config]);
 
   useEffect(() => {
     trackGa4ViewItem({
@@ -346,12 +348,12 @@ export function ProductDetailView({
                         {corteLima.horas > 0 ? `${corteLima.horas}h ` : ""}
                         {corteLima.minutos}m
                       </strong>{" "}
-                      y recíbelo <strong>HOY</strong> en Lima (corte 5:00 p.m.).
+                      y recíbelo <strong>HOY</strong> en Lima (corte {corteLima.horaCorteLabel}).
                     </>
                   ) : (
                     <>
-                      Pedidos recibidos ahora se entregan desde <strong>mañana 9:00 a.m.</strong> en
-                      Lima.
+                      Pedidos recibidos ahora se entregan desde el{" "}
+                      <strong>próximo día disponible</strong> en Lima.
                     </>
                   )}
                 </p>

@@ -15,6 +15,20 @@ export interface AnuncioBarraItem {
   link?: string | null;
 }
 
+export interface HorariosFranjaConfig {
+  value: "manana" | "tarde" | "noche";
+  label: string;
+  hora_corte: number;
+  activo: boolean;
+}
+
+export interface HorariosConfig {
+  corte_mismo_dia_hora: number;
+  franjas: HorariosFranjaConfig[];
+  fechas_bloqueadas: string[];
+  dias_bloqueados: number[];
+}
+
 export interface ConfigRow {
   id: string;
   whatsapp: string | null;
@@ -28,6 +42,7 @@ export interface ConfigRow {
   anuncio_barra_mensajes?: AnuncioBarraItem[] | null;
   anuncio_barra_bg?: string | null;
   anuncio_barra_color?: string | null;
+  horarios_config?: HorariosConfig | null;
   instagram_url: string | null;
   tiktok_url: string | null;
   facebook_url: string | null;
@@ -321,6 +336,21 @@ export type SuscriptorInsert = Omit<SuscriptorRow, "id" | "created_at" | "baja_a
 };
 export type SuscriptorUpdate = Partial<SuscriptorInsert>;
 
+// ─── paginas_legales ──────────────────────────────────────────────────────────
+
+export type PaginaLegalSlug = "terminos" | "privacidad" | "cambios-y-devoluciones";
+
+export interface PaginaLegalRow {
+  slug: PaginaLegalSlug;
+  titulo: string;
+  contenido_markdown: string;
+  ultima_actualizacion: string;
+  updated_at: string;
+}
+
+export type PaginaLegalInsert = Omit<PaginaLegalRow, "updated_at">;
+export type PaginaLegalUpdate = Partial<Omit<PaginaLegalRow, "slug">>;
+
 // --- Database (interfaz para el cliente tipado de Supabase) ---
 
 export interface Database {
@@ -414,6 +444,12 @@ export interface Database {
         Row: SuscriptorRow;
         Insert: SuscriptorInsert;
         Update: SuscriptorUpdate;
+        Relationships: [];
+      };
+      paginas_legales: {
+        Row: PaginaLegalRow;
+        Insert: PaginaLegalInsert;
+        Update: PaginaLegalUpdate;
         Relationships: [];
       };
     };
