@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -8,7 +8,7 @@ import { AnnouncementBar } from "@/components/AnnouncementBar";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { IzipayPaymentModal } from "@/components/IzipayPaymentModal";
-import { useCartStore } from "@/store/cart";
+import { useCartStore, getCartItemKey } from "@/store/cart";
 import { getDistritos, getCategorias, getConfig, crearPedido } from "@/lib/queries";
 import { imagenUrl } from "@/lib/image-utils";
 import { trackGa4BeginCheckout, trackGa4WhatsappLead } from "@/lib/ga4";
@@ -26,6 +26,7 @@ import {
   type CheckoutForm,
 } from "@/lib/checkout-schema";
 import { isIzipayEnabled } from "@/lib/izipay";
+import { calcularDeliveryEfectivo } from "@/lib/producto-pricing";
 import { notificarPedidoPorCorreo } from "@/lib/order-email";
 import {
   TEMPORAL_WHATSAPP_CHECKOUT,
@@ -58,7 +59,10 @@ export const Route = createFileRoute("/checkout")({
 function CheckoutPage() {
   const { distritos, categorias, config } = Route.useLoaderData();
   const navigate = useNavigate();
-  const { items, total, vaciarCarrito } = useCartStore();
+  const { items: rawItems, total: rawTotal, vaciarCarrito } = useCartStore();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const items = mounted ? rawItems : [];
 
   // Estado local — todos los hooks ANTES de cualquier early return
   const [modalOpen, setModalOpen] = useState(false);
@@ -72,14 +76,15 @@ function CheckoutPage() {
   const izipayActivo = isIzipayEnabled();
   const modoWhatsappTemporal = TEMPORAL_WHATSAPP_CHECKOUT && !izipayActivo;
 
-  // Redirect si el carrito está vacío — no redirigir si ya hay un pedido procesado
+  // Redirect si el carrito está vacío — esperar a montar para leer localStorage
   useEffect(() => {
-    if (items.length === 0 && !modalOpen && !izipayModalOpen && !numeroPedido) {
+    if (!mounted) return;
+    if (rawItems.length === 0 && !modalOpen && !izipayModalOpen && !numeroPedido) {
       navigate({ to: "/" });
     }
-  }, [items.length, navigate, modalOpen, izipayModalOpen, numeroPedido]);
+  }, [mounted, rawItems.length, navigate, modalOpen, izipayModalOpen, numeroPedido]);
 
-  const subtotal = total();
+  const subtotal = mounted ? rawTotal() : 0;
   const [resumenAbiertoMovil, setResumenAbiertoMovil] = useState(false);
 
   const horariosConfig = config?.horarios_config ?? null;
@@ -106,29 +111,32 @@ function CheckoutPage() {
     },
   });
 
+  const trackedBeginCheckoutRef = useRef(false);
   useEffect(() => {
-    if (items.length === 0) return;
+    if (!mounted || trackedBeginCheckoutRef.current || rawItems.length === 0) return;
+    trackedBeginCheckoutRef.current = true;
+    const currentSubtotal = rawTotal();
     trackGa4BeginCheckout(
-      items.map((item) => ({
+      rawItems.map((item) => ({
         item_id: item.id,
         item_name: item.nombre,
         price: Number(item.precio) || 0,
         quantity: item.cantidad,
       })),
-      subtotal,
+      currentSubtotal,
     );
     trackMetaInitiateCheckout(
-      items.map((item) => ({
+      rawItems.map((item) => ({
         id: item.id,
         name: item.nombre,
         price: Number(item.precio) || 0,
         quantity: item.cantidad,
       })),
-      subtotal,
+      currentSubtotal,
     );
-    // Solo al entrar al checkout
+    // Solo una vez al montar y tener items cargados
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [mounted]);
 
   // Actualiza delivery al cambiar distrito
   const watchDistritoId = watch("distrito_id");
@@ -150,7 +158,15 @@ function CheckoutPage() {
     }
   }, [watchHora, horariosDisponibles, setValue]);
   const distritoActual = distritos.find((d: DistritoRow) => d.id === watchDistritoId);
-  const delivery = distritoActual ? Number(distritoActual.precio_delivery) : null;
+  const deliveryBase = distritoActual ? Number(distritoActual.precio_delivery) : null;
+  const deliveryInfo = calcularDeliveryEfectivo({
+    subtotal,
+    deliveryDistrito: deliveryBase,
+    items,
+    deliveryGratisDesde: config?.delivery_gratis_desde,
+  });
+  const delivery =
+    deliveryBase !== null || deliveryInfo.esGratis ? deliveryInfo.deliveryFinal : null;
   const totalConDelivery = delivery !== null ? subtotal + delivery : null;
 
   const whatsappCarritoUrl = buildWhatsappCarritoUrl({
@@ -176,7 +192,7 @@ function CheckoutPage() {
       const totalValue = totalConDelivery ?? subtotal;
 
       const orderFingerprint = JSON.stringify({
-        items: items.map((i) => [i.id, i.cantidad, i.precio]),
+        items: items.map((i) => [i.id, i.varianteId ?? null, i.cantidad, i.precio]),
         distrito_id: data.distrito_id,
         email: data.email.trim().toLowerCase(),
         nombre: data.nombre.trim(),
@@ -214,6 +230,9 @@ function CheckoutPage() {
             precio: item.precio,
             imagen: item.imagen,
             cantidad: item.cantidad,
+            ...(item.sku ? { sku: item.sku } : {}),
+            ...(item.varianteId ? { variante_id: item.varianteId } : {}),
+            ...(item.varianteNombre ? { variante_nombre: item.varianteNombre } : {}),
           })),
           subtotal,
           delivery: deliveryValue,
@@ -755,14 +774,23 @@ function CheckoutPage() {
                 {/* Lista de items */}
                 <ul className="space-y-4 mb-6">
                   {items.map((item) => (
-                    <li key={item.id} className="flex items-center gap-4">
+                    <li
+                      key={getCartItemKey(item.id, item.varianteId)}
+                      className="flex items-center gap-4"
+                    >
                       <div className="w-14 h-14 flex-shrink-0 bg-white overflow-hidden rounded-lg border border-[#E8DDD0]/60">
-                        <img
-                          src={imagenUrl(item.imagen, 480)}
-                          alt={item.nombre}
-                          loading="lazy"
-                          className="w-full h-full object-cover"
-                        />
+                        {item.imagen ? (
+                          <img
+                            src={imagenUrl(item.imagen, 480)}
+                            alt={item.nombre}
+                            loading="lazy"
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center bg-[#FAF8F5] text-[#C4956A]">
+                            <ShoppingBag className="h-5 w-5" strokeWidth={1.25} />
+                          </div>
+                        )}
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="font-body text-sm font-medium text-[#2C2420] truncate">
@@ -788,7 +816,9 @@ function CheckoutPage() {
                   <div className="flex justify-between font-body text-sm text-[#8A7A6E]">
                     <span>Delivery</span>
                     <span>
-                      {delivery !== null ? (
+                      {deliveryInfo.esGratis ? (
+                        <span className="text-emerald-700 font-semibold">GRATIS</span>
+                      ) : delivery !== null ? (
                         `S/ ${delivery.toFixed(2)}`
                       ) : (
                         <span className="italic text-xs">Selecciona un distrito</span>

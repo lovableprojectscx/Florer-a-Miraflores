@@ -47,6 +47,7 @@ interface FormState {
   anuncio_barra_bg: string;
   anuncio_barra_color: string;
   horarios_config: HorariosConfig;
+  delivery_gratis_desde: string;
   instagram_url: string;
   tiktok_url: string;
   facebook_url: string;
@@ -68,6 +69,7 @@ const EMPTY: FormState = {
   anuncio_barra_bg: DEFAULT_ANUNCIO_BG,
   anuncio_barra_color: DEFAULT_ANUNCIO_COLOR,
   horarios_config: DEFAULT_HORARIOS_CONFIG,
+  delivery_gratis_desde: "",
   instagram_url: "",
   tiktok_url: "",
   facebook_url: "",
@@ -100,6 +102,7 @@ function rowToForm(r: ConfigRow): FormState {
     anuncio_barra_bg: r.anuncio_barra_bg ?? DEFAULT_ANUNCIO_BG,
     anuncio_barra_color: r.anuncio_barra_color ?? DEFAULT_ANUNCIO_COLOR,
     horarios_config: resolveHorariosConfig(r.horarios_config),
+    delivery_gratis_desde: r.delivery_gratis_desde != null ? String(r.delivery_gratis_desde) : "",
     instagram_url: r.instagram_url ?? "",
     tiktok_url: r.tiktok_url ?? "",
     facebook_url: r.facebook_url ?? "",
@@ -251,6 +254,15 @@ function ConfigPage() {
     const colorClean = sanitizeHexColor(form.anuncio_barra_color, DEFAULT_ANUNCIO_COLOR);
     const ratingNum = form.google_rating.trim() ? Number(form.google_rating) : null;
     const countNum = form.google_reviews_count.trim() ? Number(form.google_reviews_count) : null;
+    const umbralGratisNum = form.delivery_gratis_desde.trim()
+      ? Number(form.delivery_gratis_desde)
+      : null;
+
+    if (umbralGratisNum !== null && (!Number.isFinite(umbralGratisNum) || umbralGratisNum <= 0)) {
+      setSaving(false);
+      setError("El monto mínimo para delivery gratis debe ser mayor a 0.");
+      return;
+    }
 
     if (!form.horarios_config.franjas.some((f) => f.activo)) {
       setSaving(false);
@@ -289,6 +301,7 @@ function ConfigPage() {
       anuncio_barra_bg: bgClean,
       anuncio_barra_color: colorClean,
       horarios_config: resolveHorariosConfig(form.horarios_config),
+      delivery_gratis_desde: umbralGratisNum,
       instagram_url: form.instagram_url.trim() || null,
       tiktok_url: form.tiktok_url.trim() || null,
       facebook_url: form.facebook_url.trim() || null,
@@ -585,6 +598,22 @@ function ConfigPage() {
               <p className="mt-1 font-body text-xs text-[#8A7A6E]">
                 Controla el corte de entrega mismo día, las franjas habilitadas en checkout y fechas
                 o días sin reparto.
+              </p>
+            </div>
+
+            <div>
+              <Field
+                label="Delivery gratis a partir de (S/ — opcional)"
+                value={form.delivery_gratis_desde}
+                onChange={set("delivery_gratis_desde")}
+                placeholder="Ej. 200 (dejar vacío para desactivar)"
+                type="number"
+                step="1"
+                min="1"
+              />
+              <p className="mt-1.5 font-body text-xs text-[#8A7A6E]">
+                Si el subtotal del pedido alcanza este monto, el envío se calcula automáticamente en
+                S/ 0.00 en checkout y en el servidor.
               </p>
             </div>
 

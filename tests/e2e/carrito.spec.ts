@@ -21,8 +21,8 @@ test.describe("Carrito E2E — Drawer y operaciones", () => {
     await expect(drawer).toHaveClass(/translate-x-0/);
     await expect(drawer.getByRole("heading", { name: "Tu carrito" })).toBeVisible();
 
-    // Verificar contador en el header (1 item)
-    await expect(page.getByRole("button", { name: "Carrito (1 items)" })).toBeVisible();
+    // Verificar contador en el header (1 producto)
+    await expect(page.getByRole("button", { name: "Carrito (1 producto)" })).toBeVisible();
 
     // Leer subtotal inicial
     const subtotalRow = drawer
@@ -35,12 +35,12 @@ test.describe("Carrito E2E — Drawer y operaciones", () => {
 
     // Aumentar cantidad (+)
     await drawer.getByRole("button", { name: "Aumentar cantidad" }).click();
-    await expect(page.getByRole("button", { name: "Carrito (2 items)" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Carrito (2 productos)" })).toBeVisible();
     await expect(subtotalRow).toContainText(`S/. ${(unitPrice * 2).toFixed(2)}`);
 
     // Reducir cantidad (-)
     await drawer.getByRole("button", { name: "Reducir cantidad" }).click();
-    await expect(page.getByRole("button", { name: "Carrito (1 items)" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Carrito (1 producto)" })).toBeVisible();
     await expect(subtotalRow).toContainText(`S/. ${unitPrice.toFixed(2)}`);
 
     // Eliminar item

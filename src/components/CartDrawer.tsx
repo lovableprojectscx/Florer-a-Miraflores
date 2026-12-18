@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { X, Minus, Plus, ShoppingBag, Trash2, MessageCircle } from "lucide-react";
 import { Link } from "@tanstack/react-router";
-import { useCartStore } from "@/store/cart";
+import { useCartStore, getCartItemKey } from "@/store/cart";
 import { getConfig } from "@/lib/queries";
 import { imagenUrl } from "@/lib/image-utils";
 import { isIzipayEnabled } from "@/lib/izipay";
@@ -106,7 +106,10 @@ export function CartDrawer() {
             {/* Lista de items */}
             <ul className="flex-1 overflow-y-auto divide-y divide-[#E8DDD0]/70">
               {items.map((item) => (
-                <li key={item.id} className="flex gap-4 px-6 py-4 items-center">
+                <li
+                  key={getCartItemKey(item.id, item.varianteId)}
+                  className="flex gap-4 px-6 py-4 items-center"
+                >
                   {/* Imagen */}
                   <div className="w-20 h-20 flex-shrink-0 bg-[#FAF8F5] rounded-lg overflow-hidden border border-[#E8DDD0]/50">
                     <img
@@ -126,11 +129,25 @@ export function CartDrawer() {
                       S/ {item.precio.toFixed(2)}{" "}
                       <span className="text-[10px] font-normal text-[#8A7A6E]">PEN</span>
                     </p>
+                    {(item.sku || item.deliveryGratis) && (
+                      <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                        {item.sku && (
+                          <span className="font-mono text-[10px] text-[#8A7A6E]">{item.sku}</span>
+                        )}
+                        {item.deliveryGratis && (
+                          <span className="px-1.5 py-0.5 text-[9px] font-body font-medium uppercase tracking-wider rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
+                            Envío gratis
+                          </span>
+                        )}
+                      </div>
+                    )}
 
                     {/* Selector de cantidad */}
                     <div className="flex items-center gap-2 mt-2">
                       <button
-                        onClick={() => actualizarCantidad(item.id, item.cantidad - 1)}
+                        onClick={() =>
+                          actualizarCantidad(item.id, item.cantidad - 1, item.varianteId ?? null)
+                        }
                         aria-label="Reducir cantidad"
                         className="w-9 h-9 flex items-center justify-center border border-[#E8DDD0] text-[#2C2420] hover:bg-[#FAF8F5] transition-colors rounded-md cursor-pointer"
                       >
@@ -140,7 +157,9 @@ export function CartDrawer() {
                         {item.cantidad}
                       </span>
                       <button
-                        onClick={() => actualizarCantidad(item.id, item.cantidad + 1)}
+                        onClick={() =>
+                          actualizarCantidad(item.id, item.cantidad + 1, item.varianteId ?? null)
+                        }
                         aria-label="Aumentar cantidad"
                         className="w-9 h-9 flex items-center justify-center border border-[#E8DDD0] text-[#2C2420] hover:bg-[#FAF8F5] transition-colors rounded-md cursor-pointer"
                       >
@@ -152,7 +171,7 @@ export function CartDrawer() {
                   {/* Precio total + eliminar */}
                   <div className="flex flex-col items-end justify-between h-20 py-1 flex-shrink-0">
                     <button
-                      onClick={() => quitarItem(item.id)}
+                      onClick={() => quitarItem(item.id, item.varianteId ?? null)}
                       aria-label={`Eliminar ${item.nombre}`}
                       className="p-2 text-[#5C4D42] hover:text-red-500 transition-colors cursor-pointer"
                     >

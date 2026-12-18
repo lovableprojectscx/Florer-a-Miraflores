@@ -280,6 +280,9 @@ function DetalleModal({ pedido, onClose, onUpdate }: DetalleModalProps) {
                     <div className="flex-1 min-w-0">
                       <p className="font-body text-sm text-[#2C2420] truncate">{p.nombre}</p>
                       <p className="font-body text-xs text-[#8A7A6E]">
+                        {p.sku ? (
+                          <span className="font-mono text-[11px] mr-1.5">[{p.sku}]</span>
+                        ) : null}
                         Cantidad: x{p.cantidad} &bull; S/ {Number(p.precio).toFixed(2)} c/u
                       </p>
                     </div>

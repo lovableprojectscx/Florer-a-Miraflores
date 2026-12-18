@@ -12,6 +12,7 @@ import { useState, useEffect, useRef } from "react";
 import { getAllTags } from "@/lib/queries";
 import { getProductoSlug } from "@/lib/utils";
 import { getTagBadgeInfo } from "@/lib/tag-utils";
+import { getPrecioVigente, getVariantesActivas } from "@/lib/producto-pricing";
 import { useVerMas } from "@/hooks/use-ver-mas";
 import { imagenUrl, imagenSrcSet, onImageThumbError } from "@/lib/image-utils";
 import { ResponsiveImage } from "@/components/ResponsiveImage";
@@ -86,6 +87,8 @@ export function ProductGrid({
               Array.isArray(p.imagenes) && p.imagenes.length > 0 && p.imagenes[0]?.trim()
                 ? p.imagenes[0]
                 : romantico;
+            const pricing = getPrecioVigente(p as ProductoRow);
+            const variantesActivas = getVariantesActivas(p as ProductoRow);
 
             return (
               <article
@@ -102,14 +105,26 @@ export function ProductGrid({
                   className="block flex-1 flex flex-col"
                 >
                   <div className="relative overflow-hidden bg-[#FAF8F5] aspect-square">
-                    {label && (
-                      <span
-                        className={`absolute top-3 left-3 z-10 px-2.5 py-1 text-[9px] tracking-widest uppercase font-body font-medium rounded-xs shadow-xs ${color ? "text-white" : fallbackClass}`}
-                        style={color ? { backgroundColor: color } : undefined}
-                      >
-                        {label}
-                      </span>
-                    )}
+                    <div className="absolute top-3 left-3 z-10 flex flex-col items-start gap-1">
+                      {label && (
+                        <span
+                          className={`px-2.5 py-1 text-[9px] tracking-widest uppercase font-body font-medium rounded-xs shadow-xs ${color ? "text-white" : fallbackClass}`}
+                          style={color ? { backgroundColor: color } : undefined}
+                        >
+                          {label}
+                        </span>
+                      )}
+                      {pricing.tieneOferta && (
+                        <span className="px-2 py-0.5 text-[9px] tracking-wider uppercase font-body font-semibold rounded-xs shadow-xs bg-[#9B4850] text-white">
+                          -{pricing.porcentajeDescuento}% OFF
+                        </span>
+                      )}
+                      {pricing.deliveryGratis && (
+                        <span className="px-2 py-0.5 text-[9px] tracking-wider uppercase font-body font-medium rounded-xs shadow-xs bg-emerald-700 text-white">
+                          Envío gratis
+                        </span>
+                      )}
+                    </div>
                     <ResponsiveImage
                       url={primeraImagen}
                       fallbackUrl={primeraImagen || romantico}
@@ -132,27 +147,46 @@ export function ProductGrid({
                         </h3>
                       </div>
                     </div>
-                    <span className="font-body font-semibold text-[#2C2420] text-sm md:text-[15px] mt-1.5 block">
-                      S/. {p.precio.toFixed(2)}{" "}
-                      <span className="text-[10px] font-normal text-[#8A7A6E]">PEN</span>
-                    </span>
+                    <div className="mt-1.5 flex items-baseline gap-2 flex-wrap">
+                      <span className="font-body font-semibold text-[#2C2420] text-sm md:text-[15px]">
+                        S/. {pricing.precioFinal.toFixed(2)}{" "}
+                        <span className="text-[10px] font-normal text-[#8A7A6E]">PEN</span>
+                      </span>
+                      {pricing.tieneOferta && (
+                        <span className="font-body text-xs text-[#8A7A6E] line-through">
+                          S/. {pricing.precioOriginal.toFixed(2)}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </Link>
                 <div className="px-2.5 pb-2.5 sm:px-3.5 sm:pb-3.5 mt-auto">
-                  <button
-                    onClick={() => {
-                      agregarItem({
-                        id: p.id,
-                        nombre: p.nombre,
-                        precio: p.precio,
-                        imagen: primeraImagen,
-                      });
-                      abrirCarrito();
-                    }}
-                    className="w-full h-9 sm:h-10 border border-[#2C2420] text-[#2C2420] text-[10px] tracking-widest uppercase font-body hover:bg-[#2C2420] hover:text-white transition-colors duration-300 rounded-lg cursor-pointer flex items-center justify-center font-medium"
-                  >
-                    Agregar al carrito
-                  </button>
+                  {variantesActivas.length > 0 ? (
+                    <Link
+                      to="/producto/$id"
+                      params={{ id: getProductoSlug(p) }}
+                      className="w-full h-9 sm:h-10 border border-[#2C2420] text-[#2C2420] text-[10px] tracking-widest uppercase font-body hover:bg-[#2C2420] hover:text-white transition-colors duration-300 rounded-lg cursor-pointer flex items-center justify-center font-medium"
+                    >
+                      Elegir opción
+                    </Link>
+                  ) : (
+                    <button
+                      onClick={() => {
+                        agregarItem({
+                          id: p.id,
+                          nombre: p.nombre,
+                          precio: pricing.precioFinal,
+                          imagen: primeraImagen,
+                          sku: pricing.sku,
+                          deliveryGratis: pricing.deliveryGratis,
+                        });
+                        abrirCarrito();
+                      }}
+                      className="w-full h-9 sm:h-10 border border-[#2C2420] text-[#2C2420] text-[10px] tracking-widest uppercase font-body hover:bg-[#2C2420] hover:text-white transition-colors duration-300 rounded-lg cursor-pointer flex items-center justify-center font-medium"
+                    >
+                      Agregar al carrito
+                    </button>
+                  )}
                 </div>
               </article>
             );

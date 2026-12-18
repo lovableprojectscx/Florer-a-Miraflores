@@ -43,6 +43,7 @@ export interface ConfigRow {
   anuncio_barra_bg?: string | null;
   anuncio_barra_color?: string | null;
   horarios_config?: HorariosConfig | null;
+  delivery_gratis_desde?: number | null;
   instagram_url: string | null;
   tiktok_url: string | null;
   facebook_url: string | null;
@@ -112,11 +113,23 @@ export interface CategoriaConHijas extends CategoriaRow {
 
 export type ProductoTag = string;
 
+export interface ProductoVariante {
+  id: string;
+  nombre: string;
+  precio: number;
+  sku?: string | null;
+  activo: boolean;
+}
+
 export interface ProductoRow {
   id: string;
   slug?: string;
+  sku?: string | null;
   nombre: string;
   precio: number;
+  precio_oferta?: number | null;
+  delivery_gratis?: boolean;
+  variantes?: ProductoVariante[] | null;
   descripcion: string | null;
   imagenes: string[];
   categoria_id: string | null;
@@ -222,6 +235,9 @@ export interface PedidoProducto {
   precio: number;
   cantidad: number;
   imagen: string;
+  sku?: string | null;
+  variante_id?: string | null;
+  variante_nombre?: string | null;
 }
 
 export interface PedidoRow {

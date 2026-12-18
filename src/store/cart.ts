@@ -25,6 +25,14 @@ export interface CartItem {
   precio: number;
   imagen: string;
   cantidad: number;
+  sku?: string | null;
+  varianteId?: string | null;
+  varianteNombre?: string | null;
+  deliveryGratis?: boolean;
+}
+
+export function getCartItemKey(id: string, varianteId?: string | null): string {
+  return `${id}::${varianteId ?? ""}`;
 }
 
 interface CartStore {
@@ -33,8 +41,8 @@ interface CartStore {
 
   // Acciones
   agregarItem: (producto: Omit<CartItem, "cantidad"> & { cantidad?: number }) => void;
-  quitarItem: (id: string) => void;
-  actualizarCantidad: (id: string, cantidad: number) => void;
+  quitarItem: (id: string, varianteId?: string | null) => void;
+  actualizarCantidad: (id: string, cantidad: number, varianteId?: string | null) => void;
   vaciarCarrito: () => void;
   abrirCarrito: () => void;
   cerrarCarrito: () => void;
@@ -52,12 +60,17 @@ export const useCartStore = create<CartStore>()(
 
       agregarItem: (producto) => {
         const qty = producto.cantidad ?? 1;
+        const varKey = producto.varianteId ?? null;
         set((state) => {
-          const existente = state.items.find((i) => i.id === producto.id);
+          const existente = state.items.find(
+            (i) => i.id === producto.id && (i.varianteId ?? null) === varKey,
+          );
           if (existente) {
             return {
               items: state.items.map((i) =>
-                i.id === producto.id ? { ...i, cantidad: i.cantidad + qty } : i,
+                i.id === producto.id && (i.varianteId ?? null) === varKey
+                  ? { ...i, cantidad: i.cantidad + qty }
+                  : i,
               ),
             };
           }
@@ -73,17 +86,33 @@ export const useCartStore = create<CartStore>()(
         });
       },
 
-      quitarItem: (id) => {
-        set((state) => ({
-          items: state.items.filter((i) => i.id !== id),
-        }));
+      quitarItem: (id, varianteId) => {
+        set((state) => {
+          const targetKey = getCartItemKey(id, varianteId);
+          return {
+            items: state.items.filter((i) =>
+              varianteId === undefined
+                ? i.id !== id
+                : getCartItemKey(i.id, i.varianteId) !== targetKey,
+            ),
+          };
+        });
       },
 
-      actualizarCantidad: (id, cantidad) => {
+      actualizarCantidad: (id, cantidad, varianteId) => {
         if (cantidad < 1) return;
-        set((state) => ({
-          items: state.items.map((i) => (i.id === id ? { ...i, cantidad } : i)),
-        }));
+        set((state) => {
+          const targetKey = getCartItemKey(id, varianteId);
+          return {
+            items: state.items.map((i) => {
+              const match =
+                varianteId === undefined
+                  ? i.id === id
+                  : getCartItemKey(i.id, i.varianteId) === targetKey;
+              return match ? { ...i, cantidad } : i;
+            }),
+          };
+        });
       },
 
       vaciarCarrito: () => set({ items: [] }),

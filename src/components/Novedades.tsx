@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, ShoppingBag, Share2, Check } from "lucide-react";
 import { toast } from "sonner";
 import { useCartStore } from "@/store/cart";
+import { getPrecioVigente, getVariantesActivas } from "@/lib/producto-pricing";
 import type { ProductoRow, TagRow } from "@/types/database";
 import { getProductoSlug } from "@/lib/utils";
 import { imagenUrl, imagenSrcSet, onImageThumbError } from "@/lib/image-utils";
@@ -112,6 +113,8 @@ function ProductCard({ producto }: { producto: ProductoRow }) {
   const { agregarItem, abrirCarrito } = useCartStore();
   const [copied, setCopied] = useState(false);
   const [added, setAdded] = useState(false);
+  const pricing = getPrecioVigente(producto);
+  const variantesActivas = getVariantesActivas(producto);
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -119,8 +122,10 @@ function ProductCard({ producto }: { producto: ProductoRow }) {
     agregarItem({
       id: producto.id,
       nombre: producto.nombre,
-      precio: producto.precio,
+      precio: pricing.precioFinal,
       imagen: imgSrc,
+      sku: pricing.sku,
+      deliveryGratis: pricing.deliveryGratis,
     });
     setAdded(true);
     setTimeout(() => setAdded(false), 1500);
@@ -166,6 +171,20 @@ function ProductCard({ producto }: { producto: ProductoRow }) {
       <Link to="/producto/$id" params={{ id: getProductoSlug(producto) }} className="block">
         {/* Imagen en proporción 1:1 cuadrada igual al catálogo */}
         <div className="relative overflow-hidden bg-[#FAF8F5] aspect-square">
+          {(pricing.tieneOferta || pricing.deliveryGratis) && (
+            <div className="absolute top-2.5 left-2.5 z-10 flex flex-col items-start gap-1">
+              {pricing.tieneOferta && (
+                <span className="px-2 py-0.5 text-[9px] tracking-wider uppercase font-body font-semibold rounded-xs shadow-xs bg-[#9B4850] text-white">
+                  -{pricing.porcentajeDescuento}% OFF
+                </span>
+              )}
+              {pricing.deliveryGratis && (
+                <span className="px-2 py-0.5 text-[9px] tracking-wider uppercase font-body font-medium rounded-xs shadow-xs bg-emerald-700 text-white">
+                  Envío gratis
+                </span>
+              )}
+            </div>
+          )}
           <ResponsiveImage
             url={imgSrc}
             fallbackUrl={imgSrc}
@@ -191,32 +210,49 @@ function ProductCard({ producto }: { producto: ProductoRow }) {
               {producto.nombre}
             </h3>
           </div>
-          <p className="mt-1 font-body text-[#222222] text-xs sm:text-[13px] md:text-sm font-normal">
-            S/. {producto.precio.toFixed(2)} PEN
-          </p>
+          <div className="mt-1 flex items-baseline justify-center gap-1.5 flex-wrap">
+            <p className="font-body text-[#222222] text-xs sm:text-[13px] md:text-sm font-normal">
+              S/. {pricing.precioFinal.toFixed(2)} PEN
+            </p>
+            {pricing.tieneOferta && (
+              <span className="font-body text-[11px] text-[#8A7A6E] line-through">
+                S/. {pricing.precioOriginal.toFixed(2)}
+              </span>
+            )}
+          </div>
         </div>
       </Link>
 
       {/* Botones de acción rápida: Agregar al carrito y Compartir */}
       <div className="px-3.5 pb-3.5 sm:px-4 sm:pb-4 pt-1 bg-[#F7F7F7] flex items-center gap-1.5 sm:gap-2 mt-auto">
-        <button
-          type="button"
-          onClick={handleAddToCart}
-          className="flex-1 h-8 sm:h-9 bg-[#2C2420] hover:bg-[#433934] active:scale-[0.98] text-white text-[10px] sm:text-[11px] font-body tracking-wider uppercase rounded-xs transition-all duration-200 flex items-center justify-center gap-1.5 font-medium cursor-pointer shadow-xs"
-          title="Agregar al carrito"
-        >
-          {added ? (
-            <>
-              <Check className="w-3.5 h-3.5 text-white" strokeWidth={2.5} />
-              <span>¡Listo!</span>
-            </>
-          ) : (
-            <>
-              <ShoppingBag className="w-3.5 h-3.5" strokeWidth={1.75} />
-              <span>Agregar</span>
-            </>
-          )}
-        </button>
+        {variantesActivas.length > 0 ? (
+          <Link
+            to="/producto/$id"
+            params={{ id: getProductoSlug(producto) }}
+            className="flex-1 h-8 sm:h-9 bg-[#2C2420] hover:bg-[#433934] text-white text-[10px] sm:text-[11px] font-body tracking-wider uppercase rounded-xs transition-all duration-200 flex items-center justify-center gap-1.5 font-medium cursor-pointer shadow-xs"
+          >
+            <span>Ver opciones</span>
+          </Link>
+        ) : (
+          <button
+            type="button"
+            onClick={handleAddToCart}
+            className="flex-1 h-8 sm:h-9 bg-[#2C2420] hover:bg-[#433934] active:scale-[0.98] text-white text-[10px] sm:text-[11px] font-body tracking-wider uppercase rounded-xs transition-all duration-200 flex items-center justify-center gap-1.5 font-medium cursor-pointer shadow-xs"
+            title="Agregar al carrito"
+          >
+            {added ? (
+              <>
+                <Check className="w-3.5 h-3.5 text-white" strokeWidth={2.5} />
+                <span>¡Listo!</span>
+              </>
+            ) : (
+              <>
+                <ShoppingBag className="w-3.5 h-3.5" strokeWidth={1.75} />
+                <span>Agregar</span>
+              </>
+            )}
+          </button>
+        )}
 
         <button
           type="button"

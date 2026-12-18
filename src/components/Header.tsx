@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Search, ShoppingBag, Menu, X, ChevronDown } from "lucide-react";
 import { useCartStore } from "@/store/cart";
@@ -32,8 +32,11 @@ export function Header({ categorias, config }: Props) {
     setOpenCat(null);
   };
 
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
   const { totalItems, abrirCarrito } = useCartStore();
-  const itemCount = totalItems();
+  const itemCount = mounted ? totalItems() : 0;
 
   const padres = categorias.filter((c) => !c.parent_id);
   const padresDesktop = padres.filter((c) => c.mostrar_en_menu !== false);
@@ -152,7 +155,7 @@ export function Header({ categorias, config }: Props) {
             </span>
           </a>
           <button
-            aria-label={`Carrito${itemCount > 0 ? ` (${itemCount} items)` : ""}`}
+            aria-label={`Carrito${itemCount > 0 ? ` (${itemCount} ${itemCount === 1 ? "producto" : "productos"})` : ""}`}
             onClick={abrirCarrito}
             className="relative p-2 -mr-2 text-[#2C2420] hover:opacity-70 transition-opacity cursor-pointer"
           >

@@ -25,7 +25,14 @@ import {
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { ensureAdminSession } from "@/lib/admin-auth";
-import type { ProductoRow, ProductoTag, CategoriaRow, TagRow } from "@/types/database";
+import type {
+  ProductoRow,
+  ProductoTag,
+  ProductoVariante,
+  CategoriaRow,
+  TagRow,
+} from "@/types/database";
+import { generarSkuSugerido } from "@/lib/producto-pricing";
 import { subirImagenConMiniaturas, eliminarImagenConMiniaturas } from "@/lib/image-optimizer";
 import { imagenUrl, onImageThumbError } from "@/lib/image-utils";
 import { findTagByClave, resolverClavesTag } from "@/lib/tag-utils";
@@ -51,7 +58,11 @@ type SortDir = "asc" | "desc";
 
 interface FormState {
   nombre: string;
+  sku: string;
   precio: string;
+  precio_oferta: string;
+  delivery_gratis: boolean;
+  variantes: ProductoVariante[];
   descripcion: string;
   categoria_id: string;
   tags: ProductoTag[];
@@ -62,7 +73,11 @@ interface FormState {
 
 const EMPTY_FORM: FormState = {
   nombre: "",
+  sku: "",
   precio: "",
+  precio_oferta: "",
+  delivery_gratis: false,
+  variantes: [],
   descripcion: "",
   categoria_id: "",
   tags: [],
@@ -76,7 +91,11 @@ const EMPTY_FORM: FormState = {
 function buildFormFromProducto(p: ProductoRow): FormState {
   return {
     nombre: p.nombre,
+    sku: p.sku ?? "",
     precio: String(p.precio),
+    precio_oferta: p.precio_oferta != null ? String(p.precio_oferta) : "",
+    delivery_gratis: Boolean(p.delivery_gratis),
+    variantes: Array.isArray(p.variantes) ? p.variantes : [],
     descripcion: p.descripcion ?? "",
     categoria_id: p.categoria_id ?? "",
     tags: p.tags ?? [],
@@ -307,6 +326,14 @@ function ProductoForm({
     const precioNum = parseFloat(form.precio);
     if (!form.precio || isNaN(precioNum) || precioNum <= 0)
       errs.precio = "Ingresa un precio valido mayor a 0.";
+    if (form.precio_oferta.trim()) {
+      const ofertaNum = parseFloat(form.precio_oferta);
+      if (isNaN(ofertaNum) || ofertaNum <= 0) {
+        errs.precio_oferta = "El precio oferta debe ser mayor a 0.";
+      } else if (!isNaN(precioNum) && ofertaNum >= precioNum) {
+        errs.precio_oferta = "El precio oferta debe ser menor al precio regular.";
+      }
+    }
     if (!form.categoria_id) errs.categoria_id = "Selecciona una categoria.";
     setErrors(errs);
     return Object.keys(errs).length === 0;
@@ -394,23 +421,191 @@ function ProductoForm({
             )}
           </div>
 
-          {/* Precio */}
-          <div>
-            <label className="block font-body text-xs tracking-widest uppercase text-[#8A7A6E] mb-1.5">
-              Precio (S/) *
-            </label>
+          {/* Precio, Precio Oferta y SKU */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block font-body text-xs tracking-widest uppercase text-[#8A7A6E] mb-1.5">
+                Precio regular (S/) *
+              </label>
+              <input
+                type="number"
+                min="0.01"
+                step="0.01"
+                value={form.precio}
+                onChange={(e) => setField("precio", e.target.value)}
+                placeholder="0.00"
+                className="w-full h-10 px-3 bg-[#FDFAF6] border border-[#E8DDD0] font-body text-sm text-[#2C2420] outline-none focus:border-[#C4956A] transition-colors"
+              />
+              {errors.precio && (
+                <p className="mt-1 font-body text-xs text-red-500">{errors.precio}</p>
+              )}
+            </div>
+
+            <div>
+              <label className="block font-body text-xs tracking-widest uppercase text-[#8A7A6E] mb-1.5">
+                Precio oferta (S/)
+              </label>
+              <input
+                type="number"
+                min="0.01"
+                step="0.01"
+                value={form.precio_oferta}
+                onChange={(e) => setField("precio_oferta", e.target.value)}
+                placeholder="Opcional"
+                className="w-full h-10 px-3 bg-[#FDFAF6] border border-[#E8DDD0] font-body text-sm text-[#2C2420] outline-none focus:border-[#C4956A] transition-colors"
+              />
+              {errors.precio_oferta ? (
+                <p className="mt-1 font-body text-xs text-red-500">{errors.precio_oferta}</p>
+              ) : (
+                form.precio_oferta &&
+                Number(form.precio_oferta) > 0 &&
+                Number(form.precio) > Number(form.precio_oferta) && (
+                  <p className="mt-1 font-body text-[11px] text-emerald-700 font-medium">
+                    -
+                    {Math.round(
+                      ((Number(form.precio) - Number(form.precio_oferta)) / Number(form.precio)) *
+                        100,
+                    )}
+                    % de descuento
+                  </p>
+                )
+              )}
+            </div>
+
+            <div>
+              <label className="block font-body text-xs tracking-widest uppercase text-[#8A7A6E] mb-1.5">
+                Código SKU
+              </label>
+              <div className="flex gap-1.5">
+                <input
+                  type="text"
+                  value={form.sku}
+                  onChange={(e) => setField("sku", e.target.value.toUpperCase())}
+                  placeholder="FM-RAMO-101"
+                  className="flex-1 min-w-0 h-10 px-3 bg-[#FDFAF6] border border-[#E8DDD0] font-mono text-xs text-[#2C2420] outline-none focus:border-[#C4956A] transition-colors"
+                />
+                <button
+                  type="button"
+                  onClick={() => setField("sku", generarSkuSugerido(form.nombre))}
+                  className="px-2.5 h-10 border border-[#E8DDD0] bg-white text-[10px] font-body uppercase tracking-wider text-[#5C4D42] hover:border-[#2C2420] cursor-pointer"
+                  title="Generar SKU sugerido"
+                >
+                  Auto
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Delivery gratis */}
+          <label className="flex items-center gap-3 p-3 bg-[#FAF8F5] border border-[#E8DDD0] rounded cursor-pointer">
             <input
-              type="number"
-              min="0.01"
-              step="0.01"
-              value={form.precio}
-              onChange={(e) => setField("precio", e.target.value)}
-              placeholder="0.00"
-              className="w-full h-10 px-3 bg-[#FDFAF6] border border-[#E8DDD0] font-body text-sm text-[#2C2420] outline-none focus:border-[#C4956A] transition-colors"
+              type="checkbox"
+              checked={form.delivery_gratis}
+              onChange={(e) => setField("delivery_gratis", e.target.checked)}
+              className="h-4 w-4 accent-[#2C2420] cursor-pointer"
             />
-            {errors.precio && (
-              <p className="mt-1 font-body text-xs text-red-500">{errors.precio}</p>
-            )}
+            <span className="font-body text-xs sm:text-sm text-[#2C2420]">
+              <strong>Delivery gratis en este producto</strong>{" "}
+              <span className="text-[#8A7A6E]">(envío S/ 0.00 en checkout)</span>
+            </span>
+          </label>
+
+          {/* Variantes editables */}
+          <div className="p-3.5 bg-[#FAF8F5] border border-[#E8DDD0] rounded space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="font-body text-xs tracking-widest uppercase text-[#8A7A6E]">
+                  Variantes editables (opcional)
+                </p>
+                <p className="font-body text-[11px] text-[#8A7A6E]">
+                  Ej. Estándar / Deluxe / Premium, color o cantidad de flores con su propio precio y
+                  SKU.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setField("variantes", [
+                    ...form.variantes,
+                    {
+                      id: `var-${Date.now()}-${form.variantes.length + 1}`,
+                      nombre: "",
+                      precio: Number(form.precio) || 0,
+                      sku: "",
+                      activo: true,
+                    },
+                  ])
+                }
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white border border-[#E8DDD0] text-[11px] font-body uppercase tracking-wider text-[#2C2420] hover:border-[#2C2420] cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" /> Añadir
+              </button>
+            </div>
+
+            {form.variantes.map((v, idx) => (
+              <div
+                key={v.id}
+                className="grid grid-cols-1 sm:grid-cols-12 gap-2 p-2.5 bg-white border border-[#E8DDD0] rounded items-center"
+              >
+                <input
+                  type="text"
+                  value={v.nombre}
+                  onChange={(e) =>
+                    setField(
+                      "variantes",
+                      form.variantes.map((item, i) =>
+                        i === idx ? { ...item, nombre: e.target.value } : item,
+                      ),
+                    )
+                  }
+                  placeholder="Ej. Deluxe (24 rosas)"
+                  className="sm:col-span-5 h-9 px-2.5 border border-[#E8DDD0] font-body text-xs text-[#2C2420]"
+                />
+                <input
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  value={v.precio || ""}
+                  onChange={(e) =>
+                    setField(
+                      "variantes",
+                      form.variantes.map((item, i) =>
+                        i === idx ? { ...item, precio: Number(e.target.value) || 0 } : item,
+                      ),
+                    )
+                  }
+                  placeholder="Precio S/"
+                  className="sm:col-span-3 h-9 px-2.5 border border-[#E8DDD0] font-body text-xs text-[#2C2420]"
+                />
+                <input
+                  type="text"
+                  value={v.sku ?? ""}
+                  onChange={(e) =>
+                    setField(
+                      "variantes",
+                      form.variantes.map((item, i) =>
+                        i === idx ? { ...item, sku: e.target.value.toUpperCase() } : item,
+                      ),
+                    )
+                  }
+                  placeholder="SKU var."
+                  className="sm:col-span-3 h-9 px-2.5 border border-[#E8DDD0] font-mono text-[11px] text-[#2C2420]"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setField(
+                      "variantes",
+                      form.variantes.filter((_, i) => i !== idx),
+                    )
+                  }
+                  aria-label="Eliminar variante"
+                  className="sm:col-span-1 p-1.5 text-[#8A7A6E] hover:text-red-600 cursor-pointer flex justify-center"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            ))}
           </div>
 
           {/* Descripcion con soporte Markdown y Vista Previa */}
@@ -1465,16 +1660,19 @@ function ProductosPage() {
   }
 
   const filtered = productos.filter((producto) => {
-    // 1. Buscador por nombre
+    // 1. Buscador por nombre o código SKU (producto o variantes)
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
-      // Eliminar acentos para búsqueda flexible
       const nameClean = producto.nombre
         .toLowerCase()
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "");
       const qClean = q.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-      if (!nameClean.includes(qClean)) return false;
+      const skuMatch = (producto.sku ?? "").toLowerCase().includes(q);
+      const varSkuMatch =
+        Array.isArray(producto.variantes) &&
+        producto.variantes.some((v) => (v.sku ?? "").toLowerCase().includes(q));
+      if (!nameClean.includes(qClean) && !skuMatch && !varSkuMatch) return false;
     }
 
     // 2. Filtro de Categoría
@@ -1536,7 +1734,24 @@ function ProductosPage() {
         .from("productos")
         .insert({
           nombre: nombreProd,
+          sku: form.sku.trim().toUpperCase() || null,
           precio: parseFloat(form.precio),
+          precio_oferta:
+            form.precio_oferta.trim() && Number(form.precio_oferta) > 0
+              ? parseFloat(form.precio_oferta)
+              : null,
+          delivery_gratis: Boolean(form.delivery_gratis),
+          variantes:
+            form.variantes.filter((v) => v.nombre.trim() && Number(v.precio) > 0).length > 0
+              ? form.variantes
+                  .filter((v) => v.nombre.trim() && Number(v.precio) > 0)
+                  .map((v) => ({
+                    ...v,
+                    nombre: v.nombre.trim(),
+                    precio: Number(v.precio),
+                    sku: v.sku?.trim().toUpperCase() || null,
+                  }))
+              : null,
           descripcion: form.descripcion.trim() || null,
           categoria_id: form.categoria_id || null,
           tags: form.tags,
@@ -1581,10 +1796,17 @@ function ProductosPage() {
       }, 6000);
     } catch (err) {
       console.error(err);
+      const errCode = (err as { code?: string } | null)?.code;
+      const errMsg = err instanceof Error ? err.message : "";
+      const isSkuDup =
+        errCode === "23505" &&
+        /sku/i.test(errMsg + String((err as { details?: string } | null)?.details ?? ""));
       setErrorNotice(
-        err instanceof Error
-          ? err.message
-          : "Error al crear el producto. Verifica los permisos de administrador.",
+        isSkuDup
+          ? `El código SKU "${form.sku.trim().toUpperCase()}" ya está en uso por otro producto.`
+          : err instanceof Error
+            ? err.message
+            : "Error al crear el producto. Verifica los permisos de administrador.",
       );
     } finally {
       setSaving(false);
@@ -1611,7 +1833,24 @@ function ProductosPage() {
         .from("productos")
         .update({
           nombre: editedNombre,
+          sku: form.sku.trim().toUpperCase() || null,
           precio: parseFloat(form.precio),
+          precio_oferta:
+            form.precio_oferta.trim() && Number(form.precio_oferta) > 0
+              ? parseFloat(form.precio_oferta)
+              : null,
+          delivery_gratis: Boolean(form.delivery_gratis),
+          variantes:
+            form.variantes.filter((v) => v.nombre.trim() && Number(v.precio) > 0).length > 0
+              ? form.variantes
+                  .filter((v) => v.nombre.trim() && Number(v.precio) > 0)
+                  .map((v) => ({
+                    ...v,
+                    nombre: v.nombre.trim(),
+                    precio: Number(v.precio),
+                    sku: v.sku?.trim().toUpperCase() || null,
+                  }))
+              : null,
           descripcion: form.descripcion.trim() || null,
           categoria_id: form.categoria_id || null,
           tags: form.tags,
@@ -1655,10 +1894,17 @@ function ProductosPage() {
       }, 6000);
     } catch (err) {
       console.error(err);
+      const errCode = (err as { code?: string } | null)?.code;
+      const errMsg = err instanceof Error ? err.message : "";
+      const isSkuDup =
+        errCode === "23505" &&
+        /sku/i.test(errMsg + String((err as { details?: string } | null)?.details ?? ""));
       setErrorNotice(
-        err instanceof Error
-          ? err.message
-          : "Error al actualizar el producto. Por favor, reintenta.",
+        isSkuDup
+          ? `El código SKU "${form.sku.trim().toUpperCase()}" ya está en uso por otro producto.`
+          : err instanceof Error
+            ? err.message
+            : "Error al actualizar el producto. Por favor, reintenta.",
       );
     } finally {
       setSaving(false);
@@ -1800,7 +2046,7 @@ function ProductosPage() {
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#8A7A6E]" />
             <input
               type="text"
-              placeholder="Buscar producto por nombre..."
+              placeholder="Buscar producto por nombre o SKU..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full h-10 pl-10 pr-10 bg-[#FDFAF6] border border-[#E8DDD0] font-body text-sm text-[#2C2420] outline-none focus:border-[#C4956A] transition-colors"
@@ -2079,9 +2325,26 @@ function ProductosPage() {
 
                   {/* Nombre y Descripción */}
                   <td className="px-4 py-3 max-w-xs md:max-w-sm">
-                    <p className="font-body text-sm text-[#2C2420] font-medium leading-snug">
-                      {producto.nombre}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="font-body text-sm text-[#2C2420] font-medium leading-snug">
+                        {producto.nombre}
+                      </p>
+                      {producto.sku && (
+                        <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#FAF8F5] border border-[#E8DDD0] text-[#5C4D42]">
+                          {producto.sku}
+                        </span>
+                      )}
+                      {producto.delivery_gratis && (
+                        <span className="font-body text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
+                          Envío gratis
+                        </span>
+                      )}
+                      {Array.isArray(producto.variantes) && producto.variantes.length > 0 && (
+                        <span className="font-body text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
+                          {producto.variantes.length} var.
+                        </span>
+                      )}
+                    </div>
                     {producto.descripcion ? (
                       <p
                         className="font-body text-xs text-[#8A7A6E] line-clamp-2 mt-1 leading-relaxed"
@@ -2098,9 +2361,22 @@ function ProductosPage() {
 
                   {/* Precio */}
                   <td className="px-4 py-3">
-                    <p className="font-body text-sm text-[#2C2420]">
-                      S/ {Number(producto.precio).toFixed(2)}
-                    </p>
+                    {producto.precio_oferta != null &&
+                    Number(producto.precio_oferta) > 0 &&
+                    Number(producto.precio_oferta) < Number(producto.precio) ? (
+                      <div>
+                        <p className="font-body text-sm font-semibold text-[#9B4850]">
+                          S/ {Number(producto.precio_oferta).toFixed(2)}
+                        </p>
+                        <p className="font-body text-[11px] text-[#8A7A6E] line-through">
+                          S/ {Number(producto.precio).toFixed(2)}
+                        </p>
+                      </div>
+                    ) : (
+                      <p className="font-body text-sm text-[#2C2420]">
+                        S/ {Number(producto.precio).toFixed(2)}
+                      </p>
+                    )}
                     {Number(producto.precio) <= 5 && (
                       <span
                         className={`inline-block mt-1 px-1.5 py-0.5 text-[10px] font-body rounded-sm ${

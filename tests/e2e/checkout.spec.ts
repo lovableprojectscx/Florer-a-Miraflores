@@ -181,8 +181,8 @@ test.describe("Checkout E2E — Flujo completo con interceptación segura", () =
     const submitBtn = form.getByRole("button", { name: /Confirmar pedido|Pagar con IZIPay/i });
     await submitBtn.click();
 
-    // 4. Debe mostrar el error de validación de Zod
-    const fechaErrorMsg = /después de las 5:00 pm desde mañana/i;
+    // 4. Debe mostrar el error de validación de Zod (mensaje dinámico de hora de corte)
+    const fechaErrorMsg = /después de las 5:00 p\.\s*m\. desde el siguiente día disponible/i;
     await expect(form.getByText(fechaErrorMsg)).toBeVisible();
 
     // 5. Corregir a "mañana" (2026-10-16) hace desaparecer el error de fecha mínima

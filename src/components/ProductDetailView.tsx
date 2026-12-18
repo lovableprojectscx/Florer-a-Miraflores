@@ -25,6 +25,7 @@ import { getTagBadgeInfo } from "@/lib/tag-utils";
 import { trackGa4AddToCart, trackGa4ViewItem } from "@/lib/ga4";
 import { trackMetaViewContent } from "@/lib/meta-pixel";
 import { getCountdownCorteLima } from "@/lib/checkout-schema";
+import { getPrecioVigente, getVariantesActivas } from "@/lib/producto-pricing";
 import { formatProductMarkdown, getProductoSlug } from "@/lib/utils";
 import fallbackImg from "@/assets/product-box-romantico.webp";
 import type { ProductoRow, CategoriaRow, TagRow, ConfigRow } from "@/types/database";
@@ -91,6 +92,11 @@ export function ProductDetailView({
   const color = badgeInfo?.color ?? null;
   const fallbackClass = "bg-[#2C2420] text-white";
   const imagenes = product.imagenes ?? [];
+  const variantesActivas = getVariantesActivas(product);
+  const [varianteId, setVarianteId] = useState<string | null>(
+    variantesActivas.length > 0 ? variantesActivas[0].id : null,
+  );
+  const pricing = getPrecioVigente(product, varianteId);
 
   const [corteLima, setCorteLima] = useState<{
     aplicaHoy: boolean;
@@ -122,18 +128,26 @@ export function ProductDetailView({
     });
   }, [product.id, product.nombre, product.precio, subcat?.nombre, parentCat?.nombre]);
 
+  const nombreConVariante = pricing.varianteNombre
+    ? `${product.nombre} (${pricing.varianteNombre})`
+    : product.nombre;
+
   const handleAgregar = () => {
     agregarItem({
       id: product.id,
-      nombre: product.nombre,
-      precio: product.precio,
+      nombre: nombreConVariante,
+      precio: pricing.precioFinal,
       imagen: imagenes[0] ?? "",
       cantidad,
+      sku: pricing.sku,
+      varianteId: pricing.varianteId,
+      varianteNombre: pricing.varianteNombre,
+      deliveryGratis: pricing.deliveryGratis,
     });
     trackGa4AddToCart({
       item_id: product.id,
-      item_name: product.nombre,
-      price: Number(product.precio),
+      item_name: nombreConVariante,
+      price: Number(pricing.precioFinal),
       quantity: cantidad,
       item_category: subcat?.nombre ?? parentCat?.nombre,
     });
@@ -143,15 +157,19 @@ export function ProductDetailView({
   const handleComprarAhora = () => {
     agregarItem({
       id: product.id,
-      nombre: product.nombre,
-      precio: product.precio,
+      nombre: nombreConVariante,
+      precio: pricing.precioFinal,
       imagen: imagenes[0] ?? "",
       cantidad,
+      sku: pricing.sku,
+      varianteId: pricing.varianteId,
+      varianteNombre: pricing.varianteNombre,
+      deliveryGratis: pricing.deliveryGratis,
     });
     trackGa4AddToCart({
       item_id: product.id,
-      item_name: product.nombre,
-      price: Number(product.precio),
+      item_name: nombreConVariante,
+      price: Number(pricing.precioFinal),
       quantity: cantidad,
       item_category: subcat?.nombre ?? parentCat?.nombre,
     });
@@ -264,10 +282,62 @@ export function ProductDetailView({
             <h1 className="font-display text-3xl sm:text-4xl md:text-5xl text-[#2C2420] font-normal leading-tight">
               {product.nombre}
             </h1>
-            <p className="mt-3 font-body text-2xl sm:text-3xl font-semibold text-[#2C2420]">
-              S/. {product.precio.toFixed(2)}{" "}
-              <span className="text-sm font-normal text-[#5C4D42]">PEN</span>
-            </p>
+            {pricing.sku && (
+              <p className="mt-1.5 font-mono text-xs text-[#8A7A6E] tracking-wider">
+                SKU: {pricing.sku}
+              </p>
+            )}
+            <div className="mt-3 flex items-baseline gap-3 flex-wrap">
+              <p className="font-body text-2xl sm:text-3xl font-semibold text-[#2C2420]">
+                S/. {pricing.precioFinal.toFixed(2)}{" "}
+                <span className="text-sm font-normal text-[#5C4D42]">PEN</span>
+              </p>
+              {pricing.tieneOferta && (
+                <>
+                  <span className="font-body text-base text-[#8A7A6E] line-through">
+                    S/. {pricing.precioOriginal.toFixed(2)}
+                  </span>
+                  <span className="px-2 py-0.5 text-[11px] font-body font-semibold uppercase tracking-wider rounded bg-[#9B4850] text-white">
+                    -{pricing.porcentajeDescuento}% OFF
+                  </span>
+                </>
+              )}
+              {pricing.deliveryGratis && (
+                <span className="px-2.5 py-0.5 text-[11px] font-body font-medium uppercase tracking-wider rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
+                  Envío gratis
+                </span>
+              )}
+            </div>
+
+            {variantesActivas.length > 0 && (
+              <div className="mt-5">
+                <p className="font-body text-xs tracking-[0.16em] uppercase text-[#5C4D42] mb-2.5 font-medium">
+                  Presentación / Variante
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {variantesActivas.map((v) => {
+                    const selected = varianteId === v.id;
+                    return (
+                      <button
+                        key={v.id}
+                        type="button"
+                        onClick={() => setVarianteId(v.id)}
+                        className={`px-3.5 py-2 rounded-lg border font-body text-xs transition-colors cursor-pointer ${
+                          selected
+                            ? "bg-[#2C2420] text-white border-[#2C2420]"
+                            : "bg-white text-[#2C2420] border-[#E8DDD0] hover:border-[#2C2420]"
+                        }`}
+                      >
+                        <span className="font-medium">{v.nombre}</span>
+                        <span className={`ml-1.5 ${selected ? "text-white/80" : "text-[#8A7A6E]"}`}>
+                          S/ {Number(v.precio).toFixed(2)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             <div className="my-6 border-t border-[#E8DDD0]/80" />
 
