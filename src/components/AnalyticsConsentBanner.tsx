@@ -9,7 +9,12 @@ import {
   trackGa4PageView,
   type AnalyticsConsentState,
 } from "@/lib/ga4";
-import { initMetaPixel, revokeMetaPixelConsent, trackMetaPageView } from "@/lib/meta-pixel";
+import {
+  captureFbclidFromUrl,
+  initMetaPixel,
+  revokeMetaPixelConsent,
+  trackMetaPageView,
+} from "@/lib/meta-pixel";
 
 /**
  * Gestiona el consentimiento opcional previo de Google Analytics 4 (sin publicidad ni PII)
@@ -36,6 +41,7 @@ export function AnalyticsConsentBanner() {
   // Registrar 1 vista sanitizada por cambio de ruta salvo rechazo explícito
   useEffect(() => {
     if (!hydrated || consent === "denied") return;
+    captureFbclidFromUrl(searchStr);
     trackGa4PageView(pathname, searchStr);
     trackMetaPageView(pathname, searchStr);
   }, [hydrated, consent, pathname, searchStr]);

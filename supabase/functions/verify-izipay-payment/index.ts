@@ -207,6 +207,29 @@ Deno.serve(async (req: Request) => {
 
     const alreadyPaid = !updatedRows || updatedRows.length === 0;
 
+    // Disparo server-side a Meta Conversions API (CAPI) en segundo plano sin bloquear el pago
+    if (!alreadyPaid) {
+      const clientIp =
+        req.headers.get("cf-connecting-ip") ??
+        req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+        null;
+      const clientUserAgent = req.headers.get("user-agent") ?? null;
+      await fetch(`${supabaseUrl.replace(/\/+$/, "")}/functions/v1/meta-capi`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${serviceRoleKey}`,
+        },
+        body: JSON.stringify({
+          pedidoId: pedido.id,
+          clientIp,
+          clientUserAgent,
+        }),
+      }).catch((err) => {
+        console.warn("[verify-izipay-payment] Error invocando meta-capi (no bloqueante):", err);
+      });
+    }
+
     return jsonResponse(
       {
         ok: true,

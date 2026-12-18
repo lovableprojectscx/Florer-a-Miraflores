@@ -17,6 +17,7 @@ import {
 
 export const META_PIXEL_DEFAULT_ID = "1571387174798452";
 export const META_PIXEL_SCRIPT_URL = "https://connect.facebook.net/en_US/fbevents.js";
+const FBC_SESSION_KEY = "fm_meta_fbc";
 
 const PIXEL_ID_RE = /^\d{10,20}$/;
 
@@ -266,4 +267,69 @@ export function __resetMetaPixelForTests(): void {
   metaPixelInitialized = false;
   lastTrackedPath = null;
   trackedPurchaseIds.clear();
+}
+
+function readCookie(name: string): string | null {
+  if (typeof document === "undefined" || !document.cookie) return null;
+  const prefix = `${name}=`;
+  for (const rawPart of document.cookie.split(";")) {
+    const part = rawPart.trim();
+    if (part.startsWith(prefix)) {
+      const value = part.slice(prefix.length).trim();
+      return value ? decodeURIComponent(value) : null;
+    }
+  }
+  return null;
+}
+
+/**
+ * Si la URL actual trae `fbclid`, construye y guarda el valor `_fbc` oficial de Meta
+ * (`fb.1.<timestamp_ms>.<fbclid>`) en `sessionStorage` para no perderlo antes del checkout.
+ */
+export function captureFbclidFromUrl(searchStr?: string): string | null {
+  if (typeof window === "undefined") return null;
+  const raw = searchStr ?? window.location.search ?? "";
+  if (!raw) return null;
+  const params = new URLSearchParams(raw.startsWith("?") ? raw.slice(1) : raw);
+  const fbclid = params.get("fbclid")?.trim();
+  if (!fbclid || fbclid.length > 250) return null;
+  const fbc = `fb.1.${Date.now()}.${fbclid}`;
+  try {
+    window.sessionStorage.setItem(FBC_SESSION_KEY, fbc);
+  } catch {
+    // Silencioso si sessionStorage no está disponible
+  }
+  return fbc;
+}
+
+/**
+ * Devuelve `_fbp`, `_fbc` y `client_user_agent` para guardar en el pedido y enviar
+ * desde el servidor a Meta Conversions API (CAPI) elevando Event Match Quality.
+ */
+export function getMetaAttributionContext(): {
+  fbp: string | null;
+  fbc: string | null;
+  client_user_agent: string | null;
+} {
+  if (typeof window === "undefined") {
+    return { fbp: null, fbc: null, client_user_agent: null };
+  }
+  const fbp = readCookie("_fbp");
+  let fbc = readCookie("_fbc");
+  if (!fbc) {
+    try {
+      fbc = window.sessionStorage.getItem(FBC_SESSION_KEY);
+    } catch {
+      fbc = null;
+    }
+  }
+  if (!fbc) {
+    fbc = captureFbclidFromUrl(window.location.search);
+  }
+  const ua = typeof navigator !== "undefined" ? navigator.userAgent?.slice(0, 500) || null : null;
+  return {
+    fbp: fbp ? fbp.slice(0, 200) : null,
+    fbc: fbc ? fbc.slice(0, 300) : null,
+    client_user_agent: ua,
+  };
 }

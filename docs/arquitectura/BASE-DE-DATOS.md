@@ -321,3 +321,16 @@ Script: [`docs/sql/020-pedidos-nombre-destinatario.sql`](../sql/020-pedidos-nomb
 - **Validación:** Obligatorio en el formulario de checkout (`checkoutSchema` en `src/lib/checkout-schema.ts`, mínimo 2 caracteres); nullable en PostgreSQL para mantener retrocompatibilidad con pedidos históricos y el dry-run de seguridad RLS (`__RLS_TAMPER_DRY_RUN__`).
 - **Impacto en RLS y Trigger Anti-Tampering:** Ninguno. La política `insert_public` (`INSERT` para `anon` y `authenticated` con `WITH CHECK (true)`) y el trigger `trg_pedidos_zz_integridad_precios` siguen operando sin cambios; `anon` continúa sin permisos de `SELECT`, `UPDATE` ni `DELETE` sobre `pedidos`.
 - **Visualización:** Incluido en el detalle del pedido del panel admin (`/admin/pedidos`), mensajes de WhatsApp (`src/lib/whatsapp-pedido.ts`) y correos transaccionales (`src/lib/order-email.ts` y Edge Function `send-order-email`).
+
+---
+
+## 13. Atribución e Idempotencia Meta CAPI en Pedidos (Migración 021)
+
+Script: [`docs/sql/021-pedidos-meta-capi.sql`](../sql/021-pedidos-meta-capi.sql) (aplicado en producción `sdrkiomeesoctsxeidmu`).
+
+- **Columnas añadidas en `public.pedidos` (todas `NULL` permitido):**
+  - `fbp` (`text`): cookie `_fbp` del navegador.
+  - `fbc` (`text`): cookie `_fbc` o derivada de `fbclid`.
+  - `client_user_agent` (`text`): User-Agent del comprador.
+  - `meta_capi_sent_at` (`timestamptz`): marca atómica de idempotencia del envío server-side a Meta Conversions API.
+- **Impacto en RLS y Trigger Anti-Tampering:** Ninguno. `anon` sigue pudiendo solo hacer `INSERT` (con precios recalculados por `trg_pedidos_zz_integridad_precios`) y no puede hacer `SELECT`, `UPDATE` ni `DELETE`.

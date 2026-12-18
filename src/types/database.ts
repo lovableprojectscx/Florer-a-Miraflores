@@ -10,14 +10,24 @@
 
 // ─── config ───────────────────────────────────────────────────────────────────
 
+export interface AnuncioBarraItem {
+  texto: string;
+  link?: string | null;
+}
+
 export interface ConfigRow {
   id: string;
   whatsapp: string | null;
   whatsapp_pedidos?: string | null;
+  whatsapp_mensaje_contacto?: string | null;
   correo: string | null;
   horario: string | null;
   logo_url: string | null;
   anuncio_barra: string | null;
+  anuncio_barra_activo?: boolean;
+  anuncio_barra_mensajes?: AnuncioBarraItem[] | null;
+  anuncio_barra_bg?: string | null;
+  anuncio_barra_color?: string | null;
   instagram_url: string | null;
   tiktok_url: string | null;
   facebook_url: string | null;
@@ -204,6 +214,7 @@ export interface PedidoRow {
   numero: string | null;
   nombre_cliente: string | null;
   nombre_destinatario?: string | null;
+  es_anonimo?: boolean;
   telefono: string | null;
   email: string | null;
   distrito_id: string | null;
@@ -220,6 +231,11 @@ export interface PedidoRow {
   notas: string | null;
   acepto_terminos?: boolean;
   acepto_terminos_at?: string | null;
+  correo_enviado_at?: string | null;
+  fbp?: string | null;
+  fbc?: string | null;
+  client_user_agent?: string | null;
+  meta_capi_sent_at?: string | null;
   created_at: string;
 }
 
@@ -290,6 +306,7 @@ export interface SuscriptorRow {
   id: string;
   nombre: string;
   telefono: string;
+  email?: string | null;
   consentimiento: boolean;
   consentimiento_texto: string;
   origen: string;

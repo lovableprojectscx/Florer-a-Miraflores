@@ -825,6 +825,7 @@ export async function getColecciones(): Promise<ColeccionConCategoria[]> {
 export interface CrearPedidoInput {
   nombre_cliente: string;
   nombre_destinatario?: string;
+  es_anonimo?: boolean;
   telefono: string;
   email: string;
   distrito_id: string;
@@ -838,6 +839,9 @@ export interface CrearPedidoInput {
   delivery: number;
   total: number;
   acepto_terminos: boolean;
+  fbp?: string | null;
+  fbc?: string | null;
+  client_user_agent?: string | null;
 }
 
 /**
@@ -913,6 +917,7 @@ export async function crearPedido(input: CrearPedidoInput): Promise<string> {
       numero,
       nombre_cliente: input.nombre_cliente,
       nombre_destinatario: input.nombre_destinatario?.trim() || null,
+      es_anonimo: Boolean(input.es_anonimo),
       telefono: input.telefono,
       email: input.email,
       distrito_id: input.distrito_id,
@@ -927,6 +932,9 @@ export async function crearPedido(input: CrearPedidoInput): Promise<string> {
       total: totalFinal,
       estado: "pendiente" as const,
       acepto_terminos: input.acepto_terminos,
+      fbp: input.fbp ?? null,
+      fbc: input.fbc ?? null,
+      client_user_agent: input.client_user_agent ?? null,
     });
 
     if (!error) {
@@ -1285,12 +1293,15 @@ export interface InsertarSuscriptorResult {
 export async function insertarSuscriptor(input: {
   nombre: string;
   telefono: string;
+  email?: string | null;
   consentimiento_texto: string;
   origen?: string;
 }): Promise<InsertarSuscriptorResult> {
+  const cleanEmail = input.email?.trim().toLowerCase() || null;
   const { error } = await supabase.from("suscriptores").insert({
     nombre: input.nombre.trim(),
     telefono: input.telefono.trim(),
+    ...(cleanEmail ? { email: cleanEmail } : {}),
     consentimiento: true,
     consentimiento_texto: input.consentimiento_texto,
     origen: input.origen ?? "popup_home",

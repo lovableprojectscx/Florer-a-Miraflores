@@ -178,6 +178,18 @@ Deno.serve(async (req: Request) => {
         orderId,
         transactionUuid,
       });
+    } else {
+      // Disparo server-side a Meta Conversions API (CAPI) como respaldo si el IPN ganó la carrera
+      await fetch(`${supabaseUrl.replace(/\/+$/, "")}/functions/v1/meta-capi`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${serviceRoleKey}`,
+        },
+        body: JSON.stringify({ pedidoId: pedido.id }),
+      }).catch((err) => {
+        console.warn("[izipay-webhook] Error invocando meta-capi (no bloqueante):", err);
+      });
     }
 
     return new Response("OK", { status: 200 });

@@ -37,3 +37,20 @@
 - **Pruebas unitarias:** [`tests/unit/meta-pixel.test.ts`](../../tests/unit/meta-pixel.test.ts) cubre validación de Pixel ID, bloqueo en hosts no productivos, exclusión de `/admin*`, consentimiento `denied`/revocación, deduplicación de `PageView` y `Purchase` (`eventID`), y todos los eventos e-commerce en `PEN`.
 - **Verificación CSP:** [`tests/unit/cloudflare-server-headers.test.ts`](../../tests/unit/cloudflare-server-headers.test.ts) certifica que `connect.facebook.net` y `www.facebook.com` figuran en la cabecera `Content-Security-Policy`.
 - **Verificación en vivo:** instalar la extensión **Meta Pixel Helper** en Chrome y recorrer `https://floreriamiraflores.com` → ficha de producto → agregar al carrito → checkout → confirmación.
+
+---
+
+## 4. Meta Conversions API — CAPI (Server-Side Deduplicado)
+
+- **Migración SQL:** [`docs/sql/021-pedidos-meta-capi.sql`](../sql/021-pedidos-meta-capi.sql) agrega `fbp`, `fbc`, `client_user_agent` y `meta_capi_sent_at` en `public.pedidos` (nullable, sin impacto en RLS ni en el trigger anti-tampering).
+- **Edge Function:** [`supabase/functions/meta-capi/index.ts`](../../supabase/functions/meta-capi/index.ts) (requiere `Authorization: Bearer <SUPABASE_SERVICE_ROLE_KEY>`).
+- **Disparo automático al aprobarse el pago:** tanto [`verify-izipay-payment`](../../supabase/functions/verify-izipay-payment/index.ts) como [`izipay-webhook`](../../supabase/functions/izipay-webhook/index.ts) invocan `meta-capi` de forma no bloqueante justo al pasar el pedido a `estado = 'pagado'`.
+- **Idempotencia y deduplicación:**
+  - En BD: lock atómico `UPDATE pedidos SET meta_capi_sent_at = now() WHERE id = ... AND meta_capi_sent_at IS NULL`.
+  - En Meta Events Manager: `event_id = FM-XXXXXX`, idéntico al `eventID` del Pixel de navegador → Meta deduplica automáticamente **Navegador + Servidor**.
+- **Coincidencia avanzada (SHA-256 en servidor):** `em`, `ph` (`519XXXXXXXX`), `fn`, `ln`, `ct` (`lima`), `country` (`pe`) + `fbp`, `fbc`, `client_user_agent` y `client_ip_address`.
+- **Secretos en Supabase Edge Functions:**
+  - `META_PIXEL_ID`: `1571387174798452`
+  - `META_CAPI_ACCESS_TOKEN`: token de acceso generado en *Meta Events Manager → Configuración → API de conversiones*.
+  - `META_CAPI_TEST_EVENT_CODE` *(opcional, solo durante pruebas)*: código `TESTxxxxx` para certificar en *Probar eventos*.
+- **Tests unitarios:** [`tests/unit/meta-capi.test.ts`](../../tests/unit/meta-capi.test.ts).

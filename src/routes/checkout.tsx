@@ -12,7 +12,11 @@ import { useCartStore } from "@/store/cart";
 import { getDistritos, getCategorias, getConfig, crearPedido } from "@/lib/queries";
 import { imagenUrl } from "@/lib/image-utils";
 import { trackGa4BeginCheckout, trackGa4WhatsappLead } from "@/lib/ga4";
-import { trackMetaContact, trackMetaInitiateCheckout } from "@/lib/meta-pixel";
+import {
+  getMetaAttributionContext,
+  trackMetaContact,
+  trackMetaInitiateCheckout,
+} from "@/lib/meta-pixel";
 import {
   checkoutSchema,
   getFechaMinima,
@@ -89,6 +93,7 @@ function CheckoutPage() {
     mode: "onBlur",
     defaultValues: {
       fecha_entrega: getFechaMinima(),
+      es_anonimo: false,
     },
   });
 
@@ -161,6 +166,7 @@ function CheckoutPage() {
         email: data.email.trim().toLowerCase(),
         nombre: data.nombre.trim(),
         nombre_destinatario: data.nombre_destinatario.trim(),
+        es_anonimo: Boolean(data.es_anonimo),
         telefono: data.telefono.trim(),
         direccion: data.direccion.trim(),
         fecha_entrega: data.fecha_entrega,
@@ -170,9 +176,11 @@ function CheckoutPage() {
       // Reutiliza el pedido ya creado si el usuario cerró y reabrió el modal sin cambiar datos
       let numero = numeroPedido;
       if (!numero || lastOrderKey !== orderFingerprint) {
+        const metaAttribution = getMetaAttributionContext();
         numero = await crearPedido({
           nombre_cliente: data.nombre,
           nombre_destinatario: data.nombre_destinatario,
+          es_anonimo: Boolean(data.es_anonimo),
           telefono: data.telefono,
           email: data.email,
           distrito_id: data.distrito_id,
@@ -182,6 +190,9 @@ function CheckoutPage() {
           hora_entrega: data.hora_entrega,
           notas: data.notas,
           acepto_terminos: data.acepto_terminos,
+          fbp: metaAttribution.fbp,
+          fbc: metaAttribution.fbc,
+          client_user_agent: metaAttribution.client_user_agent,
           productos: items.map((item) => ({
             id: item.id,
             nombre: item.nombre,
@@ -208,6 +219,7 @@ function CheckoutPage() {
         total: totalValue,
         nombreCliente: data.nombre,
         nombreDestinatario: data.nombre_destinatario,
+        esAnonimo: Boolean(data.es_anonimo),
         telefono: data.telefono,
         distritoNombre: distritoActual?.nombre,
         direccion: data.direccion,
@@ -376,6 +388,28 @@ function CheckoutPage() {
                       {errors.nombre_destinatario.message}
                     </p>
                   )}
+                </div>
+
+                {/* Envío anónimo */}
+                <div className="p-3.5 bg-[#FAF8F5] border border-[#E8DDD0] rounded-md">
+                  <label
+                    htmlFor="es_anonimo"
+                    className="flex items-start gap-3 cursor-pointer select-none"
+                  >
+                    <input
+                      id="es_anonimo"
+                      type="checkbox"
+                      {...register("es_anonimo")}
+                      className="mt-0.5 h-4 w-4 rounded border-[#E8DDD0] text-[#2C2420] focus:ring-[#2C2420] accent-[#2C2420] cursor-pointer shrink-0"
+                    />
+                    <span className="font-body text-sm text-[#2C2420] leading-snug">
+                      <span className="font-medium">Enviar de forma anónima</span>
+                      <span className="block text-xs text-[#8A7A6E] mt-0.5">
+                        Tu nombre no aparecerá en la tarjeta ni será revelado a quien recibe el
+                        arreglo.
+                      </span>
+                    </span>
+                  </label>
                 </div>
 
                 {/* Distrito */}
