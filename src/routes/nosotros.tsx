@@ -53,7 +53,7 @@ function NosotrosPage() {
 
   return (
     <div className="min-h-screen bg-[#FAF8F5]/40 flex flex-col">
-      {config?.anuncio_barra && <AnnouncementBar config={config} />}
+      <AnnouncementBar config={config} />
       <Header categorias={categorias} config={config} />
 
       <main className="flex-1">

@@ -239,7 +239,7 @@ function HomePage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(floristSchema) }}
       />
-      {config?.anuncio_barra && <AnnouncementBar config={config} />}
+      <AnnouncementBar config={config} />
       <Header categorias={categorias} config={config} />
       <main>
         <Hero banners={banners} />

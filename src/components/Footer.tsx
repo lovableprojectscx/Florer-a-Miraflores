@@ -62,7 +62,7 @@ export function Footer({ config }: Props) {
                 Atención Inmediata
               </p>
               <a
-                href={buildWhatsappContactoUrl(whatsapp)}
+                href={buildWhatsappContactoUrl(whatsapp, config?.whatsapp_mensaje_contacto)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="font-body font-medium text-sm text-[#2C2420] hover:text-[#8A7A6E] transition-colors"

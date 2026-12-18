@@ -37,7 +37,7 @@ function TerminosPage() {
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
-      {config?.anuncio_barra && <AnnouncementBar config={config} />}
+      <AnnouncementBar config={config} />
       <Header categorias={categorias} config={config} />
 
       <main className="flex-1 px-5 md:px-10 py-12 md:py-16">

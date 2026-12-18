@@ -78,7 +78,7 @@ describe("Popup Club Florería Miraflores - Validación", () => {
 
   it("el texto de consentimiento coincide exactamente con el texto legal requerido", () => {
     expect(CONSENTIMIENTO_TEXTO).toBe(
-      "Acepto que Florería Miraflores me envíe promociones y novedades por WhatsApp. Puedo darme de baja cuando quiera. Ver Política de privacidad.",
+      "Acepto que Florería Miraflores me envíe promociones y novedades por WhatsApp y correo electrónico. Puedo darme de baja cuando quiera. Ver Política de privacidad.",
     );
   });
 });

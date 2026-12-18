@@ -125,6 +125,7 @@ function CheckoutPage() {
   const watchDistritoId = watch("distrito_id");
   const watchNombre = watch("nombre");
   const watchNombreDestinatario = watch("nombre_destinatario");
+  const watchEsAnonimo = watch("es_anonimo");
   const watchDireccion = watch("direccion");
   const watchFecha = watch("fecha_entrega");
   const watchHora = watch("hora_entrega");
@@ -147,6 +148,7 @@ function CheckoutPage() {
     delivery,
     nombre: watchNombre,
     nombreDestinatario: watchNombreDestinatario,
+    esAnonimo: Boolean(watchEsAnonimo),
     direccion: watchDireccion,
     fechaEntrega: watchFecha,
     horaEntrega: watchHora,
@@ -403,7 +405,9 @@ function CheckoutPage() {
                       className="mt-0.5 h-4 w-4 rounded border-[#E8DDD0] text-[#2C2420] focus:ring-[#2C2420] accent-[#2C2420] cursor-pointer shrink-0"
                     />
                     <span className="font-body text-sm text-[#2C2420] leading-snug">
-                      <span className="font-medium">Enviar de forma anónima</span>
+                      <span className="font-medium">
+                        Enviar de forma anónima (ocultar mi nombre)
+                      </span>
                       <span className="block text-xs text-[#8A7A6E] mt-0.5">
                         Tu nombre no aparecerá en la tarjeta ni será revelado a quien recibe el
                         arreglo.

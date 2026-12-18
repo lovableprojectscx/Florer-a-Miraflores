@@ -70,10 +70,11 @@ function SuscriptoresAdminPage() {
       return;
     }
 
-    const headers = ["Nombre", "Teléfono", "Fecha"];
+    const headers = ["Nombre", "Teléfono", "Correo", "Fecha"];
     const rows = activos.map((s) => [
       sanitizeCsvCell(s.nombre),
       sanitizeCsvCell(s.telefono),
+      sanitizeCsvCell(s.email ?? ""),
       sanitizeCsvCell(new Date(s.created_at).toLocaleDateString("es-PE")),
     ]);
 
@@ -92,7 +93,14 @@ function SuscriptoresAdminPage() {
   const filtrados = suscriptores.filter((s) => {
     const q = busqueda.toLowerCase().trim();
     if (!q) return true;
-    return s.nombre.toLowerCase().includes(q) || s.telefono.includes(q);
+    const qDigits = q.replace(/\D/g, "");
+    const phoneDigits = s.telefono.replace(/\D/g, "");
+    return (
+      s.nombre.toLowerCase().includes(q) ||
+      s.telefono.includes(q) ||
+      (qDigits.length > 0 && phoneDigits.includes(qDigits)) ||
+      (s.email ?? "").toLowerCase().includes(q)
+    );
   });
 
   const totalActivos = suscriptores.filter((s) => s.activo).length;
@@ -107,7 +115,8 @@ function SuscriptoresAdminPage() {
             <h1 className="font-display text-2xl md:text-3xl text-[#2C2420]">Suscriptores Club</h1>
           </div>
           <p className="mt-1 text-xs md:text-sm font-body text-[#8A7A6E]">
-            Gestión de usuarios registrados en el Club Florería Miraflores para WhatsApp.
+            Gestión de usuarios registrados en el Club Florería Miraflores (WhatsApp y correo
+            electrónico).
           </p>
         </div>
 
@@ -138,7 +147,7 @@ function SuscriptoresAdminPage() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#8A7A6E]" />
           <input
             type="text"
-            placeholder="Buscar por nombre o teléfono..."
+            placeholder="Buscar por nombre, correo o teléfono..."
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
             className="w-full h-10 pl-9 pr-4 bg-white border border-[#E8DDD0] rounded-md font-body text-xs text-[#2C2420] placeholder:text-[#8A7A6E]/60 focus:outline-none focus:border-[#2C2420]"
@@ -161,6 +170,7 @@ function SuscriptoresAdminPage() {
               <tr className="bg-[#FAF8F5] border-b border-[#E8DDD0] text-[11px] font-medium text-[#8A7A6E] uppercase tracking-wider">
                 <th className="px-4 py-3.5">Nombre</th>
                 <th className="px-4 py-3.5">Teléfono WhatsApp</th>
+                <th className="px-4 py-3.5">Correo</th>
                 <th className="px-4 py-3.5">Fecha Registro</th>
                 <th className="px-4 py-3.5">Origen</th>
                 <th className="px-4 py-3.5">Estado</th>
@@ -170,14 +180,14 @@ function SuscriptoresAdminPage() {
             <tbody className="divide-y divide-[#E8DDD0]">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-12 text-center text-[#8A7A6E]">
+                  <td colSpan={7} className="px-4 py-12 text-center text-[#8A7A6E]">
                     <Loader2 className="h-6 w-6 animate-spin mx-auto mb-2 text-[#2C2420]" />
                     Cargando suscriptores...
                   </td>
                 </tr>
               ) : filtrados.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-12 text-center text-[#8A7A6E]">
+                  <td colSpan={7} className="px-4 py-12 text-center text-[#8A7A6E]">
                     {busqueda
                       ? "No se encontraron suscriptores con esa búsqueda."
                       : "Aún no hay suscriptores registrados."}
@@ -188,6 +198,7 @@ function SuscriptoresAdminPage() {
                   <tr key={s.id} className="hover:bg-[#FAF8F5]/60 transition-colors">
                     <td className="px-4 py-3 font-medium text-[#2C2420]">{s.nombre}</td>
                     <td className="px-4 py-3 text-[#2C2420] font-mono">{s.telefono}</td>
+                    <td className="px-4 py-3 text-[#5C4D42]">{s.email || "—"}</td>
                     <td className="px-4 py-3 text-[#8A7A6E]">{formatFecha(s.created_at)}</td>
                     <td className="px-4 py-3 text-[#8A7A6E]">
                       <span className="px-2 py-0.5 rounded bg-[#FAF8F5] border border-[#E8DDD0] text-[10px]">

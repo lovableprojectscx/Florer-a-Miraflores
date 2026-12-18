@@ -141,7 +141,7 @@ export function escapeHtml(value: unknown): string {
  */
 export function sanitizeCsvCell(value: unknown): string {
   const str = String(value ?? "").replace(/"/g, '""');
-  if (/^[=+\-@\t\r]/.test(str)) {
+  if (/^\s*[=+\-@]|^[\t\r\n]/.test(str)) {
     return `"'${str}"`;
   }
   return `"${str}"`;

@@ -57,7 +57,12 @@ const FRANJA_HORARIA_LABEL: Record<string, string> = {
 
 export function formatWhatsappPhone(raw?: string | null): string {
   const digits = (raw || DEFAULT_WHATSAPP).replace(/\D/g, "");
-  return digits || "51939777654";
+  if (!digits) return "51939777654";
+  // Si el admin ingresó un celular peruano de 9 dígitos sin código de país (ej. 939777654), anteponer 51
+  if (digits.length === 9 && digits.startsWith("9")) {
+    return `51${digits}`;
+  }
+  return digits;
 }
 
 function formatCartItemsLines(items: CartItem[]): string {
@@ -77,6 +82,7 @@ export interface WhatsappCarritoParams {
   delivery?: number | null;
   nombre?: string;
   nombreDestinatario?: string;
+  esAnonimo?: boolean;
   direccion?: string;
   fechaEntrega?: string;
   horaEntrega?: string;
@@ -93,6 +99,7 @@ export function buildWhatsappCarritoMessage({
   delivery,
   nombre,
   nombreDestinatario,
+  esAnonimo,
   direccion,
   fechaEntrega,
   horaEntrega,
@@ -118,6 +125,9 @@ export function buildWhatsappCarritoMessage({
   const extras: string[] = [];
   if (nombre?.trim()) extras.push(`Nombre: ${nombre.trim()}`);
   if (nombreDestinatario?.trim()) extras.push(`Recibe: ${nombreDestinatario.trim()}`);
+  if (esAnonimo) {
+    extras.push("Remitente: ENVÍO ANÓNIMO (no revelar datos del comprador)");
+  }
   if (distritoNombre) extras.push(`Distrito: ${distritoNombre}`);
   if (direccion?.trim()) extras.push(`Dirección: ${direccion.trim()}`);
   if (fechaEntrega?.trim()) extras.push(`Fecha de entrega: ${fechaEntrega.trim()}`);
@@ -157,6 +167,7 @@ export interface WhatsappPedidoParams {
   total: number;
   nombreCliente?: string;
   nombreDestinatario?: string;
+  esAnonimo?: boolean;
   telefono?: string;
   distritoNombre?: string;
   direccion?: string;
@@ -193,6 +204,9 @@ export function buildWhatsappPedidoMessage(params: Omit<WhatsappPedidoParams, "w
   if (params.telefono?.trim()) entregaLines.push(`Teléfono: +51 ${params.telefono.trim()}`);
   if (params.nombreDestinatario?.trim()) {
     entregaLines.push(`Recibe: ${params.nombreDestinatario.trim()}`);
+  }
+  if (params.esAnonimo) {
+    entregaLines.push("Remitente: ENVÍO ANÓNIMO (no revelar datos del comprador)");
   }
   if (params.distritoNombre?.trim()) entregaLines.push(`Distrito: ${params.distritoNombre.trim()}`);
   if (params.direccion?.trim()) entregaLines.push(`Dirección: ${params.direccion.trim()}`);

@@ -176,7 +176,7 @@ function SubPage() {
                 personalizada, escríbenos.
               </p>
               <a
-                href={buildWhatsappContactoUrl(config?.whatsapp)}
+                href={buildWhatsappContactoUrl(config?.whatsapp, config?.whatsapp_mensaje_contacto)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="mt-6 inline-block h-12 px-8 bg-[#2C2420] text-white text-[11px] tracking-widest uppercase font-body font-light leading-[3rem]"

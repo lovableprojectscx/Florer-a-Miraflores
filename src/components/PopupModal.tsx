@@ -15,9 +15,12 @@ const POPUP_SEEN_KEY = "fm_popup_seen";
 const SUBSCRIBED_KEY = "fm_subscribed";
 const SUBSCRIBER_NAME_KEY = "fm_subscriber_name";
 const SUBSCRIBER_PHONE_KEY = "fm_subscriber_phone";
+const SUBSCRIBER_EMAIL_KEY = "fm_subscriber_email";
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const CONSENTIMIENTO_TEXTO =
-  "Acepto que Florería Miraflores me envíe promociones y novedades por WhatsApp. Puedo darme de baja cuando quiera. Ver Política de privacidad.";
+  "Acepto que Florería Miraflores me envíe promociones y novedades por WhatsApp y correo electrónico. Puedo darme de baja cuando quiera. Ver Política de privacidad.";
 
 // Activado en Fase 10 tras verificación de SQL 011
 export const POPUP_ACTIVO = true;
@@ -33,6 +36,7 @@ export function PopupModal(props: Props) {
 function PopupModalInner({ popup, config }: Props) {
   const [isOpen, setIsOpen] = useState(false);
   const [nombre, setNombre] = useState("");
+  const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -130,6 +134,12 @@ function PopupModalInner({ popup, config }: Props) {
       return;
     }
 
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || cleanEmail.length > 120 || !EMAIL_REGEX.test(cleanEmail)) {
+      setError("Por favor ingresa un correo electrónico válido.");
+      return;
+    }
+
     const cleanPhone = phone.replace(/\D/g, "");
     if (!cleanPhone || cleanPhone.length !== 9 || !cleanPhone.startsWith("9")) {
       setError("Ingresa un número móvil de 9 dígitos válido que empiece en 9.");
@@ -137,7 +147,7 @@ function PopupModalInner({ popup, config }: Props) {
     }
 
     if (!consent) {
-      setError("Debes aceptar la autorización para recibir novedades por WhatsApp.");
+      setError("Debes aceptar la autorización para recibir novedades.");
       return;
     }
 
@@ -148,6 +158,7 @@ function PopupModalInner({ popup, config }: Props) {
       const res = await insertarSuscriptor({
         nombre: cleanNombre,
         telefono: formattedPhone,
+        email: cleanEmail,
         consentimiento_texto: CONSENTIMIENTO_TEXTO,
         origen: "popup_home",
       });
@@ -165,6 +176,7 @@ function PopupModalInner({ popup, config }: Props) {
         localStorage.setItem(SUBSCRIBED_KEY, "true");
         localStorage.setItem(SUBSCRIBER_NAME_KEY, cleanNombre);
         localStorage.setItem(SUBSCRIBER_PHONE_KEY, cleanPhone);
+        localStorage.setItem(SUBSCRIBER_EMAIL_KEY, cleanEmail);
         sessionStorage.setItem(POPUP_SEEN_KEY, "1");
       } catch {
         // storage no disponible
@@ -186,7 +198,7 @@ function PopupModalInner({ popup, config }: Props) {
     <>
       {isOpen && (
         <div
-          className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/35 backdrop-blur-2xs animate-fade-in overflow-y-auto overscroll-contain"
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-fade-in overflow-y-auto overscroll-contain"
           onClick={handleClose}
           role="dialog"
           aria-modal="true"
@@ -246,10 +258,10 @@ function PopupModalInner({ popup, config }: Props) {
             )}
 
             {/* Columna Derecha: Contenido y Formulario */}
-            <div className="flex-1 flex flex-col justify-center p-4 sm:p-5 md:p-6 md:overflow-y-auto">
+            <div className="flex-1 flex flex-col justify-center p-4 sm:p-4 md:py-4 md:px-5 md:overflow-y-auto">
               {!isSubscribed ? (
                 <>
-                  <div className="flex items-center gap-3.5 mb-3 pr-7 text-left">
+                  <div className="flex items-center gap-3.5 mb-2 pr-7 text-left">
                     {popup?.imagen_url && (
                       <div className="md:hidden w-20 h-24 rounded-xl overflow-hidden shrink-0 border border-[#E8DDD0]/70 bg-[#FAF8F6] shadow-2xs">
                         <ResponsiveImage
@@ -264,24 +276,24 @@ function PopupModalInner({ popup, config }: Props) {
                     )}
                     <div className="flex-1 min-w-0">
                       <span className="text-[10px] uppercase tracking-[0.2em] font-medium text-[#9B4850] block mb-0.5">
-                        Comunidad WhatsApp
+                        Club Florería Miraflores
                       </span>
                       <h3 className="font-display text-lg sm:text-xl md:text-2xl text-[#2C2420] font-normal leading-tight">
                         Únete a nuestro Club
                       </h3>
                       <p className="font-body text-[11px] sm:text-xs text-[#595753] mt-1 leading-snug">
-                        Recibe novedades, promociones y recordatorios de fechas especiales por
-                        WhatsApp.
+                        {popup?.texto?.trim() ||
+                          "Recibe novedades, promociones y recordatorios por WhatsApp y correo electrónico."}
                       </p>
                     </div>
                   </div>
 
-                  <form onSubmit={handleSubmit} className="space-y-2.5 sm:space-y-3">
+                  <form noValidate onSubmit={handleSubmit} className="space-y-2">
                     {/* Campo Nombre */}
                     <div>
                       <label
                         htmlFor="subscriber-name-input"
-                        className="block text-[10px] sm:text-[11px] font-body uppercase tracking-wider text-[#595753] mb-1 font-medium"
+                        className="block text-[10px] sm:text-[11px] font-body uppercase tracking-wider text-[#595753] mb-0.5 font-medium"
                       >
                         Nombre completo <span className="text-[#C4956A]">*</span>
                       </label>
@@ -296,7 +308,30 @@ function PopupModalInner({ popup, config }: Props) {
                           setNombre(e.target.value);
                           if (error) setError(null);
                         }}
-                        className="w-full h-10 px-3 text-base sm:text-sm text-[#2C2420] placeholder:text-[#8C8A84]/50 border border-[#E8DDD0] rounded-xl focus:border-[#C4848A] focus:ring-2 focus:ring-[#C4848A]/20 outline-none bg-white transition-all shadow-2xs"
+                        className="w-full h-10 sm:h-9 px-3 text-base sm:text-sm text-[#2C2420] placeholder:text-[#8C8A84]/50 border border-[#E8DDD0] rounded-xl focus:border-[#C4848A] focus:ring-2 focus:ring-[#C4848A]/20 outline-none bg-white transition-all shadow-2xs"
+                      />
+                    </div>
+
+                    {/* Campo Correo electrónico */}
+                    <div>
+                      <label
+                        htmlFor="subscriber-email-input"
+                        className="block text-[10px] sm:text-[11px] font-body uppercase tracking-wider text-[#595753] mb-0.5 font-medium"
+                      >
+                        Correo electrónico <span className="text-[#C4956A]">*</span>
+                      </label>
+                      <input
+                        id="subscriber-email-input"
+                        type="email"
+                        autoComplete="email"
+                        maxLength={120}
+                        placeholder="tu@correo.com"
+                        value={email}
+                        onChange={(e) => {
+                          setEmail(e.target.value);
+                          if (error) setError(null);
+                        }}
+                        className="w-full h-10 sm:h-9 px-3 text-base sm:text-sm text-[#2C2420] placeholder:text-[#8C8A84]/50 border border-[#E8DDD0] rounded-xl focus:border-[#C4848A] focus:ring-2 focus:ring-[#C4848A]/20 outline-none bg-white transition-all shadow-2xs"
                       />
                     </div>
 
@@ -304,7 +339,7 @@ function PopupModalInner({ popup, config }: Props) {
                     <div>
                       <label
                         htmlFor="subscriber-phone-input"
-                        className="block text-[10px] sm:text-[11px] font-body uppercase tracking-wider text-[#595753] mb-1 font-medium"
+                        className="block text-[10px] sm:text-[11px] font-body uppercase tracking-wider text-[#595753] mb-0.5 font-medium"
                       >
                         Número de WhatsApp <span className="text-[#C4956A]">*</span>
                       </label>
@@ -327,7 +362,7 @@ function PopupModalInner({ popup, config }: Props) {
                             if (val.length <= 9) setPhone(val);
                             if (error) setError(null);
                           }}
-                          className="w-full h-10 px-3 text-base sm:text-sm text-[#2C2420] placeholder:text-[#8C8A84]/50 focus:outline-none bg-transparent"
+                          className="w-full h-10 sm:h-9 px-3 text-base sm:text-sm text-[#2C2420] placeholder:text-[#8C8A84]/50 focus:outline-none bg-transparent"
                         />
                       </div>
                     </div>
@@ -347,7 +382,7 @@ function PopupModalInner({ popup, config }: Props) {
                         />
                         <span className="font-body text-[10px] sm:text-[11px] text-[#595753] leading-snug">
                           Acepto que Florería Miraflores me envíe promociones y novedades por
-                          WhatsApp. Puedo darme de baja cuando quiera. Ver{" "}
+                          WhatsApp y correo electrónico. Puedo darme de baja cuando quiera. Ver{" "}
                           <Link
                             to="/privacidad"
                             target="_blank"
@@ -416,7 +451,8 @@ function PopupModalInner({ popup, config }: Props) {
                       ¡Listo{subscriberName ? `, ${subscriberName}` : ""}!
                     </h4>
                     <p className="font-body text-xs text-[#595753] mt-1.5 leading-relaxed">
-                      Te escribiremos con novedades y promociones exclusivas por WhatsApp.
+                      Te enviaremos novedades y promociones exclusivas por WhatsApp y correo
+                      electrónico.
                     </p>
                   </div>
 

@@ -211,6 +211,13 @@ function DetalleModal({ pedido, onClose, onUpdate }: DetalleModalProps) {
                   </p>
                 </div>
               )}
+              {pedido.es_anonimo && (
+                <div className="col-span-2">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-amber-50 border border-amber-300 text-amber-900 font-body text-xs font-medium">
+                    Envío anónimo — No revelar datos del comprador en tarjeta ni entrega
+                  </span>
+                </div>
+              )}
               <div>
                 <p className="font-body text-xs text-[#8A7A6E]">Fecha</p>
                 <p className="font-body text-sm text-[#2C2420]">
@@ -506,7 +513,14 @@ function PedidosPage() {
                     className="border-b border-[#E8DDD0] hover:bg-[#FDFAF6] transition-colors"
                   >
                     <td className="px-4 py-3 font-body text-sm text-[#2C2420] font-medium">
-                      {p.numero ?? `#${p.id.slice(0, 8)}`}
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span>{p.numero ?? `#${p.id.slice(0, 8)}`}</span>
+                        {p.es_anonimo && (
+                          <span className="px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider rounded bg-amber-100 text-amber-900 border border-amber-300">
+                            Anónimo
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="px-4 py-3 font-body text-sm text-[#2C2420]">
                       {p.nombre_cliente ?? "-"}
@@ -567,10 +581,17 @@ function PedidosPage() {
                 key={p.id}
                 className="bg-white border border-[#E8DDD0] p-4 rounded-lg flex flex-col gap-3"
               >
-                <div className="flex items-center justify-between">
-                  <span className="font-body text-sm text-[#2C2420] font-semibold">
-                    {p.numero ?? `#${p.id.slice(0, 8)}`}
-                  </span>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="font-body text-sm text-[#2C2420] font-semibold">
+                      {p.numero ?? `#${p.id.slice(0, 8)}`}
+                    </span>
+                    {p.es_anonimo && (
+                      <span className="px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider rounded bg-amber-100 text-amber-900 border border-amber-300">
+                        Anónimo
+                      </span>
+                    )}
+                  </div>
                   <EstadoBadge estado={p.estado} />
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-xs font-body border-t border-[#F5EFE6] pt-3">

@@ -61,6 +61,7 @@ interface PedidoRow {
   numero: string;
   nombre_cliente: string | null;
   nombre_destinatario: string | null;
+  es_anonimo?: boolean | null;
   telefono: string | null;
   email: string | null;
   distrito_id: string | null;
@@ -115,6 +116,7 @@ function buildAdminEmail(pedido: PedidoRow, distritoNombre: string) {
     `Correo: ${pedido.email ?? ""}`,
     "",
     pedido.nombre_destinatario?.trim() ? `Recibe: ${pedido.nombre_destinatario.trim()}` : null,
+    pedido.es_anonimo ? "Remitente: ENVÍO ANÓNIMO (no revelar datos del comprador)" : null,
     `Distrito: ${distritoNombre}`,
     `Dirección: ${pedido.direccion ?? ""}`,
     pedido.referencia?.trim() ? `Referencia: ${pedido.referencia.trim()}` : null,
@@ -160,6 +162,7 @@ function buildAdminEmail(pedido: PedidoRow, distritoNombre: string) {
         <h2 style="margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:1px;color:#8A7A6E;">Entrega</h2>
         <p style="margin:0 0 16px;font-size:14px;line-height:1.6;">
           ${pedido.nombre_destinatario?.trim() ? `<strong>Recibe:</strong> ${escapeHtml(pedido.nombre_destinatario.trim())}<br/>` : ""}
+          ${pedido.es_anonimo ? `<strong style="color:#92400E;">Remitente:</strong> ENVÍO ANÓNIMO (no revelar datos del comprador)<br/>` : ""}
           <strong>Distrito:</strong> ${escapeHtml(distritoNombre)}<br/>
           <strong>Dirección:</strong> ${escapeHtml(pedido.direccion)}<br/>
           ${pedido.referencia?.trim() ? `<strong>Referencia:</strong> ${escapeHtml(pedido.referencia.trim())}<br/>` : ""}
@@ -202,10 +205,17 @@ function buildAdminEmail(pedido: PedidoRow, distritoNombre: string) {
   };
 }
 
-function buildClientEmail(pedido: PedidoRow, distritoNombre: string) {
+function formatWhatsappDigits(raw: string | null | undefined, fallback = "51990937273"): string {
+  const digits = (raw ?? "").replace(/\D/g, "");
+  if (!digits) return fallback;
+  if (digits.length === 9 && digits.startsWith("9")) return `51${digits}`;
+  return digits;
+}
+
+function buildClientEmail(pedido: PedidoRow, distritoNombre: string, whatsappPedidosDigits: string) {
   const items = Array.isArray(pedido.productos) ? pedido.productos : [];
   const horario = FRANJA_LABEL[pedido.hora_entrega ?? ""] ?? pedido.hora_entrega ?? "";
-  const waUrl = `https://wa.me/51990937273?text=${encodeURIComponent(
+  const waUrl = `https://wa.me/${whatsappPedidosDigits}?text=${encodeURIComponent(
     `Hola Florería Miraflores, mi pedido es ${pedido.numero}`,
   )}`;
 
@@ -222,6 +232,7 @@ function buildClientEmail(pedido: PedidoRow, distritoNombre: string) {
     `Total: ${formatPen(Number(pedido.total ?? 0))} PEN`,
     "",
     ...(pedido.nombre_destinatario?.trim() ? [`Recibe: ${pedido.nombre_destinatario.trim()}`] : []),
+    ...(pedido.es_anonimo ? ["Remitente: Envío anónimo (no se revelarán tus datos)"] : []),
     `Entrega: ${pedido.direccion ?? ""}`,
     `Fecha y horario: ${pedido.fecha_entrega ?? ""} · ${horario}`,
     "",
@@ -261,6 +272,7 @@ function buildClientEmail(pedido: PedidoRow, distritoNombre: string) {
         </table>
         <p style="margin:0 0 20px;font-size:14px;line-height:1.6;background:#FDFAF6;padding:12px 14px;border:1px solid #E8DDD0;border-radius:6px;">
           ${pedido.nombre_destinatario?.trim() ? `<strong>Recibe:</strong> ${escapeHtml(pedido.nombre_destinatario.trim())}<br/>` : ""}
+          ${pedido.es_anonimo ? `<strong style="color:#92400E;">Remitente:</strong> Envío anónimo (no se revelarán tus datos)<br/>` : ""}
           <strong>Entrega:</strong> ${escapeEmailHtmlInline(pedido.direccion)}<br/>
           <strong>Fecha y horario:</strong> ${escapeHtml(pedido.fecha_entrega)} · ${escapeHtml(horario)}
         </p>
@@ -332,7 +344,7 @@ Deno.serve(async (req: Request) => {
     const { data: pedido, error: dbError } = await supabase
       .from("pedidos")
       .select(
-        "id, numero, nombre_cliente, nombre_destinatario, telefono, email, distrito_id, direccion, referencia, fecha_entrega, hora_entrega, notas, productos, subtotal, delivery, total, estado, correo_enviado_at",
+        "id, numero, nombre_cliente, nombre_destinatario, es_anonimo, telefono, email, distrito_id, direccion, referencia, fecha_entrega, hora_entrega, notas, productos, subtotal, delivery, total, estado, correo_enviado_at",
       )
       .eq("numero", numeroPedido)
       .maybeSingle<PedidoRow>();
@@ -384,8 +396,18 @@ Deno.serve(async (req: Request) => {
       },
     });
 
+    let whatsappPedidosDigits = "51990937273";
+    const { data: cfg } = await supabase
+      .from("config")
+      .select("whatsapp_pedidos, whatsapp")
+      .limit(1)
+      .maybeSingle<{ whatsapp_pedidos: string | null; whatsapp: string | null }>();
+    if (cfg?.whatsapp_pedidos || cfg?.whatsapp) {
+      whatsappPedidosDigits = formatWhatsappDigits(cfg.whatsapp_pedidos || cfg.whatsapp);
+    }
+
     const adminEmail = buildAdminEmail(pedido, distritoNombre);
-    const clientEmail = buildClientEmail(pedido, distritoNombre);
+    const clientEmail = buildClientEmail(pedido, distritoNombre, whatsappPedidosDigits);
 
     try {
       await transporter.sendMail({
