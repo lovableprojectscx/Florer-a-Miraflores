@@ -14,6 +14,7 @@ import {
 } from "@/lib/queries";
 import { resolverRedireccionSubcategoria } from "@/lib/categorias-utils";
 import { safeJsonLd } from "@/lib/utils";
+import { buildWhatsappContactoUrl } from "@/lib/whatsapp-pedido";
 import type { CategoriaRow } from "@/types/database";
 
 export const Route = createFileRoute("/categoria/$slug/$sub")({
@@ -175,7 +176,7 @@ function SubPage() {
                 personalizada, escríbenos.
               </p>
               <a
-                href={`https://wa.me/${(config?.whatsapp ?? "+51 939 777 654").replace(/\D/g, "")}`}
+                href={buildWhatsappContactoUrl(config?.whatsapp)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="mt-6 inline-block h-12 px-8 bg-[#2C2420] text-white text-[11px] tracking-widest uppercase font-body font-light leading-[3rem]"

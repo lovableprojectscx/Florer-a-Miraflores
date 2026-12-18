@@ -1,5 +1,6 @@
 import { Instagram, Facebook, BookOpen } from "lucide-react";
 import { Link } from "@tanstack/react-router";
+import { buildWhatsappContactoUrl } from "@/lib/whatsapp-pedido";
 import type { ConfigRow } from "@/types/database";
 import logoImg from "@/assets/logo-miraflores.webp";
 
@@ -61,7 +62,7 @@ export function Footer({ config }: Props) {
                 Atención Inmediata
               </p>
               <a
-                href={`https://wa.me/${whatsapp.replace(/\D/g, "")}`}
+                href={buildWhatsappContactoUrl(whatsapp)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="font-body font-medium text-sm text-[#2C2420] hover:text-[#8A7A6E] transition-colors"

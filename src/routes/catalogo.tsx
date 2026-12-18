@@ -7,6 +7,7 @@ import { WhatsappFab } from "@/components/WhatsappFab";
 import { ProductGrid } from "@/components/ProductGrid";
 import { FilterSelect, ProductFiltersBar, useProductFilters } from "@/components/ProductFilters";
 import { clearQueryCache, getCategorias, getConfig, getProductosActivos } from "@/lib/queries";
+import { buildWhatsappContactoUrl } from "@/lib/whatsapp-pedido";
 import type { CategoriaRow, ProductoRow } from "@/types/database";
 
 function normalizarTextoBusqueda(texto: string): string {
@@ -63,7 +64,7 @@ export const Route = createFileRoute("/catalogo")({
           Reintentar
         </button>
         <a
-          href="https://wa.me/51939777654"
+          href={buildWhatsappContactoUrl()}
           target="_blank"
           rel="noopener noreferrer"
           className="px-6 py-2.5 border border-[#2C2420]/25 bg-white text-[#2C2420] text-xs uppercase tracking-widest font-body rounded-md hover:bg-[#F5EFE6] transition-colors"
@@ -256,7 +257,7 @@ function CatalogoPage() {
                 </button>
               )}
               <a
-                href={`https://wa.me/${(config?.whatsapp ?? "+51 939 777 654").replace(/\D/g, "")}`}
+                href={buildWhatsappContactoUrl(config?.whatsapp)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-block h-12 px-8 bg-[#2C2420] text-white text-[11px] tracking-widest uppercase font-body font-light leading-[3rem]"

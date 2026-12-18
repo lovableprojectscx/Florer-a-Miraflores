@@ -1,6 +1,7 @@
 import eterna from "@/assets/product-novia-eterna.webp";
 import jardin from "@/assets/product-novia-jardin.webp";
 import minimal from "@/assets/product-novia-minimal.webp";
+import { buildWhatsappContactoUrl } from "@/lib/whatsapp-pedido";
 
 const bouquets = [
   { name: "Eterna", desc: "Peonías y rosas garden en marfil", price: "Desde S/. 480", img: eterna },
@@ -31,7 +32,10 @@ export function Novias() {
               de anticipación.
             </p>
             <a
-              href="https://wa.me/51939777654"
+              href={buildWhatsappContactoUrl(
+                undefined,
+                "Hola Florería Miraflores, vengo desde su página web y quisiera reservar una asesoría para Bridal Atelier.",
+              )}
               className="mt-6 inline-flex items-center justify-center h-12 px-8 bg-foreground text-primary-foreground text-[11px] tracking-wider-2 uppercase font-body font-light hover:bg-foreground/90 transition-colors duration-300"
             >
               Reservar asesoría

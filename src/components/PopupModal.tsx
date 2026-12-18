@@ -3,6 +3,7 @@ import { X, Sparkles, Check, Loader2 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import type { PopupRow, ConfigRow } from "@/types/database";
 import { insertarSuscriptor } from "@/lib/queries";
+import { buildWhatsappContactoUrl } from "@/lib/whatsapp-pedido";
 import { ResponsiveImage } from "@/components/ResponsiveImage";
 
 interface Props {
@@ -176,11 +177,10 @@ function PopupModalInner({ popup, config }: Props) {
     }
   };
 
-  const floristPhone = (config?.whatsapp ?? "+51 939 777 654").replace(/\D/g, "");
-  const waHelpMessage = encodeURIComponent(
-    "Hola Florería Miraflores! Deseo recibir novedades y promociones por WhatsApp.",
+  const waHelpUrl = buildWhatsappContactoUrl(
+    config?.whatsapp,
+    "¡Hola Florería Miraflores! Vengo desde su página web y deseo recibir novedades y promociones por WhatsApp.",
   );
-  const waHelpUrl = `https://wa.me/${floristPhone}?text=${waHelpMessage}`;
 
   return (
     <>

@@ -15,6 +15,26 @@ const DEFAULT_WHATSAPP = "+51 939 777 654";
 export const DEFAULT_WHATSAPP_PEDIDOS = "+51 990 937 273";
 
 /**
+ * Mensaje prellenado para identificar a los clientes que llegan desde la página web
+ * (botón flotante, cabecera, pie de página y enlaces de consulta general).
+ */
+export const DEFAULT_WHATSAPP_CONTACTO_MENSAJE =
+  "Hola Florería Miraflores, vengo desde su página web y quisiera asesoría para un arreglo floral.";
+
+/**
+ * Construye el enlace oficial wa.me con mensaje prellenado para identificar
+ * leads provenientes de la web y campañas de publicidad.
+ */
+export function buildWhatsappContactoUrl(
+  phone?: string | null,
+  customMessage?: string | null,
+): string {
+  const digits = formatWhatsappPhone(phone);
+  const message = customMessage?.trim() || DEFAULT_WHATSAPP_CONTACTO_MENSAJE;
+  return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
+}
+
+/**
  * Resuelve el número de WhatsApp para confirmación de pedidos y coordinación de entregas.
  * Prioridad: config.whatsapp_pedidos -> DEFAULT_WHATSAPP_PEDIDOS -> config.whatsapp -> DEFAULT_WHATSAPP.
  */
@@ -76,7 +96,7 @@ export function buildWhatsappCarritoMessage({
   horaEntrega,
 }: Omit<WhatsappCarritoParams, "whatsapp">): string {
   const lines: string[] = [
-    "Hola Florería Miraflores, quiero coordinar mi pedido por WhatsApp:",
+    "Hola Florería Miraflores, vengo desde su página web y quiero coordinar mi pedido por WhatsApp:",
     "",
     "*Mi carrito:*",
     formatCartItemsLines(items),

@@ -6,6 +6,7 @@ import { WhatsappFab } from "@/components/WhatsappFab";
 import { ProductGrid } from "@/components/ProductGrid";
 import { ProductFiltersBar, useProductFilters } from "@/components/ProductFilters";
 import { getTagPorClave, getTodosProductosPorTag, getCategorias, getConfig } from "@/lib/queries";
+import { buildWhatsappContactoUrl } from "@/lib/whatsapp-pedido";
 
 export const Route = createFileRoute("/tag/$key")({
   loader: async ({ params }) => {
@@ -111,7 +112,7 @@ function TagPage() {
                 Estamos preparando la colección. Mientras tanto, consulta por WhatsApp.
               </p>
               <a
-                href={`https://wa.me/${(config?.whatsapp ?? "+51 939 777 654").replace(/\D/g, "")}`}
+                href={buildWhatsappContactoUrl(config?.whatsapp)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="mt-6 inline-block h-12 px-8 bg-[#2C2420] text-white text-[11px] tracking-widest uppercase font-body font-light leading-[3rem]"

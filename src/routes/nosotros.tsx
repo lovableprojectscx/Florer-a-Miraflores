@@ -5,6 +5,7 @@ import { Footer } from "@/components/Footer";
 import { WhatsappFab } from "@/components/WhatsappFab";
 import { DeliveryZones } from "@/components/DeliveryZones";
 import { getCategorias, getConfig } from "@/lib/queries";
+import { buildWhatsappContactoUrl } from "@/lib/whatsapp-pedido";
 import aboutImg from "@/assets/about-boutique.webp";
 import {
   Sparkles,
@@ -45,10 +46,10 @@ export const Route = createFileRoute("/nosotros")({
 function NosotrosPage() {
   const { categorias, config } = Route.useLoaderData();
 
-  const floristPhone = (config?.whatsapp ?? "+51 939 777 654").replace(/\D/g, "");
-  const waUrl = `https://wa.me/${floristPhone}?text=${encodeURIComponent(
-    "¡Hola Florería Miraflores! Me gustaría consultar por un arreglo floral personalizado 🌸",
-  )}`;
+  const waUrl = buildWhatsappContactoUrl(
+    config?.whatsapp,
+    "¡Hola Florería Miraflores! Vengo desde su página web y me gustaría consultar por un arreglo floral personalizado.",
+  );
 
   return (
     <div className="min-h-screen bg-[#FAF8F5]/40 flex flex-col">

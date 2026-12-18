@@ -1,4 +1,5 @@
 import { Phone } from "lucide-react";
+import { buildWhatsappContactoUrl } from "@/lib/whatsapp-pedido";
 import type { ConfigRow } from "@/types/database";
 
 interface Props {
@@ -10,6 +11,7 @@ interface Props {
 export function WhatsappFab({ config, phoneOverride, className }: Props) {
   const whatsapp = phoneOverride?.trim() || config?.whatsapp || "+51 939 777 654";
   const digits = whatsapp.replace(/\D/g, "") || "51939777654";
+  const whatsappUrl = buildWhatsappContactoUrl(whatsapp);
 
   return (
     <div
@@ -35,7 +37,7 @@ export function WhatsappFab({ config, phoneOverride, className }: Props) {
 
       {/* WhatsApp button */}
       <a
-        href={`https://wa.me/${digits}`}
+        href={whatsappUrl}
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Chatea por WhatsApp con Florería Miraflores"

@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_WHATSAPP_CONTACTO_MENSAJE,
   DEFAULT_WHATSAPP_PEDIDOS,
   buildWhatsappCarritoMessage,
   buildWhatsappCarritoUrl,
+  buildWhatsappContactoUrl,
   buildWhatsappPedidoMessage,
   buildWhatsappPedidoUrl,
   formatWhatsappPhone,
@@ -97,5 +99,18 @@ describe("whatsapp-pedido helpers", () => {
     });
     expect(msg).toContain("acabo de pagar mi pedido *FM-654321* y quiero coordinar la entrega");
     expect(msg).not.toContain("coordinar el pago");
+  });
+
+  it("construye enlace de contacto general con mensaje identificador de origen web", () => {
+    const urlDefault = buildWhatsappContactoUrl();
+    expect(urlDefault).toBe(
+      `https://wa.me/51939777654?text=${encodeURIComponent(DEFAULT_WHATSAPP_CONTACTO_MENSAJE)}`,
+    );
+    expect(decodeURIComponent(urlDefault)).toContain("página web");
+
+    const urlCustom = buildWhatsappContactoUrl("+51 990 937 273", "Consulta personalizada web");
+    expect(urlCustom).toBe(
+      `https://wa.me/51990937273?text=${encodeURIComponent("Consulta personalizada web")}`,
+    );
   });
 });

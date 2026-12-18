@@ -41,13 +41,14 @@ describe("Regresiones de Checkout, Izipay y WhatsApp", () => {
     const waLinkDefault = screen.getByRole("link", {
       name: /Chatea por WhatsApp/i,
     });
-    expect(waLinkDefault).toHaveAttribute("href", "https://wa.me/51939777654");
+    expect(waLinkDefault.getAttribute("href")).toContain("https://wa.me/51939777654?text=");
+    expect(decodeURIComponent(waLinkDefault.getAttribute("href") ?? "")).toContain("página web");
 
     rerender(<WhatsappFab config={BASE_CONFIG} phoneOverride={BASE_CONFIG.whatsapp_pedidos} />);
     const waLinkOverride = screen.getByRole("link", {
       name: /Chatea por WhatsApp/i,
     });
-    expect(waLinkOverride).toHaveAttribute("href", "https://wa.me/51990937273");
+    expect(waLinkOverride.getAttribute("href")).toContain("https://wa.me/51990937273?text=");
     const telLinkOverride = screen.getByRole("link", {
       name: /\+51 990 937 273/i,
     });

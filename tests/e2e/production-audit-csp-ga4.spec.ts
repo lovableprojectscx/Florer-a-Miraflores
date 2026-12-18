@@ -84,9 +84,10 @@ test.describe("Auditoría E2E real — CSP, GA4, Confirmación WhatsApp y Carrit
     expect(mainHref).toContain("https://wa.me/51990937273");
     expect(decodeURIComponent(mainHref ?? "")).toContain("coordinar la entrega");
 
-    // Botón flotante (FAB) en /confirmacion también debe apuntar al número de pedidos
+    // Botón flotante (FAB) en /confirmacion también debe apuntar al número de pedidos con mensaje web
     const fabWaLink = page.getByRole("link", { name: /Chatea por WhatsApp/i });
-    await expect(fabWaLink).toHaveAttribute("href", "https://wa.me/51990937273");
+    const fabHref = await fabWaLink.getAttribute("href");
+    expect(fabHref).toContain("https://wa.me/51990937273?text=");
 
     // No debe aparecer el aviso temporal de WhatsApp
     await expect(page.getByText(/Pago online temporalmente por WhatsApp/i)).toHaveCount(0);

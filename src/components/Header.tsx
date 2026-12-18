@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Search, ShoppingBag, Menu, X, ChevronDown } from "lucide-react";
 import { useCartStore } from "@/store/cart";
+import { buildWhatsappContactoUrl } from "@/lib/whatsapp-pedido";
 import type { CategoriaRow, ConfigRow } from "@/types/database";
 import logoImg from "@/assets/logo-miraflores.webp";
 
@@ -139,7 +140,7 @@ export function Header({ categorias, config }: Props) {
             <Search className="h-5 w-5" strokeWidth={1.25} />
           </button>
           <a
-            href={`https://wa.me/${(config?.whatsapp ?? "+51 939 777 654").replace(/\D/g, "")}`}
+            href={buildWhatsappContactoUrl(config?.whatsapp)}
             aria-label="WhatsApp"
             className="hidden sm:flex items-center gap-1.5 p-2 text-[#2C2420]/80 hover:text-[#2C2420] transition-opacity"
             target="_blank"
@@ -302,7 +303,7 @@ export function Header({ categorias, config }: Props) {
 
             <div className="p-5 border-t border-[#E8DDD0] bg-[#FAF8F5]">
               <a
-                href={`https://wa.me/${(config?.whatsapp ?? "+51 939 777 654").replace(/\D/g, "")}`}
+                href={buildWhatsappContactoUrl(config?.whatsapp)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center justify-center gap-2 w-full h-11 bg-[#2C2420] text-white text-xs font-body tracking-wider uppercase rounded-md shadow-sm"
