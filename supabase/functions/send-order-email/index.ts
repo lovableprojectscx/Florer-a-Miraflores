@@ -1,0 +1,418 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "jsr:@supabase/supabase-js@2";
+import nodemailer from "npm:nodemailer@6.9.16";
+
+const ALLOWED_ORIGINS = [
+  "https://floreriamiraflores.com",
+  "https://www.floreriamiraflores.com",
+  "https://florer-a-miraflores.vercel.app",
+];
+
+const FRANJA_LABEL: Record<string, string> = {
+  manana: "Mañana (9:00 am – 12:00 pm)",
+  tarde: "Tarde (12:00 pm – 5:00 pm)",
+  noche: "Noche (5:00 pm – 9:00 pm)",
+};
+
+function getCorsHeaders(req: Request): Record<string, string> {
+  const origin = req.headers.get("origin") ?? "";
+  const allowDevOrigins = Deno.env.get("ALLOW_DEV_ORIGINS") === "true";
+  const isAllowed =
+    ALLOWED_ORIGINS.includes(origin) ||
+    (allowDevOrigins && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) ||
+    /^https:\/\/[a-z0-9-]+-florer-a-miraflores\.vercel\.app$/.test(origin);
+
+  return {
+    "Access-Control-Allow-Origin": isAllowed ? origin : ALLOWED_ORIGINS[0],
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+}
+
+function jsonResponse(body: Record<string, unknown>, status: number, cors: Record<string, string>) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...cors, "Content-Type": "application/json" },
+  });
+}
+
+function escapeHtml(value: string | null | undefined): string {
+  return (value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function formatPen(amount: number): string {
+  return `S/ ${Number(amount || 0).toFixed(2)}`;
+}
+
+interface ProductoSnapshot {
+  nombre: string;
+  precio: number;
+  cantidad: number;
+}
+
+interface PedidoRow {
+  id: string;
+  numero: string;
+  nombre_cliente: string | null;
+  telefono: string | null;
+  email: string | null;
+  distrito_id: string | null;
+  direccion: string | null;
+  referencia: string | null;
+  fecha_entrega: string | null;
+  hora_entrega: string | null;
+  notas: string | null;
+  productos: ProductoSnapshot[] | null;
+  subtotal: number | null;
+  delivery: number | null;
+  total: number | null;
+  estado: string | null;
+  correo_enviado_at: string | null;
+}
+
+function renderItemRows(items: ProductoSnapshot[]): string {
+  return items
+    .map(
+      (item) => `
+      <tr>
+        <td style="padding:8px 0;border-bottom:1px solid #E8DDD0;color:#2C2420;font-size:14px;">
+          ${escapeHtml(String(item.cantidad))}x ${escapeHtml(item.nombre)}
+        </td>
+        <td style="padding:8px 0;border-bottom:1px solid #E8DDD0;color:#2C2420;font-size:14px;text-align:right;white-space:nowrap;">
+          ${escapeHtml(formatPen(Number(item.precio) * Number(item.cantidad)))}
+        </td>
+      </tr>`,
+    )
+    .join("");
+}
+
+function renderItemText(items: ProductoSnapshot[]): string {
+  return items
+    .map((item) => `- ${item.cantidad}x ${item.nombre} (${formatPen(Number(item.precio) * Number(item.cantidad))})`)
+    .join("\n");
+}
+
+function buildAdminEmail(pedido: PedidoRow, distritoNombre: string) {
+  const items = Array.isArray(pedido.productos) ? pedido.productos : [];
+  const horario = FRANJA_LABEL[pedido.hora_entrega ?? ""] ?? pedido.hora_entrega ?? "";
+  const phoneDigits = (pedido.telefono ?? "").replace(/\D/g, "");
+  const waHref = phoneDigits ? `https://wa.me/51${phoneDigits.replace(/^51/, "")}` : "";
+  const estadoLabel = pedido.estado === "pagado" ? "Pagado online (Izipay)" : "Pendiente de confirmación";
+
+  const text = [
+    `NUEVO PEDIDO — ${pedido.numero}`,
+    `Estado: ${estadoLabel}`,
+    "",
+    `Cliente: ${pedido.nombre_cliente ?? ""}`,
+    `Teléfono: +51 ${pedido.telefono ?? ""}`,
+    `Correo: ${pedido.email ?? ""}`,
+    "",
+    `Distrito: ${distritoNombre}`,
+    `Dirección: ${pedido.direccion ?? ""}`,
+    pedido.referencia?.trim() ? `Referencia: ${pedido.referencia.trim()}` : null,
+    `Fecha: ${pedido.fecha_entrega ?? ""}`,
+    `Horario: ${horario}`,
+    pedido.notas?.trim() ? `Notas / Dedicatoria: ${pedido.notas.trim()}` : null,
+    "",
+    "PRODUCTOS:",
+    renderItemText(items),
+    "",
+    `Subtotal: ${formatPen(Number(pedido.subtotal ?? 0))}`,
+    `Delivery: ${formatPen(Number(pedido.delivery ?? 0))}`,
+    `TOTAL: ${formatPen(Number(pedido.total ?? 0))} PEN`,
+    "",
+    "Ver en el panel: https://floreriamiraflores.com/admin/pedidos",
+  ]
+    .filter((line): line is string => line !== null)
+    .join("\n");
+
+  const html = `<!DOCTYPE html>
+<html lang="es">
+<body style="margin:0;padding:24px;background-color:#FDFAF6;font-family:Arial,Helvetica,sans-serif;color:#2C2420;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;margin:0 auto;background:#FFFFFF;border:1px solid #E8DDD0;border-radius:8px;overflow:hidden;">
+    <tr>
+      <td style="background:#2C2420;padding:20px 24px;color:#FFFFFF;">
+        <p style="margin:0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#C4848A;">Florería Miraflores · Nuevo Pedido</p>
+        <h1 style="margin:6px 0 0;font-size:22px;font-weight:600;">Pedido ${escapeHtml(pedido.numero)}</h1>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:24px;">
+        <p style="margin:0 0 16px;font-size:14px;color:#5C4D42;">
+          <strong>Estado:</strong> ${escapeHtml(estadoLabel)}
+        </p>
+        <h2 style="margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:1px;color:#8A7A6E;">Datos del cliente</h2>
+        <p style="margin:0 0 16px;font-size:14px;line-height:1.6;">
+          <strong>Nombre:</strong> ${escapeHtml(pedido.nombre_cliente)}<br/>
+          <strong>Teléfono:</strong> +51 ${escapeHtml(pedido.telefono)}${
+            waHref ? ` · <a href="${escapeHtml(waHref)}" style="color:#C4848A;">Abrir WhatsApp</a>` : ""
+          }<br/>
+          <strong>Correo:</strong> ${escapeHtml(pedido.email)}
+        </p>
+        <h2 style="margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:1px;color:#8A7A6E;">Entrega</h2>
+        <p style="margin:0 0 16px;font-size:14px;line-height:1.6;">
+          <strong>Distrito:</strong> ${escapeHtml(distritoNombre)}<br/>
+          <strong>Dirección:</strong> ${escapeHtml(pedido.direccion)}<br/>
+          ${pedido.referencia?.trim() ? `<strong>Referencia:</strong> ${escapeHtml(pedido.referencia.trim())}<br/>` : ""}
+          <strong>Fecha:</strong> ${escapeHtml(pedido.fecha_entrega)}<br/>
+          <strong>Horario:</strong> ${escapeHtml(horario)}${
+            pedido.notas?.trim() ? `<br/><strong>Notas / Dedicatoria:</strong> ${escapeHtml(pedido.notas.trim())}` : ""
+          }
+        </p>
+        <h2 style="margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:1px;color:#8A7A6E;">Resumen del pedido</h2>
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-bottom:16px;">
+          ${renderItemRows(items)}
+          <tr>
+            <td style="padding:8px 0 4px;font-size:14px;color:#5C4D42;">Subtotal</td>
+            <td style="padding:8px 0 4px;font-size:14px;color:#5C4D42;text-align:right;">${escapeHtml(formatPen(Number(pedido.subtotal ?? 0)))}</td>
+          </tr>
+          <tr>
+            <td style="padding:4px 0;font-size:14px;color:#5C4D42;">Delivery</td>
+            <td style="padding:4px 0;font-size:14px;color:#5C4D42;text-align:right;">${escapeHtml(formatPen(Number(pedido.delivery ?? 0)))}</td>
+          </tr>
+          <tr>
+            <td style="padding:10px 0 0;font-size:16px;font-weight:700;color:#2C2420;border-top:1px solid #2C2420;">Total</td>
+            <td style="padding:10px 0 0;font-size:16px;font-weight:700;color:#2C2420;text-align:right;border-top:1px solid #2C2420;">${escapeHtml(formatPen(Number(pedido.total ?? 0)))} PEN</td>
+          </tr>
+        </table>
+        <p style="margin:20px 0 0;text-align:center;">
+          <a href="https://floreriamiraflores.com/admin/pedidos" style="display:inline-block;padding:12px 24px;background:#2C2420;color:#FFFFFF;text-decoration:none;font-size:13px;letter-spacing:1px;text-transform:uppercase;border-radius:4px;">
+            Ver pedido en el panel
+          </a>
+        </p>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  return {
+    subject: `Nuevo pedido ${pedido.numero} — ${formatPen(Number(pedido.total ?? 0))}`,
+    text,
+    html,
+  };
+}
+
+function buildClientEmail(pedido: PedidoRow, distritoNombre: string) {
+  const items = Array.isArray(pedido.productos) ? pedido.productos : [];
+  const horario = FRANJA_LABEL[pedido.hora_entrega ?? ""] ?? pedido.hora_entrega ?? "";
+  const waUrl = `https://wa.me/51990937273?text=${encodeURIComponent(
+    `Hola Florería Miraflores, mi pedido es ${pedido.numero}`,
+  )}`;
+
+  const text = [
+    `¡Gracias por tu pedido en Florería Miraflores, ${pedido.nombre_cliente ?? ""}!`,
+    "",
+    `Código de pedido: ${pedido.numero}`,
+    "",
+    "Resumen:",
+    renderItemText(items),
+    "",
+    `Subtotal: ${formatPen(Number(pedido.subtotal ?? 0))}`,
+    `Delivery (${distritoNombre}): ${formatPen(Number(pedido.delivery ?? 0))}`,
+    `Total: ${formatPen(Number(pedido.total ?? 0))} PEN`,
+    "",
+    `Entrega: ${pedido.direccion ?? ""}`,
+    `Fecha y horario: ${pedido.fecha_entrega ?? ""} · ${horario}`,
+    "",
+    `¿Consultas? Escríbenos por WhatsApp: ${waUrl}`,
+  ].join("\n");
+
+  const html = `<!DOCTYPE html>
+<html lang="es">
+<body style="margin:0;padding:24px;background-color:#FDFAF6;font-family:Arial,Helvetica,sans-serif;color:#2C2420;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;margin:0 auto;background:#FFFFFF;border:1px solid #E8DDD0;border-radius:8px;overflow:hidden;">
+    <tr>
+      <td style="background:#F5EFE6;padding:24px;text-align:center;border-bottom:1px solid #E8DDD0;">
+        <p style="margin:0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#C4848A;">Florería Miraflores</p>
+        <h1 style="margin:8px 0 4px;font-size:24px;font-weight:600;color:#2C2420;">¡Recibimos tu pedido!</h1>
+        <p style="margin:0;font-size:14px;color:#5C4D42;">Código de pedido: <strong>${escapeHtml(pedido.numero)}</strong></p>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:24px;">
+        <p style="margin:0 0 16px;font-size:14px;line-height:1.6;">
+          Hola <strong>${escapeHtml(pedido.nombre_cliente)}</strong>, gracias por elegirnos. Aquí tienes el resumen de tu pedido:
+        </p>
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-bottom:16px;">
+          ${renderItemRows(items)}
+          <tr>
+            <td style="padding:8px 0 4px;font-size:14px;color:#5C4D42;">Subtotal</td>
+            <td style="padding:8px 0 4px;font-size:14px;color:#5C4D42;text-align:right;">${escapeHtml(formatPen(Number(pedido.subtotal ?? 0)))}</td>
+          </tr>
+          <tr>
+            <td style="padding:4px 0;font-size:14px;color:#5C4D42;">Delivery (${escapeHtml(distritoNombre)})</td>
+            <td style="padding:4px 0;font-size:14px;color:#5C4D42;text-align:right;">${escapeHtml(formatPen(Number(pedido.delivery ?? 0)))}</td>
+          </tr>
+          <tr>
+            <td style="padding:10px 0 0;font-size:16px;font-weight:700;color:#2C2420;border-top:1px solid #2C2420;">Total</td>
+            <td style="padding:10px 0 0;font-size:16px;font-weight:700;color:#2C2420;text-align:right;border-top:1px solid #2C2420;">${escapeHtml(formatPen(Number(pedido.total ?? 0)))} PEN</td>
+          </tr>
+        </table>
+        <p style="margin:0 0 20px;font-size:14px;line-height:1.6;background:#FDFAF6;padding:12px 14px;border:1px solid #E8DDD0;border-radius:6px;">
+          <strong>Entrega:</strong> ${escapeEmailHtmlInline(pedido.direccion)}<br/>
+          <strong>Fecha y horario:</strong> ${escapeHtml(pedido.fecha_entrega)} · ${escapeHtml(horario)}
+        </p>
+        <p style="margin:0;text-align:center;">
+          <a href="${escapeHtml(waUrl)}" style="display:inline-block;padding:12px 24px;background:#25D366;color:#FFFFFF;text-decoration:none;font-size:13px;font-weight:600;border-radius:6px;">
+            Escribir por WhatsApp
+          </a>
+        </p>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  return {
+    subject: `Confirmación de pedido ${pedido.numero} — Florería Miraflores`,
+    text,
+    html,
+  };
+}
+
+function escapeEmailHtmlInline(val: string | null | undefined): string {
+  return escapeHtml(val);
+}
+
+Deno.serve(async (req: Request) => {
+  const cors = getCorsHeaders(req);
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: cors });
+  }
+  if (req.method !== "POST") {
+    return jsonResponse({ error: "Método no permitido." }, 405, cors);
+  }
+
+  try {
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const smtpHost = Deno.env.get("SMTP_HOST");
+    const smtpPort = Number(Deno.env.get("SMTP_PORT") ?? "465");
+    const smtpUser = Deno.env.get("SMTP_USER");
+    const smtpPass = Deno.env.get("SMTP_PASS");
+    const smtpFrom = Deno.env.get("SMTP_FROM") ?? `Florería Miraflores <${smtpUser ?? "pedidos@floreriamiraflores.com"}>`;
+    const adminTo = Deno.env.get("SMTP_ADMIN_TO") ?? smtpUser ?? "pedidos@floreriamiraflores.com";
+
+    if (!supabaseUrl || !serviceRoleKey || !smtpHost || !smtpUser || !smtpPass) {
+      console.error("[send-order-email] Faltan variables de entorno SMTP o Supabase.");
+      return jsonResponse({ error: "Servicio de correo no configurado." }, 503, cors);
+    }
+
+    const body = (await req.json().catch(() => null)) as {
+      numeroPedido?: string;
+      email?: string;
+    } | null;
+
+    const numeroPedido = body?.numeroPedido?.trim() ?? "";
+    const email = body?.email?.trim().toLowerCase() ?? "";
+
+    if (!/^FM-\d{6}$/.test(numeroPedido)) {
+      return jsonResponse({ error: "Número de pedido inválido." }, 400, cors);
+    }
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return jsonResponse({ error: "Correo inválido." }, 400, cors);
+    }
+
+    const supabase = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
+    const { data: pedido, error: dbError } = await supabase
+      .from("pedidos")
+      .select(
+        "id, numero, nombre_cliente, telefono, email, distrito_id, direccion, referencia, fecha_entrega, hora_entrega, notas, productos, subtotal, delivery, total, estado, correo_enviado_at",
+      )
+      .eq("numero", numeroPedido)
+      .maybeSingle<PedidoRow>();
+
+    if (dbError) {
+      console.error("[send-order-email] Error consultando pedido:", dbError.message);
+      return jsonResponse({ error: "No se pudo consultar el pedido." }, 500, cors);
+    }
+
+    const pedidoEmail = (pedido?.email ?? "").trim().toLowerCase();
+    if (!pedido || pedidoEmail !== email) {
+      return jsonResponse({ error: "Pedido no encontrado." }, 404, cors);
+    }
+
+    if (pedido.correo_enviado_at) {
+      return jsonResponse({ ok: true, skipped: true }, 200, cors);
+    }
+
+    // Marca atómica antes de enviar para evitar envíos duplicados concurrentes
+    const { data: claimed, error: claimError } = await supabase
+      .from("pedidos")
+      .update({ correo_enviado_at: new Date().toISOString() })
+      .eq("id", pedido.id)
+      .is("correo_enviado_at", null)
+      .select("id")
+      .maybeSingle();
+
+    if (claimError || !claimed) {
+      return jsonResponse({ ok: true, skipped: true }, 200, cors);
+    }
+
+    let distritoNombre = "Lima";
+    if (pedido.distrito_id) {
+      const { data: distrito } = await supabase
+        .from("distritos")
+        .select("nombre")
+        .eq("id", pedido.distrito_id)
+        .maybeSingle<{ nombre: string }>();
+      if (distrito?.nombre) distritoNombre = distrito.nombre;
+    }
+
+    const transporter = nodemailer.createTransport({
+      host: smtpHost,
+      port: smtpPort,
+      secure: smtpPort === 465,
+      auth: {
+        user: smtpUser,
+        pass: smtpPass,
+      },
+    });
+
+    const adminEmail = buildAdminEmail(pedido, distritoNombre);
+    const clientEmail = buildClientEmail(pedido, distritoNombre);
+
+    try {
+      await transporter.sendMail({
+        from: smtpFrom,
+        to: adminTo,
+        replyTo: pedidoEmail,
+        subject: adminEmail.subject,
+        text: adminEmail.text,
+        html: adminEmail.html,
+      });
+
+      await transporter.sendMail({
+        from: smtpFrom,
+        to: pedidoEmail,
+        replyTo: adminTo,
+        subject: clientEmail.subject,
+        text: clientEmail.text,
+        html: clientEmail.html,
+      });
+    } catch (mailError) {
+      // Revertir correo_enviado_at si falló el SMTP para permitir reintento posterior
+      await supabase.from("pedidos").update({ correo_enviado_at: null }).eq("id", pedido.id);
+      console.error(
+        "[send-order-email] Error enviando SMTP:",
+        mailError instanceof Error ? mailError.message : String(mailError),
+      );
+      return jsonResponse({ error: "No se pudo enviar el correo." }, 502, cors);
+    }
+
+    return jsonResponse({ ok: true, sent: true }, 200, cors);
+  } catch (err) {
+    console.error("[send-order-email] Error inesperado:", err instanceof Error ? err.message : String(err));
+    return jsonResponse({ error: "Error interno." }, 500, cors);
+  }
+});

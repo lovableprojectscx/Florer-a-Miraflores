@@ -16,6 +16,7 @@ test.describe("Checkout E2E — Flujo completo con interceptación segura", () =
     page,
   }) => {
     let interceptedCount = 0;
+    let emailInterceptedCount = 0;
 
     // Regla de oro: interceptar SIEMPRE el POST a pedidos para no crear datos reales en producción
     await page.route("**/rest/v1/pedidos*", async (route) => {
@@ -29,6 +30,16 @@ test.describe("Checkout E2E — Flujo completo con interceptación segura", () =
       } else {
         await route.continue();
       }
+    });
+
+    // Interceptar también la Edge Function de correo para no disparar SMTP real en pruebas E2E
+    await page.route("**/functions/v1/send-order-email*", async (route) => {
+      emailInterceptedCount++;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ ok: true, skipped: true }),
+      });
     });
 
     // 1. Agregar producto desde /catalogo e ir al checkout
@@ -54,7 +65,7 @@ test.describe("Checkout E2E — Flujo completo con interceptación segura", () =
     await expect(form.getByText("Ingresa un email válido")).toBeVisible();
     await expect(form.getByText("Selecciona un distrito")).toBeVisible();
     await expect(form.getByText("Ingresa tu dirección completa")).toBeVisible();
-    await expect(form.getByText("Selecciona una fecha de entrega")).toBeVisible();
+    await expect(page.locator("#fecha_entrega")).not.toHaveValue("");
     await expect(form.getByText("Selecciona una hora de entrega")).toBeVisible();
     await expect(
       form.getByText("Debes aceptar los Términos y la Política de cambios"),
@@ -98,8 +109,9 @@ test.describe("Checkout E2E — Flujo completo con interceptación segura", () =
     await page.locator("#acepto_terminos").check();
     await submitBtn.click();
 
-    // Verificar que la interceptación de red ocurrió (0 escrituras en BD real)
+    // Verificar que la interceptación de red ocurrió (0 escrituras en BD real y disparo de correo)
     await expect.poll(() => interceptedCount).toBe(1);
+    await expect.poll(() => emailInterceptedCount).toBe(1);
 
     // Modal de pedido registrado -> verificar enlace WhatsApp con detalle y navegar a /confirmacion
     await expect(page.getByRole("heading", { name: "¡Pedido registrado!" })).toBeVisible();

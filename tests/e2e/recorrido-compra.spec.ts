@@ -17,6 +17,14 @@ test.describe("Recorrido Completo de Compra y Auditoría Pre-Lanzamiento", () =>
       await route.continue();
     });
 
+    await page.route("**/functions/v1/send-order-email*", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ ok: true, skipped: true }),
+      });
+    });
+
     // 1. Cargar Home
     await page.goto("/");
     await waitForHydration(page, "main");

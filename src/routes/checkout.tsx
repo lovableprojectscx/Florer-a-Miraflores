@@ -20,6 +20,7 @@ import {
   type CheckoutForm,
 } from "@/lib/checkout-schema";
 import { isIzipayEnabled } from "@/lib/izipay";
+import { notificarPedidoPorCorreo } from "@/lib/order-email";
 import {
   TEMPORAL_WHATSAPP_CHECKOUT,
   buildWhatsappCarritoUrl,
@@ -179,6 +180,8 @@ function CheckoutPage() {
           total: totalValue,
         });
         setLastOrderKey(orderFingerprint);
+        // Notificación SMTP en segundo plano (nunca bloquea ni rompe el checkout)
+        void notificarPedidoPorCorreo(numero, data.email);
       }
 
       const whatsappPedidos = resolveWhatsappPedidos(config);
