@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, cleanup, act } from "@testing-library/react";
 import {
   AnnouncementBar,
   resolveAnnouncementMessages,
@@ -94,6 +94,36 @@ describe("Fase 1 — Listón superior configurable (AnnouncementBar)", () => {
     expect(bar).toHaveStyle({ backgroundColor: "#2C2420", color: "#FFFFFF" });
     const link = screen.getByRole("link", { name: "PROMO SAN VALENTÍN 15% OFF" });
     expect(link).toHaveAttribute("href", "/catalogo");
+  });
+
+  it("reinicia el temporizador de auto-rotación al pulsar la flecha siguiente (sin doble salto)", () => {
+    cleanup();
+    vi.useFakeTimers();
+    const view = render(
+      <AnnouncementBar
+        config={{
+          ...BASE_CONFIG,
+          anuncio_barra_mensajes: [{ texto: "MENSAJE UNO" }, { texto: "MENSAJE DOS" }],
+        }}
+      />,
+    );
+    try {
+      expect(view.getByText("MENSAJE UNO")).toBeInTheDocument();
+      // Avanzar 3.5s (casi al tick de 4s) y pulsar siguiente manualmente
+      act(() => {
+        vi.advanceTimersByTime(3500);
+      });
+      fireEvent.click(view.getByRole("button", { name: "Siguiente anuncio" }));
+      expect(view.getByText("MENSAJE DOS")).toBeInTheDocument();
+      // 1s después debe seguir en MENSAJE DOS porque el timer se reinició
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(view.getByText("MENSAJE DOS")).toBeInTheDocument();
+    } finally {
+      view.unmount();
+      vi.useRealTimers();
+    }
   });
 });
 

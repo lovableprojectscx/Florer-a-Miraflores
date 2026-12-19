@@ -70,9 +70,9 @@ export function AnnouncementBar({ config }: Props) {
 
   useEffect(() => {
     if (config?.anuncio_barra_activo === false || finalMessages.length <= 1) return;
-    const t = setInterval(() => setIdx((n) => (n + 1) % finalMessages.length), 4000);
-    return () => clearInterval(t);
-  }, [config?.anuncio_barra_activo, finalMessages.length]);
+    const t = setTimeout(() => setIdx((n) => (n + 1) % finalMessages.length), 4000);
+    return () => clearTimeout(t);
+  }, [config?.anuncio_barra_activo, finalMessages.length, safeIdx]);
 
   if (config?.anuncio_barra_activo === false) {
     return null;

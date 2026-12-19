@@ -418,7 +418,7 @@ function DashboardPage() {
           {(
             [
               { key: "pedidos", label: "Pedidos" },
-              { key: "productos", label: "Productos (SKU)" },
+              { key: "productos", label: "Productos" },
               { key: "cupones", label: "Cupones" },
               { key: "suscriptores", label: "Suscriptores" },
               { key: "reclamaciones", label: "Reclamaciones" },
@@ -432,7 +432,7 @@ function DashboardPage() {
               type="button"
               disabled={exportando !== null}
               onClick={() => void exportarModulo(key)}
-              className="flex items-center justify-center gap-2 h-10 px-3 border border-[#E8DDD0] bg-[#FDFAF6] hover:border-[#C4956A] hover:bg-white text-[#2C2420] font-body text-[11px] tracking-wider uppercase transition-colors disabled:opacity-50 cursor-pointer"
+              className="flex items-center justify-center gap-2 h-10 px-2.5 border border-[#E8DDD0] bg-[#FDFAF6] hover:border-[#C4956A] hover:bg-white text-[#2C2420] font-body text-[11px] tracking-wide uppercase transition-colors disabled:opacity-50 cursor-pointer"
             >
               {exportando === key ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C4956A]" />
