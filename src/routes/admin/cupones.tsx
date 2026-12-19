@@ -399,8 +399,8 @@ function CuponesAdminPage() {
         )}
 
         {/* Buscador y filtros */}
-        <div className="flex flex-col md:flex-row gap-3 md:items-center justify-between">
-          <div className="relative w-full md:max-w-xs">
+        <div className="flex flex-col lg:flex-row gap-3 lg:items-center justify-between">
+          <div className="relative w-full lg:max-w-[260px]">
             <Search className="h-4 w-4 text-[#8A7A6E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
@@ -410,13 +410,13 @@ function CuponesAdminPage() {
               className="w-full h-10 pl-9 pr-3 bg-white border border-[#E8DDD0] font-body text-sm text-[#2C2420] outline-none focus:border-[#C4956A]"
             />
           </div>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap lg:flex-nowrap gap-1.5 shrink-0">
             {FILTROS.map((f) => (
               <button
                 key={f.value}
                 type="button"
                 onClick={() => setFiltro(f.value)}
-                className={`px-3 py-1.5 text-xs font-body border rounded cursor-pointer transition-colors ${
+                className={`px-3 py-1.5 text-xs font-body border rounded cursor-pointer transition-colors whitespace-nowrap ${
                   filtro === f.value
                     ? "bg-[#2C2420] text-white border-[#2C2420]"
                     : "bg-white text-[#5C4D42] border-[#E8DDD0] hover:border-[#C4956A]"

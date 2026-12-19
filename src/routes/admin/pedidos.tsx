@@ -349,7 +349,7 @@ function DetalleModal({ pedido, onClose, onUpdate }: DetalleModalProps) {
                 <select
                   value={estado}
                   onChange={handleEstadoChange}
-                  className="w-full h-11 pl-3 pr-8 bg-white border border-[#E8DDD0] font-body text-sm text-[#2C2420] outline-none focus:border-[#C4956A] transition-colors appearance-none"
+                  className="w-full h-11 pl-3 pr-9 bg-white border border-[#E8DDD0] font-body text-sm text-[#2C2420] outline-none focus:border-[#C4956A] transition-colors appearance-none cursor-pointer"
                 >
                   {ESTADOS.filter((e) => e.value !== "todos").map((e) => (
                     <option key={e.value} value={e.value}>
@@ -365,7 +365,7 @@ function DetalleModal({ pedido, onClose, onUpdate }: DetalleModalProps) {
               <button
                 onClick={handleSave}
                 disabled={!changed || saving}
-                className="h-11 px-6 bg-[#2C2420] hover:bg-[#2C2420]/80 disabled:opacity-40 text-white font-body text-[11px] tracking-widest uppercase transition-colors flex items-center gap-2 flex-shrink-0 font-medium"
+                className="h-11 px-5 bg-[#2C2420] hover:bg-[#2C2420]/80 disabled:opacity-40 text-white font-body text-[11px] tracking-widest uppercase transition-colors flex items-center gap-2 flex-shrink-0 font-medium whitespace-nowrap"
               >
                 {saving && <Loader2 className="h-4 w-4 animate-spin" />}
                 Guardar cambio

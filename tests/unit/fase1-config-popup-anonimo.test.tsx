@@ -10,6 +10,7 @@ import {
   buildWhatsappCarritoMessage,
   buildWhatsappContactoUrl,
   buildWhatsappPedidoMessage,
+  encodeWhatsappText,
   formatWhatsappPhone,
 } from "@/lib/whatsapp-pedido";
 import { sanitizeCsvCell } from "@/lib/utils";
@@ -103,7 +104,7 @@ describe("Fase 1 — Walink editable y envío anónimo", () => {
       BASE_CONFIG.whatsapp_mensaje_contacto,
     );
     expect(url).toBe(
-      `https://wa.me/51939777654?text=${encodeURIComponent(BASE_CONFIG.whatsapp_mensaje_contacto!)}`,
+      `https://wa.me/51939777654?text=${encodeWhatsappText(BASE_CONFIG.whatsapp_mensaje_contacto!)}`,
     );
     expect(formatWhatsappPhone("939 777 654")).toBe("51939777654");
 
