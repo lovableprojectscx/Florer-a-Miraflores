@@ -62,6 +62,7 @@ test.describe("Recorrido Completo de Compra y Auditoría Pre-Lanzamiento", () =>
     await page.fill('input[id="nombre"]', "Cliente Certificación");
     await page.fill('input[id="telefono"]', "999123456");
     await page.fill('input[id="email"]', "cliente.test@floreriamiraflores.com");
+    await page.fill('input[id="nombre_destinatario"]', "Destinatario Certificación");
 
     const selectDistrito = page.locator('select[id="distrito_id"]');
     await expect(selectDistrito).toBeVisible();
