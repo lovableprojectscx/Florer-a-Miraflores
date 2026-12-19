@@ -138,7 +138,7 @@ export async function buildMetaCapiPurchasePayload(
           currency: "PEN",
           value: Number((Number(input.total) || 0).toFixed(2)),
           content_type: "product",
-          content_ids: items.map((item) => item.id).filter(Boolean),
+          content_ids: Array.from(new Set(items.map((item) => item.id).filter(Boolean))),
           contents: items.map((item) => ({
             id: item.id,
             quantity: Math.max(1, Number(item.cantidad) || 1),

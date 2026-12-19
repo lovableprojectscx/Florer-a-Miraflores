@@ -128,7 +128,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: pedido, error: fetchErr } = await supabase
       .from("pedidos")
-      .select("id, numero, total, estado")
+      .select("id, numero, total, estado, meta_capi_sent_at")
       .eq("numero", orderId)
       .maybeSingle();
 
@@ -147,7 +147,30 @@ Deno.serve(async (req: Request) => {
       return new Response("Amount mismatch", { status: 403 });
     }
 
+    const dispatchMetaCapi = (pedidoId: string) => {
+      const task = fetch(`${supabaseUrl.replace(/\/+$/, "")}/functions/v1/meta-capi`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: serviceRoleKey,
+          Authorization: `Bearer ${serviceRoleKey}`,
+        },
+        body: JSON.stringify({ pedidoId }),
+        signal: AbortSignal.timeout(5000),
+      }).catch((err) => {
+        console.warn("[izipay-webhook] Error invocando meta-capi (no bloqueante):", err);
+      });
+      const runtime = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } })
+        .EdgeRuntime;
+      if (runtime?.waitUntil) {
+        runtime.waitUntil(task);
+      }
+    };
+
     if (pedido.estado === "pagado") {
+      if (!pedido.meta_capi_sent_at) {
+        dispatchMetaCapi(pedido.id);
+      }
       return new Response("OK - already paid", { status: 200 });
     }
     if (pedido.estado === "cancelado") {
@@ -178,20 +201,12 @@ Deno.serve(async (req: Request) => {
         orderId,
         transactionUuid,
       });
+      if (!pedido.meta_capi_sent_at) {
+        dispatchMetaCapi(pedido.id);
+      }
     } else {
-      // Disparo server-side a Meta Conversions API (CAPI) como respaldo si el IPN ganó la carrera
-      await fetch(`${supabaseUrl.replace(/\/+$/, "")}/functions/v1/meta-capi`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          apikey: serviceRoleKey,
-          Authorization: `Bearer ${serviceRoleKey}`,
-        },
-        body: JSON.stringify({ pedidoId: pedido.id }),
-        signal: AbortSignal.timeout(5000),
-      }).catch((err) => {
-        console.warn("[izipay-webhook] Error invocando meta-capi (no bloqueante):", err);
-      });
+      // Disparo server-side a Meta Conversions API (CAPI) en segundo plano sin añadir latencia al IPN
+      dispatchMetaCapi(pedido.id);
     }
 
     return new Response("OK", { status: 200 });

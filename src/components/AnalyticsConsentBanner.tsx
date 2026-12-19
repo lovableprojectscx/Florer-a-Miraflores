@@ -73,8 +73,8 @@ export function AnalyticsConsentBanner() {
       className="fixed bottom-4 left-4 right-4 sm:right-auto sm:max-w-md z-40 bg-[#FDFAF6] border border-[#E8DDD0] rounded-xl shadow-lg p-4 text-[#2C2420]"
     >
       <p className="font-body text-xs sm:text-[13px] leading-relaxed text-[#5C4D42]">
-        Usamos cookies opcionales de análisis para mejorar tu experiencia en la tienda, sin anuncios
-        ni datos personales.{" "}
+        Usamos cookies opcionales de análisis y medición publicitaria para mejorar tu experiencia en
+        la tienda y optimizar nuestras campañas.{" "}
         <Link
           to="/privacidad"
           className="underline underline-offset-2 text-[#2C2420] hover:text-[#A34E55]"

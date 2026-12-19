@@ -20,6 +20,7 @@ describe("Meta Pixel (src/lib/meta-pixel.ts)", () => {
   beforeEach(() => {
     __resetMetaPixelForTests();
     window.localStorage.clear();
+    window.sessionStorage.clear();
     delete window.fbq;
     delete window._fbq;
     document

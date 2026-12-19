@@ -117,16 +117,16 @@ export function ProductDetailView({
     trackGa4ViewItem({
       item_id: product.id,
       item_name: product.nombre,
-      price: Number(product.precio),
+      price: Number(pricing.precioFinal),
       item_category: subcat?.nombre ?? parentCat?.nombre,
     });
     trackMetaViewContent({
       id: product.id,
       name: product.nombre,
-      price: Number(product.precio),
+      price: Number(pricing.precioFinal),
       category: subcat?.nombre ?? parentCat?.nombre,
     });
-  }, [product.id, product.nombre, product.precio, subcat?.nombre, parentCat?.nombre]);
+  }, [product.id, product.nombre, pricing.precioFinal, subcat?.nombre, parentCat?.nombre]);
 
   const nombreConVariante = pricing.varianteNombre
     ? `${product.nombre} (${pricing.varianteNombre})`

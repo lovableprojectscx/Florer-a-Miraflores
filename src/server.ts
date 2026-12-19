@@ -224,11 +224,15 @@ export default {
 
       const redirectTarget = resolveLegacyRedirect(url.pathname);
       if (redirectTarget) {
+        const legacyUrl = new URL(redirectTarget, url.origin);
+        if (url.search) {
+          legacyUrl.search = url.search;
+        }
         return applyResponseHeaders(
           new Response(null, {
             status: 301,
             headers: {
-              Location: new URL(redirectTarget, url.origin).toString(),
+              Location: legacyUrl.toString(),
               "Cache-Control": "public, max-age=86400, s-maxage=86400",
             },
           }),

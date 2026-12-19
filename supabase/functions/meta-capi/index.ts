@@ -4,6 +4,15 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 const META_GRAPH_VERSION = "v21.0";
 const DEFAULT_PIXEL_ID = "1571387174798452";
 
+function timingSafeEqualStr(a: string, b: string): boolean {
+  if (a.length === 0 || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
 async function sha256Hex(value: string): Promise<string> {
   const bytes = new TextEncoder().encode(value);
   const hashBuffer = await crypto.subtle.digest("SHA-256", bytes);
@@ -71,9 +80,9 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // Solo llamadas internas autenticadas con service_role
+    // Solo llamadas internas autenticadas con service_role (comparación en tiempo constante)
     const authHeader = req.headers.get("authorization") ?? "";
-    if (authHeader !== `Bearer ${serviceRoleKey}`) {
+    if (!timingSafeEqualStr(authHeader, `Bearer ${serviceRoleKey}`)) {
       return new Response(JSON.stringify({ error: "No autorizado." }), {
         status: 401,
         headers: { "Content-Type": "application/json" },
@@ -199,7 +208,7 @@ Deno.serve(async (req: Request) => {
             currency: "PEN",
             value: Number((Number(pedido.total) || 0).toFixed(2)),
             content_type: "product",
-            content_ids: items.map((i) => i.id).filter(Boolean),
+            content_ids: Array.from(new Set(items.map((i) => i.id).filter(Boolean))),
             contents: items.map((i) => ({
               id: i.id,
               quantity: Math.max(1, Number(i.cantidad) || 1),
@@ -221,10 +230,13 @@ Deno.serve(async (req: Request) => {
     const timer = setTimeout(() => controller.abort(), 5000);
     try {
       const metaRes = await fetch(
-        `https://graph.facebook.com/${META_GRAPH_VERSION}/${encodeURIComponent(pixelId)}/events?access_token=${encodeURIComponent(accessToken)}`,
+        `https://graph.facebook.com/${META_GRAPH_VERSION}/${encodeURIComponent(pixelId)}/events`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${accessToken}`,
+          },
           body: JSON.stringify(payload),
           signal: controller.signal,
         },
@@ -244,7 +256,10 @@ Deno.serve(async (req: Request) => {
       });
     } catch (fetchError) {
       await supabase.from("pedidos").update({ meta_capi_sent_at: null }).eq("id", pedido.id);
-      console.error("[meta-capi] Error de red llamando a Graph API:", fetchError);
+      console.error(
+        "[meta-capi] Error de red llamando a Graph API:",
+        fetchError instanceof Error ? fetchError.message : "Network error",
+      );
       return new Response(JSON.stringify({ ok: false, error: "Error de red con Meta Graph API." }), {
         status: 502,
         headers: { "Content-Type": "application/json" },

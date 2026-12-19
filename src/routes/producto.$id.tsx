@@ -196,7 +196,11 @@ function ProductPage() {
     offers: {
       "@type": "Offer",
       priceCurrency: "PEN",
-      price: Number(product.precio).toFixed(2),
+      price: Number(
+        product.precio_oferta && product.precio_oferta > 0 && product.precio_oferta < product.precio
+          ? product.precio_oferta
+          : product.precio,
+      ).toFixed(2),
       availability:
         product.activo !== false ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
       url: canonicalUrl,

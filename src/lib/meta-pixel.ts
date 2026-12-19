@@ -17,7 +17,8 @@ import {
 
 export const META_PIXEL_DEFAULT_ID = "1571387174798452";
 export const META_PIXEL_SCRIPT_URL = "https://connect.facebook.net/en_US/fbevents.js";
-const FBC_SESSION_KEY = "fm_meta_fbc";
+const FBC_STORAGE_KEY = "fm_meta_fbc_v1";
+const FBC_TTL_MS = 90 * 24 * 60 * 60 * 1000; // 90 días (estándar Meta)
 
 const PIXEL_ID_RE = /^\d{10,20}$/;
 
@@ -194,7 +195,7 @@ export function trackMetaInitiateCheckout(
   if (!ensureMetaPixelReady(options) || items.length === 0) return false;
   const numItems = items.reduce((sum, i) => sum + Math.max(1, Number(i.quantity ?? 1) || 1), 0);
   window.fbq!("track", "InitiateCheckout", {
-    content_ids: items.map((i) => i.id),
+    content_ids: Array.from(new Set(items.map((i) => i.id))),
     content_type: "product",
     contents: items.map((i) => ({
       id: i.id,
@@ -236,6 +237,16 @@ export function trackMetaPurchase(
   if (!ensureMetaPixelReady(options)) return false;
   const cleanId = params.transactionId.trim();
   if (!cleanId || trackedPurchaseIds.has(cleanId)) return false;
+  const purchaseStorageKey = `fm_meta_purchase_${cleanId}`;
+  try {
+    if (window.sessionStorage.getItem(purchaseStorageKey) === "1") {
+      trackedPurchaseIds.add(cleanId);
+      return false;
+    }
+    window.sessionStorage.setItem(purchaseStorageKey, "1");
+  } catch {
+    // Silencioso si sessionStorage no está disponible
+  }
   trackedPurchaseIds.add(cleanId);
 
   const numItems = params.items.reduce(
@@ -247,7 +258,7 @@ export function trackMetaPurchase(
     "track",
     "Purchase",
     {
-      content_ids: params.items.map((i) => i.id),
+      content_ids: Array.from(new Set(params.items.map((i) => i.id))),
       content_type: "product",
       contents: params.items.map((i) => ({
         id: i.id,
@@ -283,21 +294,35 @@ function readCookie(name: string): string | null {
 }
 
 /**
- * Si la URL actual trae `fbclid`, construye y guarda el valor `_fbc` oficial de Meta
- * (`fb.1.<timestamp_ms>.<fbclid>`) en `sessionStorage` para no perderlo antes del checkout.
+ * Si la URL actual trae `fbclid`, construye y persiste el valor `_fbc` oficial de Meta
+ * (`fb.1.<timestamp_ms>.<fbclid>`) por 90 días en `localStorage` y cookie first-party
+ * para sobrevivir cambios de pestaña e iOS/Safari.
  */
 export function captureFbclidFromUrl(searchStr?: string): string | null {
   if (typeof window === "undefined") return null;
+  if (getStoredAnalyticsConsent() === "denied") return null;
   const raw = searchStr ?? window.location.search ?? "";
   if (!raw) return null;
   const params = new URLSearchParams(raw.startsWith("?") ? raw.slice(1) : raw);
   const fbclid = params.get("fbclid")?.trim();
   if (!fbclid || fbclid.length > 250) return null;
-  const fbc = `fb.1.${Date.now()}.${fbclid}`;
+  const now = Date.now();
+  const fbc = `fb.1.${now}.${fbclid}`;
   try {
-    window.sessionStorage.setItem(FBC_SESSION_KEY, fbc);
+    window.localStorage.setItem(
+      FBC_STORAGE_KEY,
+      JSON.stringify({ value: fbc, expiresAt: now + FBC_TTL_MS }),
+    );
   } catch {
-    // Silencioso si sessionStorage no está disponible
+    // Silencioso si localStorage no está disponible
+  }
+  if (typeof document !== "undefined") {
+    try {
+      const secureFlag = window.location.protocol === "https:" ? "; Secure" : "";
+      document.cookie = `_fbc=${encodeURIComponent(fbc)}; Max-Age=7776000; Path=/; SameSite=Lax${secureFlag}`;
+    } catch {
+      // Silencioso si cookies están bloqueadas
+    }
   }
   return fbc;
 }
@@ -305,20 +330,29 @@ export function captureFbclidFromUrl(searchStr?: string): string | null {
 /**
  * Devuelve `_fbp`, `_fbc` y `client_user_agent` para guardar en el pedido y enviar
  * desde el servidor a Meta Conversions API (CAPI) elevando Event Match Quality.
+ * Respeta explícitamente `consent === "denied"`.
  */
 export function getMetaAttributionContext(): {
   fbp: string | null;
   fbc: string | null;
   client_user_agent: string | null;
 } {
-  if (typeof window === "undefined") {
+  if (typeof window === "undefined" || getStoredAnalyticsConsent() === "denied") {
     return { fbp: null, fbc: null, client_user_agent: null };
   }
   const fbp = readCookie("_fbp");
   let fbc = readCookie("_fbc");
   if (!fbc) {
     try {
-      fbc = window.sessionStorage.getItem(FBC_SESSION_KEY);
+      const storedRaw = window.localStorage.getItem(FBC_STORAGE_KEY);
+      if (storedRaw) {
+        const parsed = JSON.parse(storedRaw) as { value?: string; expiresAt?: number };
+        if (parsed?.value && (!parsed.expiresAt || parsed.expiresAt > Date.now())) {
+          fbc = parsed.value;
+        } else {
+          window.localStorage.removeItem(FBC_STORAGE_KEY);
+        }
+      }
     } catch {
       fbc = null;
     }

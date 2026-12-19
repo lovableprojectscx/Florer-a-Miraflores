@@ -146,7 +146,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: pedido, error: fetchErr } = await supabase
       .from("pedidos")
-      .select("id, numero, total, estado, izi_transaction_id")
+      .select("id, numero, total, estado, izi_transaction_id, meta_capi_sent_at")
       .eq("numero", orderId)
       .maybeSingle();
 
@@ -164,8 +164,40 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: "El monto pagado no coincide con el pedido." }, 403, cors);
     }
 
+    const dispatchMetaCapi = (pedidoId: string) => {
+      const clientIp =
+        req.headers.get("cf-connecting-ip") ??
+        req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+        null;
+      const clientUserAgent = req.headers.get("user-agent") ?? null;
+      const task = fetch(`${supabaseUrl.replace(/\/+$/, "")}/functions/v1/meta-capi`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: serviceRoleKey,
+          Authorization: `Bearer ${serviceRoleKey}`,
+        },
+        body: JSON.stringify({
+          pedidoId,
+          clientIp,
+          clientUserAgent,
+        }),
+        signal: AbortSignal.timeout(5000),
+      }).catch((err) => {
+        console.warn("[verify-izipay-payment] Error invocando meta-capi (no bloqueante):", err);
+      });
+      const runtime = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } })
+        .EdgeRuntime;
+      if (runtime?.waitUntil) {
+        runtime.waitUntil(task);
+      }
+    };
+
     // Actualización idempotente (evita condiciones de carrera con el IPN)
     if (pedido.estado === "pagado") {
+      if (!pedido.meta_capi_sent_at) {
+        dispatchMetaCapi(pedido.id);
+      }
       return jsonResponse(
         {
           ok: true,
@@ -207,29 +239,9 @@ Deno.serve(async (req: Request) => {
 
     const alreadyPaid = !updatedRows || updatedRows.length === 0;
 
-    // Disparo server-side a Meta Conversions API (CAPI) en segundo plano sin bloquear el pago
-    if (!alreadyPaid) {
-      const clientIp =
-        req.headers.get("cf-connecting-ip") ??
-        req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-        null;
-      const clientUserAgent = req.headers.get("user-agent") ?? null;
-      await fetch(`${supabaseUrl.replace(/\/+$/, "")}/functions/v1/meta-capi`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          apikey: serviceRoleKey,
-          Authorization: `Bearer ${serviceRoleKey}`,
-        },
-        body: JSON.stringify({
-          pedidoId: pedido.id,
-          clientIp,
-          clientUserAgent,
-        }),
-        signal: AbortSignal.timeout(5000),
-      }).catch((err) => {
-        console.warn("[verify-izipay-payment] Error invocando meta-capi (no bloqueante):", err);
-      });
+    // Disparo server-side a Meta Conversions API (CAPI) en segundo plano sin añadir latencia al pago
+    if (!alreadyPaid || !pedido.meta_capi_sent_at) {
+      dispatchMetaCapi(pedido.id);
     }
 
     return jsonResponse(
