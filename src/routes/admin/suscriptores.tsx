@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Users, Search, Download, UserX, Loader2, CheckCircle2 } from "lucide-react";
 import { getAdminSuscriptores, darDeBajaSuscriptor } from "@/lib/queries";
-import { sanitizeCsvCell } from "@/lib/utils";
+import { downloadCsv, mapSuscriptoresToCsvRows, SUSCRIPTORES_CSV_HEADERS } from "@/lib/csv-export";
 import type { SuscriptorRow } from "@/types/database";
 
 export const Route = createFileRoute("/admin/suscriptores")({
@@ -65,29 +65,14 @@ function SuscriptoresAdminPage() {
 
   const exportarCSV = () => {
     const activos = suscriptores.filter((s) => s.activo);
-    if (activos.length === 0) {
+    const ok = downloadCsv(
+      "suscriptores_activos",
+      SUSCRIPTORES_CSV_HEADERS,
+      mapSuscriptoresToCsvRows(activos),
+    );
+    if (!ok) {
       alert("No hay suscriptores activos para exportar.");
-      return;
     }
-
-    const headers = ["Nombre", "Teléfono", "Correo", "Fecha"];
-    const rows = activos.map((s) => [
-      sanitizeCsvCell(s.nombre),
-      sanitizeCsvCell(s.telefono),
-      sanitizeCsvCell(s.email ?? ""),
-      sanitizeCsvCell(new Date(s.created_at).toLocaleDateString("es-PE")),
-    ]);
-
-    const csvContent = "\uFEFF" + [headers.join(","), ...rows.map((r) => r.join(","))].join("\r\n");
-
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    const hoy = new Date().toISOString().split("T")[0];
-    link.href = url;
-    link.download = `suscriptores_activos_${hoy}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
   };
 
   const filtrados = suscriptores.filter((s) => {

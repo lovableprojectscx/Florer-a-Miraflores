@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   AlertTriangle,
+  Download,
   Loader2,
   Pencil,
   Plus,
@@ -13,6 +14,7 @@ import {
 } from "lucide-react";
 import { createCupon, deleteCupon, getAdminCupones, updateCupon } from "@/lib/queries";
 import { supabase } from "@/lib/supabase";
+import { CUPONES_CSV_HEADERS, downloadCsv, mapCuponesToCsvRows } from "@/lib/csv-export";
 import type { CategoriaRow, CuponInsert, CuponRow, CuponTipo } from "@/types/database";
 
 export const Route = createFileRoute("/admin/cupones")({
@@ -378,13 +380,30 @@ function CuponesAdminPage() {
               en hora Lima y restricciones por categoría (incluye sus subcategorías).
             </p>
           </div>
-          <button
-            type="button"
-            onClick={openCreate}
-            className="h-10 px-5 bg-[#2C2420] text-white font-body text-xs uppercase tracking-widest hover:bg-[#2C2420]/85 flex items-center justify-center gap-2 cursor-pointer shrink-0"
-          >
-            <Plus className="h-4 w-4" /> Nuevo cupón
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                const ok = downloadCsv(
+                  "cupones",
+                  CUPONES_CSV_HEADERS,
+                  mapCuponesToCsvRows(cuponesFiltrados),
+                );
+                if (ok) showNotice(`Exportados ${cuponesFiltrados.length} cupón(es) a CSV.`);
+              }}
+              disabled={loading || cuponesFiltrados.length === 0}
+              className="h-10 px-4 border border-[#E8DDD0] bg-white hover:border-[#C4956A] text-[#2C2420] font-body text-xs uppercase tracking-widest flex items-center justify-center gap-2 disabled:opacity-40 cursor-pointer"
+            >
+              <Download className="h-3.5 w-3.5 text-[#C4956A]" /> Exportar CSV
+            </button>
+            <button
+              type="button"
+              onClick={openCreate}
+              className="h-10 px-5 bg-[#2C2420] text-white font-body text-xs uppercase tracking-widest hover:bg-[#2C2420]/85 flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Plus className="h-4 w-4" /> Nuevo cupón
+            </button>
+          </div>
         </div>
 
         {notice && (

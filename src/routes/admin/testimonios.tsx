@@ -17,10 +17,12 @@ import {
   Save,
   MessageSquare,
   Image as ImageIcon,
+  Download,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
 import { clearQueryCache } from "@/lib/queries";
+import { downloadCsv, mapTestimoniosToCsvRows, TESTIMONIOS_CSV_HEADERS } from "@/lib/csv-export";
 import type { TestimonioRow, TestimonioFuente, ConfigRow } from "@/types/database";
 import { validateTestimonioForm, formatRating } from "@/lib/resenas-utils";
 import { subirImagenConMiniaturas, eliminarImagenConMiniaturas } from "@/lib/image-optimizer";
@@ -668,18 +670,36 @@ function TestimoniosAdminPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setEditando(null);
-            setModalOpen(true);
-          }}
-          disabled={tableMissing}
-          className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#2C2420] hover:bg-[#2C2420]/85 text-white font-body text-xs tracking-wider uppercase font-medium rounded shadow-xs transition-colors disabled:opacity-50"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Nuevo Testimonio</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              const ok = downloadCsv(
+                "testimonios",
+                TESTIMONIOS_CSV_HEADERS,
+                mapTestimoniosToCsvRows(testimonios),
+              );
+              if (ok) toast.success(`Exportados ${testimonios.length} testimonio(s) a CSV.`);
+            }}
+            disabled={loading || testimonios.length === 0}
+            className="inline-flex items-center gap-2 px-4 py-2.5 border border-[#E8DDD0] bg-white hover:border-[#C4956A] text-[#2C2420] font-body text-xs tracking-wider uppercase font-medium rounded transition-colors disabled:opacity-40 cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5 text-[#C4956A]" />
+            <span>Exportar CSV</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setEditando(null);
+              setModalOpen(true);
+            }}
+            disabled={tableMissing}
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#2C2420] hover:bg-[#2C2420]/85 text-white font-body text-xs tracking-wider uppercase font-medium rounded shadow-xs transition-colors disabled:opacity-50"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Nuevo Testimonio</span>
+          </button>
+        </div>
       </div>
 
       {/* Alerta de tabla pendiente según Prompt 07 §5 */}

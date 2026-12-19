@@ -1,9 +1,14 @@
 import { useState, useEffect, useCallback } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import logoImg from "@/assets/logo-miraflores.webp";
-import { Eye, X, Loader2, Search, Printer } from "lucide-react";
+import { Eye, X, Loader2, Search, Printer, Download } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { escapeHtml, formatLimaDate } from "@/lib/utils";
+import {
+  downloadCsv,
+  mapReclamacionesToCsvRows,
+  RECLAMACIONES_CSV_HEADERS,
+} from "@/lib/csv-export";
 
 export const Route = createFileRoute("/admin/reclamaciones")({
   head: () => ({ meta: [{ title: "Reclamaciones | Admin Floreria Miraflores" }] }),
@@ -569,6 +574,21 @@ function ReclamacionesPage() {
               {claims.length} en total)
             </p>
           </div>
+          <button
+            type="button"
+            onClick={() =>
+              downloadCsv(
+                "reclamaciones",
+                RECLAMACIONES_CSV_HEADERS,
+                mapReclamacionesToCsvRows(filtrados),
+              )
+            }
+            disabled={loading || filtrados.length === 0}
+            className="inline-flex items-center gap-2 h-10 px-4 border border-[#E8DDD0] bg-white hover:border-[#C4956A] text-[#2C2420] font-body text-[11px] tracking-widest uppercase transition-colors disabled:opacity-40 cursor-pointer self-start sm:self-auto"
+          >
+            <Download className="h-3.5 w-3.5 text-[#C4956A]" strokeWidth={1.5} />
+            Exportar CSV ({filtrados.length})
+          </button>
         </div>
 
         {/* Buscador */}

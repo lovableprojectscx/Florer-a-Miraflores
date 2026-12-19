@@ -1,7 +1,46 @@
 import { useState, useEffect } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Package, ShoppingBag, FolderTree, TrendingUp, Clock, ArrowRight } from "lucide-react";
+import {
+  Package,
+  ShoppingBag,
+  FolderTree,
+  TrendingUp,
+  Clock,
+  ArrowRight,
+  Download,
+  Loader2,
+} from "lucide-react";
+import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
+import {
+  CATEGORIAS_CSV_HEADERS,
+  CUPONES_CSV_HEADERS,
+  DISTRITOS_CSV_HEADERS,
+  downloadCsv,
+  mapCategoriasToCsvRows,
+  mapCuponesToCsvRows,
+  mapDistritosToCsvRows,
+  mapPedidosToCsvRows,
+  mapProductosToCsvRows,
+  mapReclamacionesToCsvRows,
+  mapSuscriptoresToCsvRows,
+  mapTestimoniosToCsvRows,
+  PEDIDOS_CSV_HEADERS,
+  PRODUCTOS_CSV_HEADERS,
+  RECLAMACIONES_CSV_HEADERS,
+  SUSCRIPTORES_CSV_HEADERS,
+  TESTIMONIOS_CSV_HEADERS,
+  type ReclamacionExportRow,
+} from "@/lib/csv-export";
+import type {
+  CategoriaRow,
+  CuponRow,
+  DistritoRow,
+  PedidoRow,
+  ProductoRow,
+  SuscriptorRow,
+  TestimonioRow,
+} from "@/types/database";
 
 export const Route = createFileRoute("/admin/dashboard")({
   head: () => ({
@@ -75,6 +114,129 @@ function DashboardPage() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [recientes, setRecientes] = useState<PedidoReciente[]>([]);
   const [loading, setLoading] = useState(true);
+  const [exportando, setExportando] = useState<string | null>(null);
+
+  async function exportarModulo(
+    modulo:
+      | "pedidos"
+      | "productos"
+      | "cupones"
+      | "suscriptores"
+      | "reclamaciones"
+      | "distritos"
+      | "categorias"
+      | "testimonios",
+  ) {
+    setExportando(modulo);
+    try {
+      let exported = false;
+      if (modulo === "pedidos") {
+        const [{ data, error }, { data: dists }] = await Promise.all([
+          supabase.from("pedidos").select("*").order("created_at", { ascending: false }),
+          supabase.from("distritos").select("id, nombre"),
+        ]);
+        if (error) throw new Error(error.message);
+        const distMap: Record<string, string> = {};
+        for (const d of (dists ?? []) as Array<{ id: string; nombre: string }>)
+          distMap[d.id] = d.nombre;
+        exported = downloadCsv(
+          "pedidos",
+          PEDIDOS_CSV_HEADERS,
+          mapPedidosToCsvRows((data ?? []) as PedidoRow[], distMap),
+        );
+      } else if (modulo === "productos") {
+        const [{ data, error }, { data: cats }] = await Promise.all([
+          supabase.from("productos").select("*").order("orden", { ascending: true }),
+          supabase.from("categorias").select("id, nombre"),
+        ]);
+        if (error) throw new Error(error.message);
+        const catMap: Record<string, string> = {};
+        for (const c of (cats ?? []) as Array<{ id: string; nombre: string }>)
+          catMap[c.id] = c.nombre;
+        exported = downloadCsv(
+          "productos",
+          PRODUCTOS_CSV_HEADERS,
+          mapProductosToCsvRows((data ?? []) as ProductoRow[], catMap),
+        );
+      } else if (modulo === "cupones") {
+        const { data, error } = await supabase
+          .from("cupones")
+          .select("*")
+          .order("created_at", { ascending: false });
+        if (error) throw new Error(error.message);
+        exported = downloadCsv(
+          "cupones",
+          CUPONES_CSV_HEADERS,
+          mapCuponesToCsvRows((data ?? []) as CuponRow[]),
+        );
+      } else if (modulo === "suscriptores") {
+        const { data, error } = await supabase
+          .from("suscriptores")
+          .select("*")
+          .order("created_at", { ascending: false });
+        if (error) throw new Error(error.message);
+        exported = downloadCsv(
+          "suscriptores",
+          SUSCRIPTORES_CSV_HEADERS,
+          mapSuscriptoresToCsvRows((data ?? []) as SuscriptorRow[]),
+        );
+      } else if (modulo === "reclamaciones") {
+        const { data, error } = await supabase
+          .from("reclamaciones")
+          .select("*")
+          .order("fecha", { ascending: false });
+        if (error) throw new Error(error.message);
+        exported = downloadCsv(
+          "reclamaciones",
+          RECLAMACIONES_CSV_HEADERS,
+          mapReclamacionesToCsvRows((data ?? []) as ReclamacionExportRow[]),
+        );
+      } else if (modulo === "distritos") {
+        const { data, error } = await supabase
+          .from("distritos")
+          .select("*")
+          .order("nombre", { ascending: true });
+        if (error) throw new Error(error.message);
+        exported = downloadCsv(
+          "distritos",
+          DISTRITOS_CSV_HEADERS,
+          mapDistritosToCsvRows((data ?? []) as DistritoRow[]),
+        );
+      } else if (modulo === "categorias") {
+        const { data, error } = await supabase
+          .from("categorias")
+          .select("*")
+          .order("orden", { ascending: true });
+        if (error) throw new Error(error.message);
+        exported = downloadCsv(
+          "categorias",
+          CATEGORIAS_CSV_HEADERS,
+          mapCategoriasToCsvRows((data ?? []) as CategoriaRow[]),
+        );
+      } else if (modulo === "testimonios") {
+        const { data, error } = await supabase
+          .from("testimonios")
+          .select("*")
+          .order("orden", { ascending: true });
+        if (error) throw new Error(error.message);
+        exported = downloadCsv(
+          "testimonios",
+          TESTIMONIOS_CSV_HEADERS,
+          mapTestimoniosToCsvRows((data ?? []) as TestimonioRow[]),
+        );
+      }
+
+      if (!exported) {
+        toast.info(`No hay registros en ${modulo} para exportar.`);
+      } else {
+        toast.success(`Archivo CSV de ${modulo} descargado.`);
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : `Error al exportar ${modulo}`);
+    } finally {
+      setExportando(null);
+    }
+  }
 
   useEffect(() => {
     async function load() {
@@ -241,6 +403,46 @@ function DashboardPage() {
             ))}
           </div>
         )}
+      </div>
+      {/* Centro de Exportación CSV / Excel */}
+      <div className="mt-8 bg-white border border-[#E8DDD0] p-6">
+        <div className="mb-4">
+          <h2 className="font-display text-xl text-[#2C2420]">
+            Centro de Exportación (CSV / Excel)
+          </h2>
+          <p className="font-body text-xs text-[#8A7A6E] mt-1">
+            Descarga cualquier base de datos en formato CSV UTF-8 compatible con Microsoft Excel.
+          </p>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          {(
+            [
+              { key: "pedidos", label: "Pedidos" },
+              { key: "productos", label: "Productos (SKU)" },
+              { key: "cupones", label: "Cupones" },
+              { key: "suscriptores", label: "Suscriptores" },
+              { key: "reclamaciones", label: "Reclamaciones" },
+              { key: "distritos", label: "Distritos" },
+              { key: "categorias", label: "Categorías" },
+              { key: "testimonios", label: "Testimonios" },
+            ] as const
+          ).map(({ key, label }) => (
+            <button
+              key={key}
+              type="button"
+              disabled={exportando !== null}
+              onClick={() => void exportarModulo(key)}
+              className="flex items-center justify-center gap-2 h-10 px-3 border border-[#E8DDD0] bg-[#FDFAF6] hover:border-[#C4956A] hover:bg-white text-[#2C2420] font-body text-[11px] tracking-wider uppercase transition-colors disabled:opacity-50 cursor-pointer"
+            >
+              {exportando === key ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C4956A]" />
+              ) : (
+                <Download className="h-3.5 w-3.5 text-[#C4956A]" strokeWidth={1.5} />
+              )}
+              <span className="truncate">{label}</span>
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );

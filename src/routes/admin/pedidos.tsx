@@ -1,10 +1,11 @@
 import { useState, useEffect, useCallback } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Eye, X, Loader2, ImageOff, ChevronDown } from "lucide-react";
+import { Eye, X, Loader2, ImageOff, ChevronDown, Download } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
 import type { PedidoRow, EstadoPedido, PedidoProducto } from "@/types/database";
 import { imagenUrl, onImageThumbError } from "@/lib/image-utils";
+import { downloadCsv, mapPedidosToCsvRows, PEDIDOS_CSV_HEADERS } from "@/lib/csv-export";
 
 export const Route = createFileRoute("/admin/pedidos")({
   head: () => ({ meta: [{ title: "Pedidos | Admin Floreria Miraflores" }] }),
@@ -392,6 +393,7 @@ function DetalleModal({ pedido, onClose, onUpdate }: DetalleModalProps) {
 
 function PedidosPage() {
   const [pedidos, setPedidos] = useState<PedidoRow[]>([]);
+  const [distritosMap, setDistritosMap] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<EstadoPedido | "todos">("todos");
@@ -401,12 +403,17 @@ function PedidosPage() {
     setLoading(true);
     setError(null);
     try {
-      const { data, error: err } = await supabase
-        .from("pedidos")
-        .select("*")
-        .order("created_at", { ascending: false });
+      const [{ data, error: err }, { data: dists }] = await Promise.all([
+        supabase.from("pedidos").select("*").order("created_at", { ascending: false }),
+        supabase.from("distritos").select("id, nombre"),
+      ]);
       if (err) throw new Error(err.message);
       setPedidos(data ?? []);
+      const map: Record<string, string> = {};
+      for (const d of (dists ?? []) as Array<{ id: string; nombre: string }>) {
+        map[d.id] = d.nombre;
+      }
+      setDistritosMap(map);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Error desconocido");
     } finally {
@@ -438,15 +445,36 @@ function PedidosPage() {
 
   const filtrados = filtro === "todos" ? pedidos : pedidos.filter((p) => p.estado === filtro);
 
+  function handleExportCsv() {
+    const ok = downloadCsv(
+      "pedidos",
+      PEDIDOS_CSV_HEADERS,
+      mapPedidosToCsvRows(filtrados, distritosMap),
+    );
+    if (!ok) toast.error("No hay pedidos para exportar.");
+    else toast.success(`Exportados ${filtrados.length} pedido(s) a CSV.`);
+  }
+
   return (
     <div className="min-h-screen bg-[#FDFAF6]">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 md:py-8">
         {/* Titulo */}
-        <div className="mb-8">
-          <h1 className="font-display text-3xl text-[#2C2420]">Pedidos</h1>
-          <p className="font-body text-sm text-[#8A7A6E] mt-1">
-            {pedidos.length} pedido{pedidos.length !== 1 ? "s" : ""} en total
-          </p>
+        <div className="mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <h1 className="font-display text-3xl text-[#2C2420]">Pedidos</h1>
+            <p className="font-body text-sm text-[#8A7A6E] mt-1">
+              {pedidos.length} pedido{pedidos.length !== 1 ? "s" : ""} en total
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            disabled={loading || filtrados.length === 0}
+            className="inline-flex items-center gap-2 h-10 px-4 border border-[#E8DDD0] bg-white hover:border-[#C4956A] text-[#2C2420] font-body text-[11px] tracking-widest uppercase transition-colors disabled:opacity-40 cursor-pointer self-start sm:self-auto"
+          >
+            <Download className="h-3.5 w-3.5 text-[#C4956A]" strokeWidth={1.5} />
+            Exportar CSV ({filtrados.length})
+          </button>
         </div>
 
         {/* Filtros por estado */}

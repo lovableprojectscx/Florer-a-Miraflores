@@ -15,8 +15,10 @@ import {
   ToggleLeft,
   ToggleRight,
   Upload,
+  Download,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { CATEGORIAS_CSV_HEADERS, downloadCsv, mapCategoriasToCsvRows } from "@/lib/csv-export";
 import type { CategoriaRow } from "@/types/database";
 import {
   convertToWebP,
@@ -809,6 +811,17 @@ function CategoriasPage() {
             <ExternalLink className="h-3.5 w-3.5 text-[#C4956A]" strokeWidth={1.5} />
             Ver tienda actualizada
           </a>
+          <button
+            type="button"
+            onClick={() =>
+              downloadCsv("categorias", CATEGORIAS_CSV_HEADERS, mapCategoriasToCsvRows(categorias))
+            }
+            disabled={loading || categorias.length === 0}
+            className="flex items-center gap-1.5 h-10 px-4 border border-[#E8DDD0] bg-white hover:border-[#C4956A] text-[#2C2420] font-body text-[11px] tracking-widest uppercase transition-colors disabled:opacity-40 cursor-pointer"
+          >
+            <Download className="h-3.5 w-3.5 text-[#C4956A]" strokeWidth={1.5} />
+            Exportar CSV
+          </button>
           <button
             onClick={() => setShowCreate(true)}
             className="flex items-center gap-2 h-10 px-5 bg-[#2C2420] hover:bg-[#2C2420]/80 text-white font-body text-[11px] tracking-widest uppercase transition-colors"

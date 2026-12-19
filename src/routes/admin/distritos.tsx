@@ -10,8 +10,10 @@ import {
   ToggleRight,
   DollarSign,
   MapPin,
+  Download,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { DISTRITOS_CSV_HEADERS, downloadCsv, mapDistritosToCsvRows } from "@/lib/csv-export";
 import type { DistritoRow } from "@/types/database";
 
 export const Route = createFileRoute("/admin/distritos")({
@@ -367,13 +369,26 @@ function DistritosPage() {
           <p className="font-body text-xs tracking-widest uppercase text-[#8A7A6E] mb-1">Admin</p>
           <h1 className="font-display text-3xl md:text-4xl text-[#2C2420]">Distritos y Delivery</h1>
         </div>
-        <button
-          onClick={() => setShowCreate(true)}
-          className="flex items-center gap-2 h-10 px-5 bg-[#2C2420] hover:bg-[#2C2420]/80 text-white font-body text-[11px] tracking-widest uppercase transition-colors self-start sm:self-auto"
-        >
-          <Plus className="h-4 w-4" strokeWidth={1.5} />
-          Nuevo distrito
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() =>
+              downloadCsv("distritos", DISTRITOS_CSV_HEADERS, mapDistritosToCsvRows(distritos))
+            }
+            disabled={loading || distritos.length === 0}
+            className="flex items-center gap-2 h-10 px-4 border border-[#E8DDD0] bg-white hover:border-[#C4956A] text-[#2C2420] font-body text-[11px] tracking-widest uppercase transition-colors disabled:opacity-40 cursor-pointer"
+          >
+            <Download className="h-3.5 w-3.5 text-[#C4956A]" strokeWidth={1.5} />
+            Exportar CSV
+          </button>
+          <button
+            onClick={() => setShowCreate(true)}
+            className="flex items-center gap-2 h-10 px-5 bg-[#2C2420] hover:bg-[#2C2420]/80 text-white font-body text-[11px] tracking-widest uppercase transition-colors"
+          >
+            <Plus className="h-4 w-4" strokeWidth={1.5} />
+            Nuevo distrito
+          </button>
+        </div>
       </div>
 
       {!loading && (

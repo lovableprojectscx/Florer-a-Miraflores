@@ -22,7 +22,9 @@ import {
   Eye,
   List,
   Bold,
+  Download,
 } from "lucide-react";
+import { downloadCsv, mapProductosToCsvRows, PRODUCTOS_CSV_HEADERS } from "@/lib/csv-export";
 import { supabase } from "@/lib/supabase";
 import { ensureAdminSession } from "@/lib/admin-auth";
 import type {
@@ -2021,6 +2023,23 @@ function ProductosPage() {
             <ExternalLink className="h-3.5 w-3.5 text-[#C4956A]" strokeWidth={1.5} />
             Ver tienda
           </a>
+          <button
+            type="button"
+            onClick={() => {
+              const catMap: Record<string, string> = {};
+              for (const c of categorias) catMap[c.id] = c.nombre;
+              downloadCsv(
+                "productos",
+                PRODUCTOS_CSV_HEADERS,
+                mapProductosToCsvRows(productos, catMap),
+              );
+            }}
+            disabled={loading || productos.length === 0}
+            className="flex items-center gap-2 h-10 px-4 border border-[#E8DDD0] bg-white hover:border-[#C4956A] text-[#2C2420] font-body text-[11px] tracking-widest uppercase transition-colors disabled:opacity-40 cursor-pointer"
+          >
+            <Download className="h-3.5 w-3.5 text-[#C4956A]" strokeWidth={1.5} />
+            Exportar CSV ({productos.length})
+          </button>
           <button
             onClick={() => setShowBulkImport(true)}
             className="flex items-center gap-2 h-10 px-5 border border-[#2C2420] hover:bg-[#2C2420]/5 text-[#2C2420] font-body text-[11px] tracking-widest uppercase transition-colors"
