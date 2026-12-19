@@ -434,6 +434,14 @@ function PedidosPage() {
       toast.error(`Error al actualizar estado del pedido: ${err.message}`);
       throw new Error(err.message);
     }
+    // Descuento atómico e idempotente de stock si el pedido pasa a pagado/en_preparacion/entregado
+    if (
+      nuevoEstado === "pagado" ||
+      nuevoEstado === "en_preparacion" ||
+      nuevoEstado === "entregado"
+    ) {
+      await supabase.rpc("descontar_stock_pedido", { p_pedido_id: id }).catch(() => {});
+    }
     // Actualizar local
     setPedidos((prev) => prev.map((p) => (p.id === id ? { ...p, estado: nuevoEstado } : p)));
     setDetalle((prev) => (prev?.id === id ? { ...prev, estado: nuevoEstado } : prev));

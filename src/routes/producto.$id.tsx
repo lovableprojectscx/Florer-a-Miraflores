@@ -202,7 +202,9 @@ function ProductPage() {
           : product.precio,
       ).toFixed(2),
       availability:
-        product.activo !== false ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+        product.activo !== false && (product.stock == null || Number(product.stock) > 0)
+          ? "https://schema.org/InStock"
+          : "https://schema.org/OutOfStock",
       url: canonicalUrl,
       seller: {
         "@type": "Florist",

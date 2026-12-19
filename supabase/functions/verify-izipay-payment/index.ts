@@ -195,6 +195,15 @@ Deno.serve(async (req: Request) => {
 
     // Actualización idempotente (evita condiciones de carrera con el IPN)
     if (pedido.estado === "pagado") {
+      const { error: stockErr } = await supabase.rpc("descontar_stock_pedido", {
+        p_pedido_id: pedido.id,
+      });
+      if (stockErr) {
+        console.error(
+          "[verify-izipay-payment] Error descontando stock (already paid):",
+          stockErr.message,
+        );
+      }
       if (!pedido.meta_capi_sent_at) {
         dispatchMetaCapi(pedido.id);
       }
@@ -238,6 +247,14 @@ Deno.serve(async (req: Request) => {
     }
 
     const alreadyPaid = !updatedRows || updatedRows.length === 0;
+
+    // Descuento atómico e idempotente de stock para productos con inventario limitado
+    const { error: stockErr } = await supabase.rpc("descontar_stock_pedido", {
+      p_pedido_id: pedido.id,
+    });
+    if (stockErr) {
+      console.error("[verify-izipay-payment] Error descontando stock:", stockErr.message);
+    }
 
     // Disparo server-side a Meta Conversions API (CAPI) en segundo plano sin añadir latencia al pago
     if (!alreadyPaid || !pedido.meta_capi_sent_at) {

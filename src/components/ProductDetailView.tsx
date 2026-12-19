@@ -25,7 +25,12 @@ import { getTagBadgeInfo } from "@/lib/tag-utils";
 import { trackGa4AddToCart, trackGa4ViewItem } from "@/lib/ga4";
 import { trackMetaViewContent } from "@/lib/meta-pixel";
 import { getCountdownCorteLima } from "@/lib/checkout-schema";
-import { getPrecioVigente, getVariantesActivas } from "@/lib/producto-pricing";
+import {
+  getPrecioVigente,
+  getStockDisponible,
+  getVariantesActivas,
+  isProductoAgotado,
+} from "@/lib/producto-pricing";
 import { formatProductMarkdown, getProductoSlug } from "@/lib/utils";
 import fallbackImg from "@/assets/product-box-romantico.webp";
 import type { ProductoRow, CategoriaRow, TagRow, ConfigRow } from "@/types/database";
@@ -97,6 +102,8 @@ export function ProductDetailView({
     variantesActivas.length > 0 ? variantesActivas[0].id : null,
   );
   const pricing = getPrecioVigente(product, varianteId);
+  const stockDisponible = getStockDisponible(product);
+  const agotado = isProductoAgotado(product);
 
   const [corteLima, setCorteLima] = useState<{
     aplicaHoy: boolean;
@@ -133,44 +140,50 @@ export function ProductDetailView({
     : product.nombre;
 
   const handleAgregar = () => {
+    if (agotado) return;
+    const cantidadFinal = stockDisponible !== null ? Math.min(cantidad, stockDisponible) : cantidad;
     agregarItem({
       id: product.id,
       nombre: nombreConVariante,
       precio: pricing.precioFinal,
       imagen: imagenes[0] ?? "",
-      cantidad,
+      cantidad: cantidadFinal,
       sku: pricing.sku,
       varianteId: pricing.varianteId,
       varianteNombre: pricing.varianteNombre,
       deliveryGratis: pricing.deliveryGratis,
+      stock: stockDisponible,
     });
     trackGa4AddToCart({
       item_id: product.id,
       item_name: nombreConVariante,
       price: Number(pricing.precioFinal),
-      quantity: cantidad,
+      quantity: cantidadFinal,
       item_category: subcat?.nombre ?? parentCat?.nombre,
     });
     abrirCarrito();
   };
 
   const handleComprarAhora = () => {
+    if (agotado) return;
+    const cantidadFinal = stockDisponible !== null ? Math.min(cantidad, stockDisponible) : cantidad;
     agregarItem({
       id: product.id,
       nombre: nombreConVariante,
       precio: pricing.precioFinal,
       imagen: imagenes[0] ?? "",
-      cantidad,
+      cantidad: cantidadFinal,
       sku: pricing.sku,
       varianteId: pricing.varianteId,
       varianteNombre: pricing.varianteNombre,
       deliveryGratis: pricing.deliveryGratis,
+      stock: stockDisponible,
     });
     trackGa4AddToCart({
       item_id: product.id,
       item_name: nombreConVariante,
       price: Number(pricing.precioFinal),
-      quantity: cantidad,
+      quantity: cantidadFinal,
       item_category: subcat?.nombre ?? parentCat?.nombre,
     });
     navigate({ to: "/checkout" });
@@ -380,31 +393,63 @@ export function ProductDetailView({
               </div>
             )}
 
-            {/* Selector de cantidad */}
-            <div className="mt-8">
-              <p className="font-body text-xs tracking-[0.16em] uppercase text-[#5C4D42] mb-3 font-medium">
-                Cantidad
-              </p>
-              <div className="flex items-center gap-3">
-                <button
-                  onClick={() => setCantidad((q) => Math.max(1, q - 1))}
-                  aria-label="Reducir cantidad"
-                  className="w-10 h-10 flex items-center justify-center border border-[#E8DDD0] text-[#2C2420] hover:bg-[#FAF8F5] transition-colors rounded-lg cursor-pointer"
-                >
-                  <Minus className="h-4 w-4" strokeWidth={1.5} />
-                </button>
-                <span className="font-body text-base font-medium w-8 text-center text-[#2C2420]">
-                  {cantidad}
-                </span>
-                <button
-                  onClick={() => setCantidad((q) => q + 1)}
-                  aria-label="Aumentar cantidad"
-                  className="w-10 h-10 flex items-center justify-center border border-[#E8DDD0] text-[#2C2420] hover:bg-[#FAF8F5] transition-colors rounded-lg cursor-pointer"
-                >
-                  <Plus className="h-4 w-4" strokeWidth={1.5} />
-                </button>
+            {/* Selector de cantidad / Estado de stock */}
+            {agotado ? (
+              <div className="mt-8 p-4 bg-red-50 border border-red-200 rounded-lg">
+                <p className="font-body text-xs tracking-[0.16em] uppercase text-red-700 font-semibold">
+                  Producto agotado
+                </p>
+                <p className="font-body text-xs text-red-800/80 mt-1">
+                  Actualmente no contamos con unidades disponibles de este artículo. Contáctanos por
+                  WhatsApp si deseas consultar opciones similares.
+                </p>
               </div>
-            </div>
+            ) : (
+              <div className="mt-8">
+                <div className="flex items-center justify-between mb-3">
+                  <p className="font-body text-xs tracking-[0.16em] uppercase text-[#5C4D42] font-medium">
+                    Cantidad
+                  </p>
+                  {stockDisponible !== null && (
+                    <span
+                      className={`font-body text-xs font-medium ${
+                        stockDisponible <= 5 ? "text-[#9B4850]" : "text-[#8A7A6E]"
+                      }`}
+                    >
+                      {stockDisponible === 1
+                        ? "¡Última unidad disponible!"
+                        : stockDisponible <= 5
+                          ? `Últimas ${stockDisponible} unidades`
+                          : `${stockDisponible} disponibles`}
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-3">
+                  <button
+                    onClick={() => setCantidad((q) => Math.max(1, q - 1))}
+                    aria-label="Reducir cantidad"
+                    className="w-10 h-10 flex items-center justify-center border border-[#E8DDD0] text-[#2C2420] hover:bg-[#FAF8F5] transition-colors rounded-lg cursor-pointer"
+                  >
+                    <Minus className="h-4 w-4" strokeWidth={1.5} />
+                  </button>
+                  <span className="font-body text-base font-medium w-8 text-center text-[#2C2420]">
+                    {cantidad}
+                  </span>
+                  <button
+                    onClick={() =>
+                      setCantidad((q) =>
+                        stockDisponible !== null ? Math.min(stockDisponible, q + 1) : q + 1,
+                      )
+                    }
+                    disabled={stockDisponible !== null && cantidad >= stockDisponible}
+                    aria-label="Aumentar cantidad"
+                    className="w-10 h-10 flex items-center justify-center border border-[#E8DDD0] text-[#2C2420] hover:bg-[#FAF8F5] disabled:opacity-40 disabled:cursor-not-allowed transition-colors rounded-lg cursor-pointer"
+                  >
+                    <Plus className="h-4 w-4" strokeWidth={1.5} />
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* Urgencia real: corte 5:00 p.m. hora Lima */}
             {corteLima && (
@@ -434,18 +479,20 @@ export function ProductDetailView({
             <div className="mt-5 flex flex-col gap-3">
               <button
                 onClick={handleAgregar}
-                className="flex items-center justify-center gap-2 w-full h-14 bg-[#2C2420] hover:bg-[#1A1A1A] text-white text-[11px] sm:text-xs tracking-widest uppercase font-body font-medium rounded-md shadow-sm transition-all duration-300 cursor-pointer"
+                disabled={agotado}
+                className="flex items-center justify-center gap-2 w-full h-14 bg-[#2C2420] hover:bg-[#1A1A1A] disabled:bg-[#E8DDD0] disabled:text-[#8A7A6E] disabled:cursor-not-allowed text-white text-[11px] sm:text-xs tracking-widest uppercase font-body font-medium rounded-md shadow-sm transition-all duration-300 cursor-pointer"
               >
                 <ShoppingBag className="h-4 w-4" strokeWidth={1.5} />
-                Agregar al carrito
+                {agotado ? "Agotado" : "Agregar al carrito"}
               </button>
               <div className="flex gap-3">
                 <button
                   onClick={handleComprarAhora}
-                  className="flex-1 flex items-center justify-center gap-2 h-14 border border-[#2C2420] text-[#2C2420] hover:bg-[#FAF8F5] text-[11px] sm:text-xs tracking-widest uppercase font-body font-medium rounded-md transition-all duration-300 cursor-pointer"
+                  disabled={agotado}
+                  className="flex-1 flex items-center justify-center gap-2 h-14 border border-[#2C2420] text-[#2C2420] hover:bg-[#FAF8F5] disabled:border-[#E8DDD0] disabled:text-[#8A7A6E] disabled:cursor-not-allowed text-[11px] sm:text-xs tracking-widest uppercase font-body font-medium rounded-md transition-all duration-300 cursor-pointer"
                 >
                   <Zap className="h-4 w-4" strokeWidth={1.5} />
-                  Comprar ahora
+                  {agotado ? "No disponible" : "Comprar ahora"}
                 </button>
                 <button
                   type="button"

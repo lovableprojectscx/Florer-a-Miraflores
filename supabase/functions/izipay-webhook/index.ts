@@ -168,6 +168,12 @@ Deno.serve(async (req: Request) => {
     };
 
     if (pedido.estado === "pagado") {
+      const { error: stockErr } = await supabase.rpc("descontar_stock_pedido", {
+        p_pedido_id: pedido.id,
+      });
+      if (stockErr) {
+        console.error("[izipay-webhook] Error descontando stock (already paid):", stockErr.message);
+      }
       if (!pedido.meta_capi_sent_at) {
         dispatchMetaCapi(pedido.id);
       }
@@ -194,6 +200,14 @@ Deno.serve(async (req: Request) => {
     if (updateErr) {
       console.error("[izipay-webhook] Error actualizando pedido:", updateErr.message);
       return new Response("Database update failed", { status: 500 });
+    }
+
+    // Descuento atómico e idempotente de stock para productos con inventario limitado
+    const { error: stockErr } = await supabase.rpc("descontar_stock_pedido", {
+      p_pedido_id: pedido.id,
+    });
+    if (stockErr) {
+      console.error("[izipay-webhook] Error descontando stock:", stockErr.message);
     }
 
     if (!updatedRows || updatedRows.length === 0) {

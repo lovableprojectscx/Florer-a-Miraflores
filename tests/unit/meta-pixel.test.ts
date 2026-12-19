@@ -136,6 +136,11 @@ describe("Meta Pixel (src/lib/meta-pixel.ts)", () => {
     ).toBe(false);
 
     const queue = (window.fbq?.queue ?? []).map((c) => Array.from(c as ArrayLike<unknown>));
+    const pageViewIdx = queue.findIndex((c) => c[0] === "track" && c[1] === "PageView");
+    const viewContentIdx = queue.findIndex((c) => c[0] === "track" && c[1] === "ViewContent");
+    expect(pageViewIdx).toBeGreaterThanOrEqual(0);
+    expect(viewContentIdx).toBeGreaterThan(pageViewIdx);
+
     const purchaseCalls = queue.filter((c) => c[0] === "track" && c[1] === "Purchase");
     expect(purchaseCalls).toHaveLength(1);
     expect(purchaseCalls[0][2]).toMatchObject({

@@ -120,6 +120,11 @@ function ensureMetaPixelReady(options?: { forceHost?: boolean }): boolean {
     const ok = initMetaPixel({ forceHost: options?.forceHost });
     if (!ok) return false;
   }
+  // Garantiza que el primer PageView siempre anteceda a ViewContent/AddToCart/Purchase
+  // incluso en cargas directas (ej. landing directa en /producto/<slug>)
+  if (lastTrackedPath === null) {
+    trackMetaPageView(window.location.pathname, window.location.search, options);
+  }
   return typeof window.fbq === "function";
 }
 

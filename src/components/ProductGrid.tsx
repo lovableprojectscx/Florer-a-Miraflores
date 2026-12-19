@@ -12,7 +12,12 @@ import { useState, useEffect, useRef } from "react";
 import { getAllTags } from "@/lib/queries";
 import { getProductoSlug } from "@/lib/utils";
 import { getTagBadgeInfo } from "@/lib/tag-utils";
-import { getPrecioVigente, getVariantesActivas } from "@/lib/producto-pricing";
+import {
+  getPrecioVigente,
+  getStockDisponible,
+  getVariantesActivas,
+  isProductoAgotado,
+} from "@/lib/producto-pricing";
 import { useVerMas } from "@/hooks/use-ver-mas";
 import { imagenUrl, imagenSrcSet, onImageThumbError } from "@/lib/image-utils";
 import { ResponsiveImage } from "@/components/ResponsiveImage";
@@ -89,6 +94,8 @@ export function ProductGrid({
                 : romantico;
             const pricing = getPrecioVigente(p as ProductoRow);
             const variantesActivas = getVariantesActivas(p as ProductoRow);
+            const stockDisponible = getStockDisponible(p as ProductoRow);
+            const agotado = isProductoAgotado(p as ProductoRow);
 
             return (
               <article
@@ -106,6 +113,11 @@ export function ProductGrid({
                 >
                   <div className="relative overflow-hidden bg-[#FAF8F5] aspect-square">
                     <div className="absolute top-3 left-3 z-10 flex flex-col items-start gap-1">
+                      {agotado && (
+                        <span className="px-2.5 py-1 text-[9px] tracking-widest uppercase font-body font-semibold rounded-xs shadow-xs bg-red-700 text-white">
+                          Agotado
+                        </span>
+                      )}
                       {label && (
                         <span
                           className={`px-2.5 py-1 text-[9px] tracking-widest uppercase font-body font-medium rounded-xs shadow-xs ${color ? "text-white" : fallbackClass}`}
@@ -161,7 +173,15 @@ export function ProductGrid({
                   </div>
                 </Link>
                 <div className="px-2.5 pb-2.5 sm:px-3.5 sm:pb-3.5 mt-auto">
-                  {variantesActivas.length > 0 ? (
+                  {agotado ? (
+                    <button
+                      type="button"
+                      disabled
+                      className="w-full h-9 sm:h-10 border border-[#E8DDD0] bg-[#FAF8F5] text-[#8A7A6E] text-[10px] tracking-widest uppercase font-body rounded-lg cursor-not-allowed flex items-center justify-center font-medium"
+                    >
+                      Agotado
+                    </button>
+                  ) : variantesActivas.length > 0 ? (
                     <Link
                       to="/producto/$id"
                       params={{ id: getProductoSlug(p) }}
@@ -179,6 +199,7 @@ export function ProductGrid({
                           imagen: primeraImagen,
                           sku: pricing.sku,
                           deliveryGratis: pricing.deliveryGratis,
+                          stock: stockDisponible,
                         });
                         abrirCarrito();
                       }}

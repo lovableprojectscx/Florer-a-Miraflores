@@ -131,7 +131,8 @@ describe("Exportación CSV segura del Panel Admin (src/lib/csv-export.ts)", () =
     expect(rows[0][3]).toBe("Ramos");
     expect(rows[0][5]).toBe("180.00");
     expect(rows[0][6]).toBe("Sí");
-    expect(rows[0][7]).toContain("24 rosas: S/ 250.00 [FM-DLX-24]");
+    expect(rows[0][7]).toBe("Ilimitado");
+    expect(rows[0][8]).toContain("24 rosas: S/ 250.00 [FM-DLX-24]");
   });
 
   it("mapea correctamente cupones, suscriptores, reclamaciones, distritos, categorías y testimonios", () => {

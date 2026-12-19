@@ -165,16 +165,25 @@ export const PRODUCTOS_CSV_HEADERS = [
   "Precio regular (S/)",
   "Precio oferta (S/)",
   "Delivery gratis",
+  "Stock",
   "Variantes",
   "Tags",
   "Activo",
   "Orden",
 ] as const;
 
+export const PRODUCTOS_CON_IMAGENES_CSV_HEADERS = [
+  ...PRODUCTOS_CSV_HEADERS,
+  "Imagen principal (URL)",
+  "Imágenes adicionales (URLs)",
+] as const;
+
 export function mapProductosToCsvRows(
   productos: readonly ProductoRow[],
   categoriaNombrePorId: Record<string, string> = {},
+  options?: { includeImages?: boolean },
 ): string[][] {
+  const includeImages = options?.includeImages === true;
   return productos.map((p) => {
     const variantesStr = Array.isArray(p.variantes)
       ? p.variantes
@@ -184,7 +193,13 @@ export function mapProductosToCsvRows(
           )
           .join(" | ")
       : "";
-    return [
+    const stockStr =
+      p.stock === null || p.stock === undefined
+        ? "Ilimitado"
+        : p.stock <= 0
+          ? "0 (Agotado)"
+          : String(p.stock);
+    const baseRow = [
       p.sku ?? "",
       p.nombre,
       p.slug ?? "",
@@ -192,11 +207,17 @@ export function mapProductosToCsvRows(
       formatMoney(p.precio),
       p.precio_oferta != null ? formatMoney(p.precio_oferta) : "",
       p.delivery_gratis ? "Sí" : "No",
+      stockStr,
       variantesStr,
       Array.isArray(p.tags) ? p.tags.join(", ") : "",
       p.activo ? "Sí" : "No",
       String(p.orden ?? 0),
     ];
+    if (!includeImages) return baseRow;
+    const imgs = Array.isArray(p.imagenes)
+      ? p.imagenes.map((u) => (u ?? "").trim()).filter(Boolean)
+      : [];
+    return [...baseRow, imgs[0] ?? "", imgs.slice(1).join(" | ")];
   });
 }
 

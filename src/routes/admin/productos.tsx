@@ -24,7 +24,12 @@ import {
   Bold,
   Download,
 } from "lucide-react";
-import { downloadCsv, mapProductosToCsvRows, PRODUCTOS_CSV_HEADERS } from "@/lib/csv-export";
+import {
+  downloadCsv,
+  mapProductosToCsvRows,
+  PRODUCTOS_CON_IMAGENES_CSV_HEADERS,
+  PRODUCTOS_CSV_HEADERS,
+} from "@/lib/csv-export";
 import { supabase } from "@/lib/supabase";
 import { ensureAdminSession } from "@/lib/admin-auth";
 import type {
@@ -64,6 +69,8 @@ interface FormState {
   precio: string;
   precio_oferta: string;
   delivery_gratis: boolean;
+  stock_ilimitado: boolean;
+  stock: string;
   variantes: ProductoVariante[];
   descripcion: string;
   categoria_id: string;
@@ -79,6 +86,8 @@ const EMPTY_FORM: FormState = {
   precio: "",
   precio_oferta: "",
   delivery_gratis: false,
+  stock_ilimitado: true,
+  stock: "",
   variantes: [],
   descripcion: "",
   categoria_id: "",
@@ -91,12 +100,15 @@ const EMPTY_FORM: FormState = {
 // --- Helpers ---
 
 function buildFormFromProducto(p: ProductoRow): FormState {
+  const tieneStockLimitado = p.stock !== null && p.stock !== undefined;
   return {
     nombre: p.nombre,
     sku: p.sku ?? "",
     precio: String(p.precio),
     precio_oferta: p.precio_oferta != null ? String(p.precio_oferta) : "",
     delivery_gratis: Boolean(p.delivery_gratis),
+    stock_ilimitado: !tieneStockLimitado,
+    stock: tieneStockLimitado ? String(p.stock) : "",
     variantes: Array.isArray(p.variantes) ? p.variantes : [],
     descripcion: p.descripcion ?? "",
     categoria_id: p.categoria_id ?? "",
@@ -336,6 +348,17 @@ function ProductoForm({
         errs.precio_oferta = "El precio oferta debe ser menor al precio regular.";
       }
     }
+    if (!form.stock_ilimitado) {
+      const stockNum = Number(form.stock);
+      if (
+        form.stock.trim() === "" ||
+        !Number.isInteger(stockNum) ||
+        stockNum < 0 ||
+        stockNum > 99999
+      ) {
+        errs.stock = "Ingresa una cantidad entera válida (0 o mayor).";
+      }
+    }
     if (!form.categoria_id) errs.categoria_id = "Selecciona una categoria.";
     setErrors(errs);
     return Object.keys(errs).length === 0;
@@ -511,6 +534,55 @@ function ProductoForm({
               <span className="text-[#8A7A6E]">(envío S/ 0.00 en checkout)</span>
             </span>
           </label>
+
+          {/* Control de stock / inventario */}
+          <div className="p-3.5 bg-[#FAF8F5] border border-[#E8DDD0] rounded space-y-3">
+            <label className="flex items-center gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={form.stock_ilimitado}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setField("stock_ilimitado", checked);
+                  if (!checked && form.stock.trim() === "") {
+                    setField("stock", "10");
+                  }
+                }}
+                className="h-4 w-4 accent-[#2C2420] cursor-pointer"
+              />
+              <span className="font-body text-xs sm:text-sm text-[#2C2420]">
+                <strong>Stock ilimitado (bajo pedido)</strong>{" "}
+                <span className="text-[#8A7A6E]">
+                  — ideal para arreglos florales que siempre se arman al momento
+                </span>
+              </span>
+            </label>
+
+            {!form.stock_ilimitado && (
+              <div className="pl-7 space-y-1.5">
+                <label className="block font-body text-xs tracking-widest uppercase text-[#8A7A6E]">
+                  Cantidad disponible en stock *
+                </label>
+                <div className="flex flex-wrap items-center gap-3">
+                  <input
+                    type="number"
+                    min={0}
+                    max={99999}
+                    step={1}
+                    value={form.stock}
+                    onChange={(e) => setField("stock", e.target.value)}
+                    placeholder="Ej: 10"
+                    className="w-36 h-10 px-3 bg-white border border-[#E8DDD0] font-body text-sm text-[#2C2420] outline-none focus:border-[#C4956A] transition-colors"
+                  />
+                  <span className="font-body text-[11px] text-[#8A7A6E]">
+                    Se descuenta automáticamente con cada venta. En <strong>0</strong> se muestra
+                    como <strong>Agotado</strong> en tienda.
+                  </span>
+                </div>
+                {errors.stock && <p className="font-body text-xs text-red-600">{errors.stock}</p>}
+              </div>
+            )}
+          </div>
 
           {/* Variantes editables */}
           <div className="p-3.5 bg-[#FAF8F5] border border-[#E8DDD0] rounded space-y-3">
@@ -1563,6 +1635,7 @@ function ProductosPage() {
   const [saving, setSaving] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [showBulkImport, setShowBulkImport] = useState(false);
+  const [showExportMenu, setShowExportMenu] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterCategoria, setFilterCategoria] = useState("todos");
   const [filterEstado, setFilterEstado] = useState("todos");
@@ -1671,10 +1744,11 @@ function ProductosPage() {
         .replace(/[\u0300-\u036f]/g, "");
       const qClean = q.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
       const skuMatch = (producto.sku ?? "").toLowerCase().includes(q);
+      const slugMatch = (producto.slug ?? "").toLowerCase().includes(q);
       const varSkuMatch =
         Array.isArray(producto.variantes) &&
         producto.variantes.some((v) => (v.sku ?? "").toLowerCase().includes(q));
-      if (!nameClean.includes(qClean) && !skuMatch && !varSkuMatch) return false;
+      if (!nameClean.includes(qClean) && !skuMatch && !slugMatch && !varSkuMatch) return false;
     }
 
     // 2. Filtro de Categoría
@@ -1743,6 +1817,7 @@ function ProductosPage() {
               ? parseFloat(form.precio_oferta)
               : null,
           delivery_gratis: Boolean(form.delivery_gratis),
+          stock: form.stock_ilimitado ? null : Math.max(0, Math.floor(Number(form.stock) || 0)),
           variantes:
             form.variantes.filter((v) => v.nombre.trim() && Number(v.precio) > 0).length > 0
               ? form.variantes
@@ -1842,6 +1917,7 @@ function ProductosPage() {
               ? parseFloat(form.precio_oferta)
               : null,
           delivery_gratis: Boolean(form.delivery_gratis),
+          stock: form.stock_ilimitado ? null : Math.max(0, Math.floor(Number(form.stock) || 0)),
           variantes:
             form.variantes.filter((v) => v.nombre.trim() && Number(v.precio) > 0).length > 0
               ? form.variantes
@@ -2023,23 +2099,67 @@ function ProductosPage() {
             <ExternalLink className="h-3.5 w-3.5 text-[#C4956A]" strokeWidth={1.5} />
             Ver tienda
           </a>
-          <button
-            type="button"
-            onClick={() => {
-              const catMap: Record<string, string> = {};
-              for (const c of categorias) catMap[c.id] = c.nombre;
-              downloadCsv(
-                "productos",
-                PRODUCTOS_CSV_HEADERS,
-                mapProductosToCsvRows(productos, catMap),
-              );
-            }}
-            disabled={loading || productos.length === 0}
-            className="flex items-center gap-2 h-10 px-4 border border-[#E8DDD0] bg-white hover:border-[#C4956A] text-[#2C2420] font-body text-[11px] tracking-widest uppercase transition-colors disabled:opacity-40 cursor-pointer"
-          >
-            <Download className="h-3.5 w-3.5 text-[#C4956A]" strokeWidth={1.5} />
-            Exportar CSV ({productos.length})
-          </button>
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setShowExportMenu((prev) => !prev)}
+              disabled={loading || productos.length === 0}
+              className="flex items-center gap-2 h-10 px-4 border border-[#E8DDD0] bg-white hover:border-[#C4956A] text-[#2C2420] font-body text-[11px] tracking-widest uppercase transition-colors disabled:opacity-40 cursor-pointer"
+            >
+              <Download className="h-3.5 w-3.5 text-[#C4956A]" strokeWidth={1.5} />
+              Exportar CSV ({productos.length})
+              <ChevronDown className="h-3.5 w-3.5 text-[#8A7A6E]" strokeWidth={1.5} />
+            </button>
+            {showExportMenu && (
+              <>
+                <div className="fixed inset-0 z-20" onClick={() => setShowExportMenu(false)} />
+                <div className="absolute right-0 mt-1 w-64 bg-white border border-[#E8DDD0] shadow-lg z-30 py-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowExportMenu(false);
+                      const catMap: Record<string, string> = {};
+                      for (const c of categorias) catMap[c.id] = c.nombre;
+                      downloadCsv(
+                        "productos",
+                        PRODUCTOS_CSV_HEADERS,
+                        mapProductosToCsvRows(productos, catMap, { includeImages: false }),
+                      );
+                    }}
+                    className="w-full px-4 py-2.5 text-left hover:bg-[#FAF8F5] transition-colors cursor-pointer"
+                  >
+                    <p className="font-body text-xs font-medium text-[#2C2420]">
+                      Sin imágenes (CSV ligero)
+                    </p>
+                    <p className="font-body text-[11px] text-[#8A7A6E]">
+                      SKU, nombre, precios, stock y variantes
+                    </p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowExportMenu(false);
+                      const catMap: Record<string, string> = {};
+                      for (const c of categorias) catMap[c.id] = c.nombre;
+                      downloadCsv(
+                        "productos_con_imagenes",
+                        PRODUCTOS_CON_IMAGENES_CSV_HEADERS,
+                        mapProductosToCsvRows(productos, catMap, { includeImages: true }),
+                      );
+                    }}
+                    className="w-full px-4 py-2.5 text-left hover:bg-[#FAF8F5] border-t border-[#E8DDD0]/60 transition-colors cursor-pointer"
+                  >
+                    <p className="font-body text-xs font-medium text-[#2C2420]">
+                      Con imágenes (CSV con URLs)
+                    </p>
+                    <p className="font-body text-[11px] text-[#8A7A6E]">
+                      Incluye imagen principal y galería completa
+                    </p>
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
           <button
             onClick={() => setShowBulkImport(true)}
             className="flex items-center gap-2 h-10 px-5 border border-[#2C2420] hover:bg-[#2C2420]/5 text-[#2C2420] font-body text-[11px] tracking-widest uppercase transition-colors"
@@ -2059,13 +2179,14 @@ function ProductosPage() {
 
       {/* Buscador y Filtros */}
       {!loading && (
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6 bg-white border border-[#E8DDD0] p-4">
-          {/* Buscador */}
-          <div className="relative flex-1 max-w-lg">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#8A7A6E]" />
+        <div className="flex flex-col gap-3 mb-6 bg-white border border-[#E8DDD0] p-4">
+          {/* Buscador a ancho completo (evita que los filtros lo compriman) */}
+          <div className="relative w-full">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#8A7A6E] pointer-events-none" />
             <input
               type="text"
-              placeholder="Buscar producto por nombre o SKU..."
+              aria-label="Buscar producto por nombre, SKU o slug"
+              placeholder="Buscar producto por nombre, código SKU (ej. FM-1ROS-558) o slug..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full h-10 pl-10 pr-10 bg-[#FDFAF6] border border-[#E8DDD0] font-body text-sm text-[#2C2420] outline-none focus:border-[#C4956A] transition-colors"
@@ -2251,9 +2372,14 @@ function ProductosPage() {
 
       {/* Tabla (Escritorio) */}
       <div className="hidden md:block bg-white border border-[#E8DDD0] overflow-x-auto">
-        <table className="w-full min-w-[700px]">
+        <table className="w-full min-w-[820px]">
           <thead>
             <tr className="border-b border-[#E8DDD0] bg-[#FDFAF6]">
+              <th className="px-4 py-3 text-left w-32">
+                <span className="font-body text-xs tracking-widest uppercase text-[#8A7A6E]">
+                  SKU
+                </span>
+              </th>
               <th className="px-4 py-3 text-left w-16" />
               <th className="px-4 py-3 text-left">
                 <SortHeader
@@ -2272,6 +2398,11 @@ function ProductosPage() {
                   dir={sortDir}
                   onClick={handleSort}
                 />
+              </th>
+              <th className="px-4 py-3 text-left">
+                <span className="font-body text-xs tracking-widest uppercase text-[#8A7A6E]">
+                  Stock
+                </span>
               </th>
               <th className="px-4 py-3 text-left">
                 <span className="font-body text-xs tracking-widest uppercase text-[#8A7A6E]">
@@ -2300,7 +2431,7 @@ function ProductosPage() {
               <TableSkeleton />
             ) : sorted.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-12 text-center font-body text-sm text-[#8A7A6E]">
+                <td colSpan={9} className="px-4 py-12 text-center font-body text-sm text-[#8A7A6E]">
                   {productos.length === 0
                     ? "No hay productos aun. Crea el primero con el boton de arriba."
                     : "No se encontraron productos que coincidan con los filtros aplicados."}
@@ -2317,6 +2448,17 @@ function ProductosPage() {
                       : "hover:bg-[#FDFAF6]"
                   }`}
                 >
+                  {/* SKU (columna independiente) */}
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    {producto.sku ? (
+                      <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-[#FAF8F5] border border-[#E8DDD0] text-[#2C2420]">
+                        {producto.sku}
+                      </span>
+                    ) : (
+                      <span className="font-body text-xs text-[#C4956A]/50">—</span>
+                    )}
+                  </td>
+
                   {/* Imagen */}
                   <td className="px-4 py-3">
                     <div className="w-12 h-12 bg-[#F5EFE6] overflow-hidden flex-shrink-0">
@@ -2348,11 +2490,6 @@ function ProductosPage() {
                       <p className="font-body text-sm text-[#2C2420] font-medium leading-snug">
                         {producto.nombre}
                       </p>
-                      {producto.sku && (
-                        <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#FAF8F5] border border-[#E8DDD0] text-[#5C4D42]">
-                          {producto.sku}
-                        </span>
-                      )}
                       {producto.delivery_gratis && (
                         <span className="font-body text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
                           Envío gratis
@@ -2405,6 +2542,30 @@ function ProductosPage() {
                         }`}
                       >
                         {producto.activo ? "⚠ Revisar precio publicado" : "Precio borrador"}
+                      </span>
+                    )}
+                  </td>
+
+                  {/* Stock */}
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    {producto.stock === null || producto.stock === undefined ? (
+                      <span
+                        className="font-body text-xs text-[#8A7A6E]"
+                        title="Stock ilimitado (bajo pedido)"
+                      >
+                        ∞ Ilimitado
+                      </span>
+                    ) : producto.stock <= 0 ? (
+                      <span className="inline-flex items-center px-2 py-0.5 text-[10px] font-body font-semibold uppercase tracking-wider rounded bg-red-50 text-red-700 border border-red-200">
+                        Agotado (0)
+                      </span>
+                    ) : producto.stock <= 3 ? (
+                      <span className="inline-flex items-center px-2 py-0.5 text-[11px] font-body font-medium rounded bg-amber-50 text-amber-800 border border-amber-200">
+                        {producto.stock} disp.
+                      </span>
+                    ) : (
+                      <span className="font-body text-sm text-[#2C2420] font-medium">
+                        {producto.stock}
                       </span>
                     )}
                   </td>

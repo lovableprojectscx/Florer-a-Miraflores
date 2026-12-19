@@ -129,6 +129,8 @@ export interface ProductoRow {
   precio: number;
   precio_oferta?: number | null;
   delivery_gratis?: boolean;
+  /** NULL = stock ilimitado (bajo pedido); 0 = agotado; >= 1 = inventario limitado */
+  stock?: number | null;
   variantes?: ProductoVariante[] | null;
   descripcion: string | null;
   imagenes: string[];

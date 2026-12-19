@@ -29,6 +29,8 @@ export interface CartItem {
   varianteId?: string | null;
   varianteNombre?: string | null;
   deliveryGratis?: boolean;
+  /** NULL/undefined = ilimitado; >= 1 = tope máximo permitido en carrito */
+  stock?: number | null;
 }
 
 export function getCartItemKey(id: string, varianteId?: string | null): string {
@@ -59,23 +61,40 @@ export const useCartStore = create<CartStore>()(
       isOpen: false,
 
       agregarItem: (producto) => {
-        const qty = producto.cantidad ?? 1;
+        const maxStock =
+          producto.stock !== null && producto.stock !== undefined
+            ? Math.max(0, Math.floor(Number(producto.stock)))
+            : null;
+        if (maxStock !== null && maxStock <= 0) return;
+
+        const qty = Math.max(1, producto.cantidad ?? 1);
         const varKey = producto.varianteId ?? null;
         set((state) => {
           const existente = state.items.find(
             (i) => i.id === producto.id && (i.varianteId ?? null) === varKey,
           );
           if (existente) {
+            const limite = maxStock ?? existente.stock ?? null;
+            const nuevaCantidad =
+              limite !== null
+                ? Math.min(existente.cantidad + qty, limite)
+                : existente.cantidad + qty;
             return {
               items: state.items.map((i) =>
                 i.id === producto.id && (i.varianteId ?? null) === varKey
-                  ? { ...i, cantidad: i.cantidad + qty }
+                  ? { ...i, cantidad: nuevaCantidad, stock: limite }
                   : i,
               ),
             };
           }
+          const cantidadInicial = maxStock !== null ? Math.min(qty, maxStock) : qty;
           return {
-            items: [...state.items, { ...producto, cantidad: qty }],
+            items: [
+              ...state.items,
+              maxStock !== null
+                ? { ...producto, cantidad: cantidadInicial, stock: maxStock }
+                : { ...producto, cantidad: cantidadInicial },
+            ],
           };
         });
         trackMetaAddToCart({
@@ -109,7 +128,12 @@ export const useCartStore = create<CartStore>()(
                 varianteId === undefined
                   ? i.id === id
                   : getCartItemKey(i.id, i.varianteId) === targetKey;
-              return match ? { ...i, cantidad } : i;
+              if (!match) return i;
+              const clamped =
+                i.stock !== null && i.stock !== undefined && i.stock > 0
+                  ? Math.min(cantidad, i.stock)
+                  : cantidad;
+              return { ...i, cantidad: clamped };
             }),
           };
         });

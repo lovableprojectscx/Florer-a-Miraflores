@@ -122,6 +122,25 @@ export function calcularDeliveryEfectivo(params: {
 }
 
 /**
+ * Devuelve el stock numérico disponible si el producto maneja inventario limitado,
+ * o `null` si el producto tiene stock ilimitado (bajo pedido, por defecto para flores).
+ */
+export function getStockDisponible(producto?: Pick<ProductoRow, "stock"> | null): number | null {
+  if (producto?.stock === null || producto?.stock === undefined) return null;
+  const n = Number(producto.stock);
+  if (!Number.isFinite(n)) return null;
+  return Math.max(0, Math.floor(n));
+}
+
+/**
+ * Indica si un producto con inventario limitado llegó a 0 unidades (Agotado / Sold out).
+ */
+export function isProductoAgotado(producto?: Pick<ProductoRow, "stock"> | null): boolean {
+  const stock = getStockDisponible(producto);
+  return stock !== null && stock <= 0;
+}
+
+/**
  * Genera un código SKU sugerido en formato FM-XXX-NNN a partir del nombre del producto.
  */
 export function generarSkuSugerido(nombre: string): string {

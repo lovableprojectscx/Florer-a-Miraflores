@@ -311,7 +311,7 @@ export async function getProductosRelacionados(
       const { data, error } = await supabase
         .from("productos")
         .select(
-          "id, slug, nombre, precio, precio_oferta, sku, delivery_gratis, variantes, imagenes, tags, categoria_id, activo, orden, created_at",
+          "id, slug, nombre, precio, precio_oferta, sku, stock, delivery_gratis, variantes, imagenes, tags, categoria_id, activo, orden, created_at",
         )
         .eq("categoria_id", categoriaId)
         .eq("activo", true)
@@ -336,7 +336,7 @@ export async function getProductosPorCategoria(categoriaId: string): Promise<Pro
       const { data, error } = await supabase
         .from("productos")
         .select(
-          "id, slug, nombre, precio, precio_oferta, sku, delivery_gratis, variantes, imagenes, tags, categoria_id, activo, orden, created_at",
+          "id, slug, nombre, precio, precio_oferta, sku, stock, delivery_gratis, variantes, imagenes, tags, categoria_id, activo, orden, created_at",
         )
         .eq("categoria_id", categoriaId)
         .eq("activo", true)
@@ -360,7 +360,7 @@ export async function getProductosPorCategorias(categoriaIds: string[]): Promise
       const { data, error } = await supabase
         .from("productos")
         .select(
-          "id, slug, nombre, precio, precio_oferta, sku, delivery_gratis, variantes, imagenes, tags, categoria_id, activo, orden, created_at",
+          "id, slug, nombre, precio, precio_oferta, sku, stock, delivery_gratis, variantes, imagenes, tags, categoria_id, activo, orden, created_at",
         )
         .in("categoria_id", categoriaIds)
         .eq("activo", true)
@@ -385,7 +385,7 @@ export async function getProductosActivos(): Promise<ProductoRow[]> {
         supabase
           .from("productos")
           .select(
-            "id, slug, nombre, precio, precio_oferta, sku, delivery_gratis, variantes, imagenes, tags, categoria_id, activo, orden, created_at",
+            "id, slug, nombre, precio, precio_oferta, sku, stock, delivery_gratis, variantes, imagenes, tags, categoria_id, activo, orden, created_at",
           )
           .eq("activo", true)
           .order("orden", { ascending: true })
@@ -641,7 +641,7 @@ export async function getProductosPorTag(clave: string, limit = 5): Promise<Prod
       let query = supabase
         .from("productos")
         .select(
-          "id, slug, nombre, precio, precio_oferta, sku, delivery_gratis, variantes, imagenes, tags, categoria_id, activo, orden, created_at",
+          "id, slug, nombre, precio, precio_oferta, sku, stock, delivery_gratis, variantes, imagenes, tags, categoria_id, activo, orden, created_at",
         )
         .eq("activo", true);
 
@@ -680,7 +680,7 @@ export async function getTodosProductosPorTag(clave: string): Promise<ProductoRo
   let query = supabase
     .from("productos")
     .select(
-      "id, slug, nombre, precio, precio_oferta, sku, delivery_gratis, variantes, imagenes, tags, categoria_id, activo, orden, created_at",
+      "id, slug, nombre, precio, precio_oferta, sku, stock, delivery_gratis, variantes, imagenes, tags, categoria_id, activo, orden, created_at",
     )
     .eq("activo", true);
 
