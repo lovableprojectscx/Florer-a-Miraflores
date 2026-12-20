@@ -214,6 +214,7 @@ function CuponDatePicker({
         </PopoverTrigger>
         <PopoverContent
           align="start"
+          onClick={(e) => e.stopPropagation()}
           className="w-auto p-0 bg-white border border-[#E8DDD0] shadow-lg z-[70]"
         >
           <Calendar
