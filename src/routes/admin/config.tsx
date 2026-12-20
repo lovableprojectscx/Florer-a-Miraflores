@@ -14,6 +14,7 @@ import {
   formatHoraCorte,
   resolveHorariosConfig,
 } from "@/lib/checkout-schema";
+import { AdminDatePicker } from "@/components/AdminDatePicker";
 import { buildWhatsappContactoUrl, DEFAULT_WHATSAPP_CONTACTO_MENSAJE } from "@/lib/whatsapp-pedido";
 import type { AnuncioBarraItem, ConfigRow, HorariosConfig } from "@/types/database";
 
@@ -761,12 +762,15 @@ function ConfigPage() {
               <span className="block font-body text-xs tracking-widest uppercase text-[#8A7A6E] mb-2">
                 Fechas bloqueadas (feriados o días sin reparto)
               </span>
-              <div className="flex items-center gap-2">
-                <input
-                  type="date"
+              <div className="flex flex-wrap items-center gap-2">
+                <AdminDatePicker
+                  id="config_fecha_bloqueada"
+                  ariaLabel="Seleccionar fecha a bloquear"
                   value={nuevaFechaBloqueada}
-                  onChange={(e) => setNuevaFechaBloqueada(e.target.value)}
-                  className="h-10 px-3 border border-[#E8DDD0] bg-white font-body text-sm text-[#2C2420]"
+                  onChange={setNuevaFechaBloqueada}
+                  placeholder="Elegir fecha..."
+                  clearable={false}
+                  className="w-56"
                 />
                 <button
                   type="button"

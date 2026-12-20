@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Loader2, ToggleLeft, ToggleRight, Upload, X, Save, ImageOff } from "lucide-react";
+import { AdminDatePicker } from "@/components/AdminDatePicker";
 import { supabase } from "@/lib/supabase";
 import type { PopupRow } from "@/types/database";
 import { subirImagenConMiniaturas, eliminarImagenConMiniaturas } from "@/lib/image-optimizer";
@@ -297,32 +298,15 @@ function PopupPage() {
           </div>
 
           {/* Fecha de Expiración */}
-          <div>
-            <label
-              htmlFor="popup-expiracion"
-              className="block font-body text-xs tracking-widest uppercase text-[#8A7A6E] mb-2"
-            >
-              Fecha de Expiración (Opcional)
-            </label>
-            <div className="flex items-center gap-3">
-              <input
-                id="popup-expiracion"
-                type="date"
-                value={form.fecha_expiracion}
-                onChange={(e) => setField("fecha_expiracion", e.target.value)}
-                className="h-10 px-3 bg-[#FDFAF6] border border-[#E8DDD0] font-body text-sm text-[#2C2420] outline-none focus:border-[#C4956A] transition-colors"
-              />
-              {form.fecha_expiracion && (
-                <button
-                  type="button"
-                  onClick={() => setField("fecha_expiracion", "")}
-                  className="text-[#8A7A6E] hover:text-red-500 transition-colors"
-                  title="Limpiar fecha"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              )}
-            </div>
+          <div className="max-w-xs">
+            <AdminDatePicker
+              id="popup-expiracion"
+              label="Fecha de Expiración (Opcional)"
+              value={form.fecha_expiracion}
+              onChange={(iso) => setField("fecha_expiracion", iso)}
+              placeholder="Sin fecha de expiración"
+              buttonClassName="bg-[#FDFAF6]"
+            />
             <p className="mt-1 font-body text-[10px] text-[#8A7A6E]">
               Si defines una fecha, el popup se desactivará automáticamente en la tienda al llegar a
               ese día.

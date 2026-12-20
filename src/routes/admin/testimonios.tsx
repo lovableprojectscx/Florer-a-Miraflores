@@ -20,6 +20,7 @@ import {
   Download,
 } from "lucide-react";
 import { toast } from "sonner";
+import { AdminDatePicker } from "@/components/AdminDatePicker";
 import { supabase } from "@/lib/supabase";
 import { clearQueryCache } from "@/lib/queries";
 import { downloadCsv, mapTestimoniosToCsvRows, TESTIMONIOS_CSV_HEADERS } from "@/lib/csv-export";
@@ -276,17 +277,14 @@ function TestimonioModal({
               </select>
             </div>
 
-            <div>
-              <label className="block font-body text-xs tracking-wider uppercase text-[#8A7A6E] mb-1">
-                Fecha de la reseña
-              </label>
-              <input
-                type="date"
-                value={form.fecha}
-                onChange={(e) => setForm({ ...form, fecha: e.target.value })}
-                className="w-full h-10 px-3 border border-[#E8DDD0] rounded font-body text-sm text-[#2C2420] outline-none focus:border-[#C4848A] transition-colors"
-              />
-            </div>
+            <AdminDatePicker
+              id="testimonio_fecha"
+              label="Fecha de la reseña"
+              value={form.fecha}
+              onChange={(iso) => setForm({ ...form, fecha: iso })}
+              placeholder="Seleccionar fecha"
+              buttonClassName="rounded focus:border-[#C4848A]"
+            />
           </div>
 
           {/* Enlace original */}

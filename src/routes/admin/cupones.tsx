@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   AlertTriangle,
-  Calendar as CalendarIcon,
   Download,
   Loader2,
   Pencil,
@@ -13,9 +12,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { es } from "date-fns/locale";
-import { Calendar } from "@/components/ui/calendar";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { AdminDatePicker } from "@/components/AdminDatePicker";
 import { createCupon, deleteCupon, getAdminCupones, updateCupon } from "@/lib/queries";
 import { supabase } from "@/lib/supabase";
 import { CUPONES_CSV_HEADERS, downloadCsv, mapCuponesToCsvRows } from "@/lib/csv-export";
@@ -142,96 +139,6 @@ function formatCuponError(err: unknown, code: string): string {
   if (codeErr === "22P02") return "Verifica que todos los campos numéricos tengan formato válido.";
   if (codeErr === "42501") return "No tienes permisos para modificar cupones.";
   return err instanceof Error ? err.message : "Error al guardar el cupón.";
-}
-
-function isoToLocalDate(iso: string): Date | undefined {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return undefined;
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(y, m - 1, d, 12, 0, 0);
-}
-
-function localDateToIso(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
-
-function formatDateDisplay(iso: string): string {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "";
-  const [y, m, d] = iso.split("-");
-  return `${d} / ${m} / ${y}`;
-}
-
-function CuponDatePicker({
-  id,
-  label,
-  value,
-  minIso,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  value: string;
-  minIso?: string;
-  onChange: (iso: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const selectedDate = isoToLocalDate(value);
-  const minDate = minIso ? isoToLocalDate(minIso) : undefined;
-
-  return (
-    <div>
-      <div className="flex items-center justify-between mb-1">
-        <label
-          htmlFor={id}
-          className="block font-body text-xs uppercase tracking-widest text-[#8A7A6E]"
-        >
-          {label}
-        </label>
-        {value && (
-          <button
-            type="button"
-            onClick={() => onChange("")}
-            className="font-body text-[10px] uppercase tracking-wider text-[#9B4850] hover:underline cursor-pointer"
-          >
-            Limpiar
-          </button>
-        )}
-      </div>
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <button
-            id={id}
-            type="button"
-            className="w-full h-10 px-3 border border-[#E8DDD0] bg-white hover:border-[#C4956A] font-body text-sm text-left flex items-center justify-between transition-colors cursor-pointer"
-          >
-            <span className={value ? "text-[#2C2420]" : "text-[#8A7A6E]"}>
-              {value ? formatDateDisplay(value) : "Sin fecha (opcional)"}
-            </span>
-            <CalendarIcon className="h-4 w-4 text-[#8A7A6E] shrink-0" strokeWidth={1.5} />
-          </button>
-        </PopoverTrigger>
-        <PopoverContent
-          align="start"
-          onClick={(e) => e.stopPropagation()}
-          className="w-auto p-0 bg-white border border-[#E8DDD0] shadow-lg z-[70]"
-        >
-          <Calendar
-            mode="single"
-            locale={es}
-            selected={selectedDate}
-            defaultMonth={selectedDate ?? minDate ?? new Date()}
-            disabled={minDate ? { before: minDate } : undefined}
-            onSelect={(day) => {
-              onChange(day ? localDateToIso(day) : "");
-              setOpen(false);
-            }}
-          />
-        </PopoverContent>
-      </Popover>
-    </div>
-  );
 }
 
 function CuponesAdminPage() {
@@ -942,13 +849,13 @@ function CuponesAdminPage() {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <CuponDatePicker
+                <AdminDatePicker
                   id="cupon_form_fecha_inicio"
                   label="Válido desde (Lima)"
                   value={form.fecha_inicio}
                   onChange={(iso) => setForm((p) => ({ ...p, fecha_inicio: iso }))}
                 />
-                <CuponDatePicker
+                <AdminDatePicker
                   id="cupon_form_fecha_fin"
                   label="Válido hasta (inclusive)"
                   value={form.fecha_fin}
