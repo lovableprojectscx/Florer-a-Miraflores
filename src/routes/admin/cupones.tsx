@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   AlertTriangle,
+  Calendar as CalendarIcon,
   Download,
   Loader2,
   Pencil,
@@ -12,6 +13,9 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { es } from "date-fns/locale";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { createCupon, deleteCupon, getAdminCupones, updateCupon } from "@/lib/queries";
 import { supabase } from "@/lib/supabase";
 import { CUPONES_CSV_HEADERS, downloadCsv, mapCuponesToCsvRows } from "@/lib/csv-export";
@@ -140,6 +144,95 @@ function formatCuponError(err: unknown, code: string): string {
   return err instanceof Error ? err.message : "Error al guardar el cupón.";
 }
 
+function isoToLocalDate(iso: string): Date | undefined {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return undefined;
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d, 12, 0, 0);
+}
+
+function localDateToIso(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function formatDateDisplay(iso: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "";
+  const [y, m, d] = iso.split("-");
+  return `${d} / ${m} / ${y}`;
+}
+
+function CuponDatePicker({
+  id,
+  label,
+  value,
+  minIso,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  minIso?: string;
+  onChange: (iso: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const selectedDate = isoToLocalDate(value);
+  const minDate = minIso ? isoToLocalDate(minIso) : undefined;
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-1">
+        <label
+          htmlFor={id}
+          className="block font-body text-xs uppercase tracking-widest text-[#8A7A6E]"
+        >
+          {label}
+        </label>
+        {value && (
+          <button
+            type="button"
+            onClick={() => onChange("")}
+            className="font-body text-[10px] uppercase tracking-wider text-[#9B4850] hover:underline cursor-pointer"
+          >
+            Limpiar
+          </button>
+        )}
+      </div>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <button
+            id={id}
+            type="button"
+            className="w-full h-10 px-3 border border-[#E8DDD0] bg-white hover:border-[#C4956A] font-body text-sm text-left flex items-center justify-between transition-colors cursor-pointer"
+          >
+            <span className={value ? "text-[#2C2420]" : "text-[#8A7A6E]"}>
+              {value ? formatDateDisplay(value) : "Sin fecha (opcional)"}
+            </span>
+            <CalendarIcon className="h-4 w-4 text-[#8A7A6E] shrink-0" strokeWidth={1.5} />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent
+          align="start"
+          className="w-auto p-0 bg-white border border-[#E8DDD0] shadow-lg z-[70]"
+        >
+          <Calendar
+            mode="single"
+            locale={es}
+            selected={selectedDate}
+            defaultMonth={selectedDate ?? minDate ?? new Date()}
+            disabled={minDate ? { before: minDate } : undefined}
+            onSelect={(day) => {
+              onChange(day ? localDateToIso(day) : "");
+              setOpen(false);
+            }}
+          />
+        </PopoverContent>
+      </Popover>
+    </div>
+  );
+}
+
 function CuponesAdminPage() {
   const [cupones, setCupones] = useState<CuponRow[]>([]);
   const [categorias, setCategorias] = useState<CategoriaRow[]>([]);
@@ -155,8 +248,6 @@ function CuponesAdminPage() {
   const [confirmDelete, setConfirmDelete] = useState<CuponRow | null>(null);
   const [deleting, setDeleting] = useState(false);
   const noticeTimerRef = useRef<number | null>(null);
-  const fechaInicioRef = useRef<HTMLInputElement | null>(null);
-  const fechaFinRef = useRef<HTMLInputElement | null>(null);
 
   const hoyLima = useMemo(() => hoyLimaISO(), []);
 
@@ -293,19 +384,6 @@ function CuponesAdminPage() {
         setError("Los usos por cliente deben ser un número entero mayor o igual a 1.");
         return;
       }
-    }
-
-    if (fechaInicioRef.current?.validity.badInput) {
-      setError(
-        "La fecha «Válido desde» está incompleta o no existe en el calendario. Selecciónala desde el calendario o déjala vacía.",
-      );
-      return;
-    }
-    if (fechaFinRef.current?.validity.badInput) {
-      setError(
-        "La fecha «Válido hasta» está incompleta o no existe en el calendario. Selecciónala desde el calendario o déjala vacía.",
-      );
-      return;
     }
 
     if (form.fecha_inicio && form.fecha_fin && form.fecha_fin < form.fecha_inicio) {
@@ -863,61 +941,19 @@ function CuponesAdminPage() {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label
-                      htmlFor="cupon_form_fecha_inicio"
-                      className="block font-body text-xs uppercase tracking-widest text-[#8A7A6E]"
-                    >
-                      Válido desde (Lima)
-                    </label>
-                    {form.fecha_inicio && (
-                      <button
-                        type="button"
-                        onClick={() => setForm((p) => ({ ...p, fecha_inicio: "" }))}
-                        className="font-body text-[10px] uppercase tracking-wider text-[#9B4850] hover:underline cursor-pointer"
-                      >
-                        Limpiar
-                      </button>
-                    )}
-                  </div>
-                  <input
-                    ref={fechaInicioRef}
-                    id="cupon_form_fecha_inicio"
-                    type="date"
-                    value={form.fecha_inicio}
-                    onChange={(e) => setForm((p) => ({ ...p, fecha_inicio: e.target.value }))}
-                    className="w-full h-10 px-3 border border-[#E8DDD0] font-body text-sm text-[#2C2420]"
-                  />
-                </div>
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label
-                      htmlFor="cupon_form_fecha_fin"
-                      className="block font-body text-xs uppercase tracking-widest text-[#8A7A6E]"
-                    >
-                      Válido hasta (inclusive)
-                    </label>
-                    {form.fecha_fin && (
-                      <button
-                        type="button"
-                        onClick={() => setForm((p) => ({ ...p, fecha_fin: "" }))}
-                        className="font-body text-[10px] uppercase tracking-wider text-[#9B4850] hover:underline cursor-pointer"
-                      >
-                        Limpiar
-                      </button>
-                    )}
-                  </div>
-                  <input
-                    ref={fechaFinRef}
-                    id="cupon_form_fecha_fin"
-                    type="date"
-                    value={form.fecha_fin}
-                    min={form.fecha_inicio || undefined}
-                    onChange={(e) => setForm((p) => ({ ...p, fecha_fin: e.target.value }))}
-                    className="w-full h-10 px-3 border border-[#E8DDD0] font-body text-sm text-[#2C2420]"
-                  />
-                </div>
+                <CuponDatePicker
+                  id="cupon_form_fecha_inicio"
+                  label="Válido desde (Lima)"
+                  value={form.fecha_inicio}
+                  onChange={(iso) => setForm((p) => ({ ...p, fecha_inicio: iso }))}
+                />
+                <CuponDatePicker
+                  id="cupon_form_fecha_fin"
+                  label="Válido hasta (inclusive)"
+                  value={form.fecha_fin}
+                  minIso={form.fecha_inicio || undefined}
+                  onChange={(iso) => setForm((p) => ({ ...p, fecha_fin: iso }))}
+                />
               </div>
 
               {form.producto_ids && form.producto_ids.length > 0 && (
