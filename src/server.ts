@@ -3,6 +3,7 @@ import "./lib/error-capture";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { resolveLegacyRedirect } from "./lib/legacy-redirects";
+import { clearQueryCache } from "./lib/queries";
 import { generateSitemapXml } from "./lib/sitemap";
 
 type ServerEntry = {
@@ -153,13 +154,130 @@ export function resolveEdgeCacheControl(request: Request, status: number): strin
   if (status === 200 && isCacheablePublicRequest(request)) {
     const pathOnly = new URL(request.url).pathname.replace(/\/{2,}/g, "/").toLowerCase();
     if (pathOnly === "/sitemap.xml") {
-      return "public, s-maxage=3600, stale-while-revalidate=86400";
+      return "public, max-age=0, must-revalidate, s-maxage=3600, stale-while-revalidate=86400";
     }
     const maxAgeSec = pathOnly === "/catalogo" ? 180 : 300;
-    return `public, s-maxage=${maxAgeSec}, stale-while-revalidate=86400`;
+    return `public, max-age=0, must-revalidate, s-maxage=${maxAgeSec}, stale-while-revalidate=86400`;
   }
 
   return "private, no-cache, no-store, must-revalidate";
+}
+
+const DEFAULT_PURGE_PATHS = [
+  "/",
+  "/catalogo",
+  "/resenas",
+  "/recuerdos",
+  "/nosotros",
+  "/terminos",
+  "/privacidad",
+  "/cambios-y-devoluciones",
+  "/sitemap.xml",
+] as const;
+
+async function verifyAdminBearerToken(authHeader: string): Promise<boolean> {
+  const match = authHeader.match(/^Bearer\s+(.+)$/i);
+  if (!match) return false;
+  const token = match[1].trim();
+  if (!token) return false;
+
+  const supabaseUrl = (
+    (import.meta.env.VITE_SUPABASE_URL as string | undefined) ||
+    "https://sdrkiomeesoctsxeidmu.supabase.co"
+  ).replace(/\/+$/, "");
+  const anonKey = (
+    (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) ||
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNkcmtpb21lZXNvY3RzeGVpZG11Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM5NzA4MjcsImV4cCI6MjA4OTU0NjgyN30.X80aM0jR_k1zS81P4_4x3V5P1F8h1Y3K2yY8gN3t6hA"
+  ).trim();
+
+  try {
+    const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
+      headers: {
+        apikey: anonKey,
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    if (!userRes.ok) return false;
+    const user = (await userRes.json().catch(() => null)) as { email?: string } | null;
+    const email = user?.email?.trim().toLowerCase();
+    if (!email) return false;
+
+    const adminRes = await fetch(
+      `${supabaseUrl}/rest/v1/admins?select=id&email=eq.${encodeURIComponent(email)}&limit=1`,
+      {
+        headers: {
+          apikey: anonKey,
+          Authorization: `Bearer ${token}`,
+        },
+      },
+    );
+    if (!adminRes.ok) return false;
+    const rows = (await adminRes.json().catch(() => null)) as Array<{ id?: string }> | null;
+    return Array.isArray(rows) && rows.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+async function handleAdminPurgeCache(request: Request, url: URL): Promise<Response> {
+  if (request.method !== "POST") {
+    return applyResponseHeaders(
+      new Response(JSON.stringify({ error: "Método no permitido" }), {
+        status: 405,
+        headers: { "Content-Type": "application/json" },
+      }),
+      request,
+    );
+  }
+
+  const isAdmin = await verifyAdminBearerToken(request.headers.get("authorization") ?? "");
+  if (!isAdmin) {
+    return applyResponseHeaders(
+      new Response(JSON.stringify({ error: "No autorizado" }), {
+        status: 401,
+        headers: { "Content-Type": "application/json" },
+      }),
+      request,
+    );
+  }
+
+  // 1. Limpiar caché en memoria SSR del Worker
+  clearQueryCache();
+
+  // 2. Limpiar Edge Cache (caches.default) para rutas públicas principales y rutas indicadas
+  const body = (await request.json().catch(() => null)) as { paths?: unknown } | null;
+  const extraPaths = Array.isArray(body?.paths)
+    ? body.paths
+        .filter((p): p is string => typeof p === "string" && p.startsWith("/") && p.length <= 200)
+        .slice(0, 30)
+    : [];
+
+  const uniquePaths = Array.from(new Set<string>([...DEFAULT_PURGE_PATHS, ...extraPaths]));
+  const edgeCache = getDefaultEdgeCache();
+  let purged = 0;
+
+  if (edgeCache && typeof edgeCache.delete === "function") {
+    const results = await Promise.all(
+      uniquePaths.map((p) => {
+        const target = new URL(p, url.origin);
+        return edgeCache
+          .delete(new Request(buildNormalizedEdgeCacheUrl(target), { method: "GET" }))
+          .catch(() => false);
+      }),
+    );
+    purged = results.filter(Boolean).length;
+  }
+
+  return applyResponseHeaders(
+    new Response(JSON.stringify({ ok: true, purged, checked: uniquePaths.length }), {
+      status: 200,
+      headers: {
+        "Content-Type": "application/json",
+        "Cache-Control": "private, no-cache, no-store, must-revalidate",
+      },
+    }),
+    request,
+  );
 }
 
 export function applyResponseHeaders(response: Response, request: Request): Response {
@@ -222,6 +340,11 @@ export default {
         );
       }
 
+      // Purga autenticada de caché Edge + SSR invocada desde el Panel Admin al guardar cambios
+      if (url.pathname === "/api/admin/purge-cache") {
+        return handleAdminPurgeCache(request, url);
+      }
+
       const redirectTarget = resolveLegacyRedirect(url.pathname);
       if (redirectTarget) {
         const legacyUrl = new URL(redirectTarget, url.origin);
@@ -265,7 +388,8 @@ export default {
             status: 200,
             headers: {
               "Content-Type": "application/xml; charset=utf-8",
-              "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400",
+              "Cache-Control":
+                "public, max-age=0, must-revalidate, s-maxage=3600, stale-while-revalidate=86400",
             },
           }),
           request,

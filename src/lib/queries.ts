@@ -102,10 +102,36 @@ export async function fetchAllRows<T>(buildQuery: () => RangeableQuery<T>): Prom
   return allRows;
 }
 
+/**
+ * Solicita al Cloudflare Worker la purga inmediata de Edge Cache + caché SSR
+ * cuando un administrador guarda cambios desde `/admin/*`. No bloqueante.
+ */
+export function purgeEdgeCache(paths?: string[]): void {
+  if (typeof window === "undefined") return;
+  if (!window.location.pathname.startsWith("/admin")) return;
+
+  void supabase.auth
+    .getSession()
+    .then(({ data }) => {
+      const token = data?.session?.access_token;
+      if (!token) return;
+      return fetch("/api/admin/purge-cache", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ paths: paths ?? [] }),
+      });
+    })
+    .catch(() => {});
+}
+
 export function clearQueryCache(prefixOrKey?: string): void {
   if (!prefixOrKey) {
     memoryCache.clear();
     inFlightQueries.clear();
+    purgeEdgeCache();
     return;
   }
   for (const key of memoryCache.keys()) {
@@ -113,6 +139,7 @@ export function clearQueryCache(prefixOrKey?: string): void {
       memoryCache.delete(key);
     }
   }
+  purgeEdgeCache();
 }
 
 export function invalidateProductCache(productId?: string): void {
@@ -130,6 +157,7 @@ export function invalidateProductCache(productId?: string): void {
       memoryCache.delete(key);
     }
   }
+  purgeEdgeCache(productId ? [`/producto/${productId}`] : undefined);
 }
 
 export function invalidateCategoryCache(categorySlug?: string): void {
@@ -150,6 +178,7 @@ export function invalidateCategoryCache(categorySlug?: string): void {
       memoryCache.delete(key);
     }
   }
+  purgeEdgeCache(categorySlug ? [`/categoria/${categorySlug}`] : undefined);
 }
 
 async function withMemoryCache<T>(

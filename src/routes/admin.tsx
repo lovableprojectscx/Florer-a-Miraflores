@@ -28,10 +28,17 @@ import logoImg from "@/assets/logo-miraflores.webp";
 
 // Auth guard — corre ANTES que los loaders de rutas hijas (import dinámico para no arrastrar admin-auth al root bundle)
 export const Route = createFileRoute("/admin")({
-  beforeLoad: async () => {
+  beforeLoad: async ({ location }) => {
     const { ensureAdminSession } = await import("@/lib/admin-auth");
     const status = await ensureAdminSession();
-    if (!status.ok) throw redirect({ to: "/admin-login" });
+    if (!status.ok) {
+      const target = `${location.pathname}${location.searchStr || ""}`;
+      const isValidDeepLink = target.startsWith("/admin/") && target !== "/admin/dashboard";
+      throw redirect({
+        to: "/admin-login",
+        search: isValidDeepLink ? { redirect: target } : {},
+      });
+    }
   },
   component: AdminLayout,
 });

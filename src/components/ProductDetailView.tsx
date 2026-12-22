@@ -578,27 +578,38 @@ export function ProductDetailView({
       </main>
 
       <Footer config={config} />
-      <WhatsappFab config={config} className="bottom-20 lg:bottom-6" />
+      <WhatsappFab config={config} className="bottom-24 sm:bottom-24 lg:bottom-6" />
 
-      {/* Barra sticky de compra rápida en móvil */}
-      <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-xs border-t border-[#E8DDD0] px-4 py-3 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]">
+      {/* Barra sticky de compra rápida en móvil y tablet (< lg) */}
+      <div
+        data-testid="sticky-buy-bar"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-xs border-t border-[#E8DDD0] px-4 py-3 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]"
+      >
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="font-body text-[10px] uppercase tracking-wider text-[#5C4D42] truncate">
-              {product.nombre}
+              {nombreConVariante}
             </p>
-            <p className="font-body text-base font-semibold text-[#2C2420]">
-              S/ {(Number(product.precio) * cantidad).toFixed(2)}{" "}
-              <span className="text-[10px] font-normal text-[#5C4D42]">PEN</span>
-            </p>
+            <div className="flex items-baseline gap-2 flex-wrap">
+              <p className="font-body text-base font-semibold text-[#2C2420]">
+                S/ {(pricing.precioFinal * cantidad).toFixed(2)}{" "}
+                <span className="text-[10px] font-normal text-[#5C4D42]">PEN</span>
+              </p>
+              {pricing.tieneOferta && (
+                <span className="font-body text-xs text-[#8A7A6E] line-through">
+                  S/ {(pricing.precioOriginal * cantidad).toFixed(2)}
+                </span>
+              )}
+            </div>
           </div>
           <button
             type="button"
             onClick={handleComprarAhora}
-            className="shrink-0 h-11 px-5 bg-[#2C2420] hover:bg-[#1A1A1A] text-white text-[11px] tracking-widest uppercase font-body font-medium rounded-md flex items-center gap-1.5 cursor-pointer"
+            disabled={agotado}
+            className="shrink-0 h-11 px-5 bg-[#2C2420] hover:bg-[#1A1A1A] disabled:bg-[#E8DDD0] disabled:text-[#8A7A6E] disabled:cursor-not-allowed text-white text-[11px] tracking-widest uppercase font-body font-medium rounded-md flex items-center gap-1.5 cursor-pointer"
           >
             <Zap className="h-3.5 w-3.5" strokeWidth={1.75} />
-            Comprar ahora
+            {agotado ? "Agotado" : "Comprar ahora"}
           </button>
         </div>
       </div>

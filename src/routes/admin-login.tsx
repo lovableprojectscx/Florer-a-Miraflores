@@ -4,7 +4,21 @@ import { supabase } from "@/lib/supabase";
 import { ensureAdminSession } from "@/lib/admin-auth";
 import logoImg from "@/assets/logo-miraflores.webp";
 
+const SAFE_ADMIN_REDIRECT_RE = /^\/admin\/[a-zA-Z0-9/_-]+(\?[a-zA-Z0-9_=&%-]*)?$/;
+
+function resolveSafeAdminRedirect(raw?: string): string {
+  if (!raw || typeof raw !== "string") return "/admin/dashboard";
+  const trimmed = raw.trim();
+  if (!SAFE_ADMIN_REDIRECT_RE.test(trimmed) || trimmed.includes("..")) {
+    return "/admin/dashboard";
+  }
+  return trimmed;
+}
+
 export const Route = createFileRoute("/admin-login")({
+  validateSearch: (search: Record<string, unknown>): { redirect?: string } => ({
+    redirect: typeof search.redirect === "string" ? search.redirect : undefined,
+  }),
   head: () => ({
     meta: [{ title: "Admin Login | Florería Miraflores" }, { name: "robots", content: "noindex" }],
   }),
@@ -13,6 +27,8 @@ export const Route = createFileRoute("/admin-login")({
 
 function AdminLoginPage() {
   const navigate = useNavigate();
+  const { redirect: redirectParam } = Route.useSearch();
+  const targetAfterLogin = resolveSafeAdminRedirect(redirectParam);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -20,16 +36,16 @@ function AdminLoginPage() {
   const [loading, setLoading] = useState(false);
   const [checking, setChecking] = useState(true);
 
-  // Si ya hay sesión admin verificada → ir al dashboard
+  // Si ya hay sesión admin verificada → ir a la ruta solicitada (ej. /admin/config) o al dashboard
   useEffect(() => {
     ensureAdminSession().then((status) => {
       if (status.ok) {
-        navigate({ to: "/admin/dashboard" });
+        navigate({ to: targetAfterLogin });
       } else {
         setChecking(false);
       }
     });
-  }, [navigate]);
+  }, [navigate, targetAfterLogin]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -56,7 +72,7 @@ function AdminLoginPage() {
       return;
     }
 
-    navigate({ to: "/admin/dashboard" });
+    navigate({ to: targetAfterLogin });
   };
 
   if (checking) {

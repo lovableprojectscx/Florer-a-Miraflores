@@ -1,6 +1,7 @@
 import { Phone } from "lucide-react";
 import { trackGa4WhatsappLead } from "@/lib/ga4";
 import { trackMetaContact } from "@/lib/meta-pixel";
+import { cn } from "@/lib/utils";
 import { buildWhatsappContactoUrl } from "@/lib/whatsapp-pedido";
 import type { ConfigRow } from "@/types/database";
 
@@ -17,7 +18,11 @@ export function WhatsappFab({ config, phoneOverride, className }: Props) {
 
   return (
     <div
-      className={`fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 flex flex-col items-end gap-2.5 select-none ${className ?? ""}`}
+      data-testid="whatsapp-fab"
+      className={cn(
+        "fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 flex flex-col items-end gap-2.5 select-none",
+        className,
+      )}
     >
       {/* Call circular button — encima de WhatsApp */}
       <a

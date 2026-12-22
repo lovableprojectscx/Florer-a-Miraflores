@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Loader2, ToggleLeft, ToggleRight, Upload, X, Save, ImageOff } from "lucide-react";
 import { AdminDatePicker } from "@/components/AdminDatePicker";
+import { clearQueryCache } from "@/lib/queries";
 import { supabase } from "@/lib/supabase";
 import type { PopupRow } from "@/types/database";
 import { subirImagenConMiniaturas, eliminarImagenConMiniaturas } from "@/lib/image-optimizer";
@@ -158,6 +159,7 @@ function PopupPage() {
         setPopupId(data.id);
       }
 
+      clearQueryCache("popup");
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
     } catch (err) {

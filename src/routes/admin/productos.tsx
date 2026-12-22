@@ -23,6 +23,7 @@ import {
   List,
   Bold,
   Download,
+  Sparkles,
 } from "lucide-react";
 import {
   downloadCsv,
@@ -39,7 +40,7 @@ import type {
   CategoriaRow,
   TagRow,
 } from "@/types/database";
-import { generarSkuSugerido } from "@/lib/producto-pricing";
+import { generarSkuSugerido, generarSkusFaltantes } from "@/lib/producto-pricing";
 import { subirImagenConMiniaturas, eliminarImagenConMiniaturas } from "@/lib/image-optimizer";
 import { imagenUrl, onImageThumbError } from "@/lib/image-utils";
 import { findTagByClave, resolverClavesTag } from "@/lib/tag-utils";
@@ -1635,6 +1636,11 @@ function ProductosPage() {
   const [saving, setSaving] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [showBulkImport, setShowBulkImport] = useState(false);
+  const [showBulkSku, setShowBulkSku] = useState(false);
+  const [generatingSkus, setGeneratingSkus] = useState(false);
+  const [bulkSkuProgress, setBulkSkuProgress] = useState<{ done: number; total: number } | null>(
+    null,
+  );
   const [showExportMenu, setShowExportMenu] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterCategoria, setFilterCategoria] = useState("todos");
@@ -2073,6 +2079,82 @@ function ProductosPage() {
     }
   }
 
+  const productosSinSkuCount = productos.filter((p) => !p.sku?.trim()).length;
+  const productosConSkuCount = productos.length - productosSinSkuCount;
+
+  async function handleBulkGenerateSkus() {
+    const asignaciones = generarSkusFaltantes(productos);
+    if (asignaciones.length === 0) {
+      setShowBulkSku(false);
+      return;
+    }
+
+    setGeneratingSkus(true);
+    setErrorNotice(null);
+    setBulkSkuProgress({ done: 0, total: asignaciones.length });
+
+    const sessionCheck = await ensureAdminSession();
+    if (!sessionCheck.ok) {
+      setShowReauth(true);
+      setGeneratingSkus(false);
+      setBulkSkuProgress(null);
+      return;
+    }
+
+    let exitosos = 0;
+    let fallidos = 0;
+    const CHUNK_SIZE = 20;
+
+    try {
+      for (let i = 0; i < asignaciones.length; i += CHUNK_SIZE) {
+        const lote = asignaciones.slice(i, i + CHUNK_SIZE);
+        const results = await Promise.all(
+          lote.map(async (item) => {
+            const { error } = await supabase
+              .from("productos")
+              .update({ sku: item.sku })
+              .eq("id", item.id)
+              .is("sku", null);
+            return !error;
+          }),
+        );
+        for (const ok of results) {
+          if (ok) exitosos++;
+          else fallidos++;
+        }
+        setBulkSkuProgress({
+          done: Math.min(i + lote.length, asignaciones.length),
+          total: asignaciones.length,
+        });
+      }
+
+      invalidateProductCache();
+      setShowBulkSku(false);
+      await cargarDatos();
+
+      if (fallidos > 0) {
+        setErrorNotice(
+          `Se asignaron ${exitosos} códigos SKU, pero ${fallidos} productos no pudieron actualizarse. Puedes volver a intentarlo.`,
+        );
+      } else {
+        setSuccessNotice(
+          `Se generaron ${exitosos} códigos SKU únicos automáticamente (los ${productosConSkuCount} productos que ya tenían SKU permanecieron intactos).`,
+        );
+        setTimeout(() => setSuccessNotice(null), 6000);
+      }
+    } catch (err) {
+      console.error(err);
+      setErrorNotice(
+        err instanceof Error
+          ? err.message
+          : "Error al generar códigos SKU masivos. Verifica tu sesión de administrador.",
+      );
+    } finally {
+      setGeneratingSkus(false);
+      setBulkSkuProgress(null);
+    }
+  }
+
   const categoriasParaForm = categorias;
   const gruposCategoriasFiltro = armarOpcionesCategoriaSelect(categorias);
   const hasActiveFilters =
@@ -2099,6 +2181,17 @@ function ProductosPage() {
             <ExternalLink className="h-3.5 w-3.5 text-[#C4956A]" strokeWidth={1.5} />
             Ver tienda
           </a>
+          {!loading && productosSinSkuCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowBulkSku(true)}
+              className="flex items-center gap-2 h-10 px-4 border border-[#C4956A] bg-[#FAF8F5] hover:bg-[#F5EFE6] text-[#2C2420] font-body text-[11px] tracking-widest uppercase transition-colors cursor-pointer"
+              title="Generar SKU único solo para productos que todavía no tienen código"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-[#C4956A]" strokeWidth={1.5} />
+              Generar SKUs ({productosSinSkuCount})
+            </button>
+          )}
           <div className="relative">
             <button
               type="button"
@@ -2817,6 +2910,98 @@ function ProductosPage() {
           onSave={handleCreate}
           productoId="nuevo"
         />
+      )}
+      {showBulkSku && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/40"
+          onClick={() => {
+            if (!generatingSkus) setShowBulkSku(false);
+          }}
+        >
+          <div
+            className="bg-white w-full max-w-md border border-[#E8DDD0] shadow-xl p-6 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-[#E8DDD0] pb-3">
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-5 w-5 text-[#C4956A]" strokeWidth={1.5} />
+                <h2 className="font-display text-xl text-[#2C2420]">Generar códigos SKU masivos</h2>
+              </div>
+              {!generatingSkus && (
+                <button
+                  type="button"
+                  onClick={() => setShowBulkSku(false)}
+                  className="text-[#8A7A6E] hover:text-[#2C2420] cursor-pointer"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              )}
+            </div>
+
+            <div className="space-y-2 font-body text-sm text-[#5C4D42]">
+              <p>
+                Se generará automáticamente un código SKU único (formato{" "}
+                <span className="font-mono text-xs bg-[#FAF8F5] px-1.5 py-0.5 border border-[#E8DDD0] text-[#2C2420]">
+                  FM-XXXX-NNN
+                </span>
+                ) para <strong>{productosSinSkuCount}</strong>{" "}
+                {productosSinSkuCount === 1 ? "producto" : "productos"} que aún no tienen código.
+              </p>
+              <p className="text-xs text-[#8A7A6E]">
+                Los <strong>{productosConSkuCount}</strong> productos que ya tienen SKU asignado no
+                se modificarán.
+              </p>
+            </div>
+
+            {bulkSkuProgress && (
+              <div className="space-y-1.5">
+                <div className="flex justify-between font-body text-xs text-[#5C4D42]">
+                  <span>Asignando SKUs únicos...</span>
+                  <span>
+                    {bulkSkuProgress.done} / {bulkSkuProgress.total}
+                  </span>
+                </div>
+                <div className="w-full h-2 bg-[#F5EFE6] overflow-hidden rounded-full">
+                  <div
+                    className="h-full bg-[#C4956A] transition-all duration-200"
+                    style={{
+                      width: `${Math.round((bulkSkuProgress.done / Math.max(1, bulkSkuProgress.total)) * 100)}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="flex justify-end gap-3 pt-2 border-t border-[#E8DDD0]">
+              <button
+                type="button"
+                disabled={generatingSkus}
+                onClick={() => setShowBulkSku(false)}
+                className="h-10 px-4 border border-[#E8DDD0] font-body text-xs uppercase tracking-wider text-[#5C4D42] disabled:opacity-40 cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={generatingSkus}
+                onClick={handleBulkGenerateSkus}
+                className="h-10 px-5 bg-[#2C2420] hover:bg-[#2C2420]/85 disabled:opacity-50 text-white font-body text-xs uppercase tracking-widest flex items-center gap-2 cursor-pointer"
+              >
+                {generatingSkus ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Generando...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Generar ahora
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
       {showBulkImport && (
         <BulkImportModal

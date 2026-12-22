@@ -10,19 +10,32 @@ describe("Cloudflare Workers Edge Cache y Cabeceras de Seguridad (src/server.ts)
     vi.unstubAllGlobals();
   });
 
-  it("asigna s-maxage=300 para home/productos/categorías y s-maxage=180 para /catalogo", () => {
+  it("asigna max-age=0, must-revalidate + s-maxage=300 para home/productos/categorías y s-maxage=180 para /catalogo", () => {
     expect(resolveEdgeCacheControl(new Request("https://floreriamiraflores.com/"), 200)).toBe(
-      "public, s-maxage=300, stale-while-revalidate=86400",
+      "public, max-age=0, must-revalidate, s-maxage=300, stale-while-revalidate=86400",
     );
     expect(
       resolveEdgeCacheControl(
         new Request("https://floreriamiraflores.com/producto/miel-rosa"),
         200,
       ),
-    ).toBe("public, s-maxage=300, stale-while-revalidate=86400");
+    ).toBe("public, max-age=0, must-revalidate, s-maxage=300, stale-while-revalidate=86400");
     expect(
       resolveEdgeCacheControl(new Request("https://floreriamiraflores.com/catalogo"), 200),
-    ).toBe("public, s-maxage=180, stale-while-revalidate=86400");
+    ).toBe("public, max-age=0, must-revalidate, s-maxage=180, stale-while-revalidate=86400");
+  });
+
+  it("rechaza con 401 peticiones no autenticadas a POST /api/admin/purge-cache", async () => {
+    const res = await server.fetch(
+      new Request("https://floreriamiraflores.com/api/admin/purge-cache", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ paths: ["/"] }),
+      }),
+      {},
+      {},
+    );
+    expect(res.status).toBe(401);
   });
 
   it("nunca cachea /admin, /checkout, /confirmacion, cookies sb- o parámetros bypass", () => {

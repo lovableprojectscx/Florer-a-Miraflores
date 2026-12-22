@@ -154,3 +154,60 @@ export function generarSkuSugerido(nombre: string): string {
   const suffix = String(Math.floor(100 + Math.random() * 900));
   return `FM-${prefix}-${suffix}`;
 }
+
+export interface SkuAsignacion {
+  id: string;
+  nombre: string;
+  sku: string;
+}
+
+/**
+ * Genera SKUs únicos en lote ÚNICAMENTE para los productos que no tienen `sku` asignado,
+ * respetando todos los SKUs existentes (tanto de productos como de variantes) y evitando colisiones.
+ */
+export function generarSkusFaltantes(
+  productos: ReadonlyArray<Pick<ProductoRow, "id" | "nombre" | "sku" | "variantes">>,
+): SkuAsignacion[] {
+  const usados = new Set<string>();
+  for (const p of productos) {
+    const skuNorm = p.sku?.trim().toUpperCase();
+    if (skuNorm) usados.add(skuNorm);
+    if (Array.isArray(p.variantes)) {
+      for (const v of p.variantes) {
+        const varSku = v?.sku?.trim().toUpperCase();
+        if (varSku) usados.add(varSku);
+      }
+    }
+  }
+
+  const asignaciones: SkuAsignacion[] = [];
+  for (const p of productos) {
+    if (p.sku && p.sku.trim().length > 0) continue;
+
+    let candidate = "";
+    for (let attempt = 0; attempt < 30; attempt++) {
+      const generated = generarSkuSugerido(p.nombre);
+      if (!usados.has(generated)) {
+        candidate = generated;
+        break;
+      }
+    }
+    if (!candidate) {
+      const prefix = (p.nombre || "PRD")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-zA-Z0-9]/g, "")
+        .toUpperCase()
+        .slice(0, 4)
+        .padEnd(3, "X");
+      let seq = 1000;
+      while (usados.has(`FM-${prefix}-${seq}`)) seq++;
+      candidate = `FM-${prefix}-${seq}`;
+    }
+
+    usados.add(candidate);
+    asignaciones.push({ id: p.id, nombre: p.nombre, sku: candidate });
+  }
+
+  return asignaciones;
+}

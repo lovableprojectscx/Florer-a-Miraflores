@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { ExternalLink, Eye, FileText, Loader2, Pencil, Save } from "lucide-react";
-import { getAdminPaginasLegales, savePaginaLegal } from "@/lib/queries";
+import { clearQueryCache, getAdminPaginasLegales, savePaginaLegal } from "@/lib/queries";
 import { LegalDocumentView } from "@/components/LegalDocumentView";
 import type { PaginaLegalRow, PaginaLegalSlug } from "@/types/database";
 
@@ -108,6 +108,7 @@ function LegalesAdminPage() {
         contenido_markdown: contenido,
       });
       setPaginas((prev) => ({ ...prev, [activeSlug]: updated }));
+      clearQueryCache("paginas_legales");
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
     } catch (e) {
