@@ -38,6 +38,46 @@ describe("Cloudflare Workers Edge Cache y Cabeceras de Seguridad (src/server.ts)
     expect(res.status).toBe(401);
   });
 
+  it("purga Edge Cache en POST /api/admin/purge-cache verificando admins.user_id e ignorando rutas cross-origin (//evil.com)", async () => {
+    const deleteMock = vi.fn().mockResolvedValue(true);
+    vi.stubGlobal("caches", { default: { delete: deleteMock } });
+
+    const fetchMock = vi.fn(async (input: string | URL | Request) => {
+      const urlStr =
+        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (urlStr.includes("/auth/v1/user")) {
+        return new Response(JSON.stringify({ id: "admin-uuid-123" }), { status: 200 });
+      }
+      if (urlStr.includes("/rest/v1/admins?select=user_id&user_id=eq.admin-uuid-123")) {
+        return new Response(JSON.stringify([{ user_id: "admin-uuid-123" }]), { status: 200 });
+      }
+      return new Response("not found", { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const res = await server.fetch(
+      new Request("https://floreriamiraflores.com/api/admin/purge-cache", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer valid-admin-jwt",
+        },
+        body: JSON.stringify({
+          paths: ["/producto/ramo-arcoiris", "//evil.com/pwn", "/\\bad"],
+        }),
+      }),
+      {},
+      {},
+    );
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { ok: boolean; purged: number };
+    expect(body.ok).toBe(true);
+    const deletedUrls = deleteMock.mock.calls.map((c) => (c[0] as Request).url);
+    expect(deletedUrls).toContain("https://floreriamiraflores.com/producto/ramo-arcoiris");
+    expect(deletedUrls.some((u) => u.includes("evil.com"))).toBe(false);
+  });
+
   it("nunca cachea /admin, /checkout, /confirmacion, cookies sb- o parámetros bypass", () => {
     const privateHeader = "private, no-cache, no-store, must-revalidate";
     expect(

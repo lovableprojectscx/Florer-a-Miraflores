@@ -1950,7 +1950,7 @@ function ProductosPage() {
           "La base de datos no modificó ninguna fila. Verifica que tu sesión siga activa y pertenezca a administradores autorizados.",
         );
       }
-      invalidateProductCache(editedId);
+      invalidateProductCache(editedId, getProductoSlug(data[0] as ProductoRow));
       invalidateCategoryCache();
       setEditando(null);
       setLastEditedId(editedId);
@@ -2110,12 +2110,13 @@ function ProductosPage() {
         const lote = asignaciones.slice(i, i + CHUNK_SIZE);
         const results = await Promise.all(
           lote.map(async (item) => {
-            const { error } = await supabase
+            const { data: updated, error } = await supabase
               .from("productos")
               .update({ sku: item.sku })
               .eq("id", item.id)
-              .is("sku", null);
-            return !error;
+              .or("sku.is.null,sku.eq.")
+              .select("id");
+            return !error && Array.isArray(updated) && updated.length > 0;
           }),
         );
         for (const ok of results) {
@@ -2128,13 +2129,11 @@ function ProductosPage() {
         });
       }
 
-      invalidateProductCache();
       setShowBulkSku(false);
-      await cargarDatos();
 
       if (fallidos > 0) {
         setErrorNotice(
-          `Se asignaron ${exitosos} códigos SKU, pero ${fallidos} productos no pudieron actualizarse. Puedes volver a intentarlo.`,
+          `Se asignaron ${exitosos} códigos SKU, pero ${fallidos} productos no pudieron actualizarse (o ya tenían SKU).`,
         );
       } else {
         setSuccessNotice(
@@ -2150,6 +2149,10 @@ function ProductosPage() {
           : "Error al generar códigos SKU masivos. Verifica tu sesión de administrador.",
       );
     } finally {
+      if (exitosos > 0) {
+        invalidateProductCache();
+        await cargarDatos();
+      }
       setGeneratingSkus(false);
       setBulkSkuProgress(null);
     }

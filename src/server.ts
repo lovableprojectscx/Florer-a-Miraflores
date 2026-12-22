@@ -198,12 +198,12 @@ async function verifyAdminBearerToken(authHeader: string): Promise<boolean> {
       },
     });
     if (!userRes.ok) return false;
-    const user = (await userRes.json().catch(() => null)) as { email?: string } | null;
-    const email = user?.email?.trim().toLowerCase();
-    if (!email) return false;
+    const user = (await userRes.json().catch(() => null)) as { id?: string } | null;
+    const userId = user?.id?.trim();
+    if (!userId) return false;
 
     const adminRes = await fetch(
-      `${supabaseUrl}/rest/v1/admins?select=id&email=eq.${encodeURIComponent(email)}&limit=1`,
+      `${supabaseUrl}/rest/v1/admins?select=user_id&user_id=eq.${encodeURIComponent(userId)}&limit=1`,
       {
         headers: {
           apikey: anonKey,
@@ -212,7 +212,7 @@ async function verifyAdminBearerToken(authHeader: string): Promise<boolean> {
       },
     );
     if (!adminRes.ok) return false;
-    const rows = (await adminRes.json().catch(() => null)) as Array<{ id?: string }> | null;
+    const rows = (await adminRes.json().catch(() => null)) as Array<{ user_id?: string }> | null;
     return Array.isArray(rows) && rows.length > 0;
   } catch {
     return false;
@@ -248,7 +248,14 @@ async function handleAdminPurgeCache(request: Request, url: URL): Promise<Respon
   const body = (await request.json().catch(() => null)) as { paths?: unknown } | null;
   const extraPaths = Array.isArray(body?.paths)
     ? body.paths
-        .filter((p): p is string => typeof p === "string" && p.startsWith("/") && p.length <= 200)
+        .filter(
+          (p): p is string =>
+            typeof p === "string" &&
+            p.startsWith("/") &&
+            !p.startsWith("//") &&
+            !p.includes("\\") &&
+            p.length <= 200,
+        )
         .slice(0, 30)
     : [];
 
@@ -259,10 +266,15 @@ async function handleAdminPurgeCache(request: Request, url: URL): Promise<Respon
   if (edgeCache && typeof edgeCache.delete === "function") {
     const results = await Promise.all(
       uniquePaths.map((p) => {
-        const target = new URL(p, url.origin);
-        return edgeCache
-          .delete(new Request(buildNormalizedEdgeCacheUrl(target), { method: "GET" }))
-          .catch(() => false);
+        try {
+          const target = new URL(p, url.origin);
+          if (target.origin !== url.origin) return Promise.resolve(false);
+          return edgeCache
+            .delete(new Request(buildNormalizedEdgeCacheUrl(target), { method: "GET" }))
+            .catch(() => false);
+        } catch {
+          return Promise.resolve(false);
+        }
       }),
     );
     purged = results.filter(Boolean).length;

@@ -72,13 +72,23 @@ function AdminLayout() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   useEffect(() => {
+    const redirectToLoginPreservingPath = () => {
+      const target = `${window.location.pathname}${window.location.search}`;
+      const isValidDeepLink = target.startsWith("/admin/") && target !== "/admin/dashboard";
+      navigate({
+        to: "/admin-login",
+        search: isValidDeepLink ? { redirect: target } : {},
+        replace: true,
+      });
+    };
+
     // 1. Obtener email inicial verificado
     import("@/lib/admin-auth").then(({ ensureAdminSession }) =>
       ensureAdminSession().then((status) => {
         if (status.ok && status.email) {
           setEmail(status.email);
         } else {
-          navigate({ to: "/admin-login" });
+          redirectToLoginPreservingPath();
         }
       }),
     );
@@ -90,7 +100,7 @@ function AdminLayout() {
       (event: string, session: { user?: { email?: string } } | null) => {
         if (event === "SIGNED_OUT" || !session) {
           setEmail("");
-          navigate({ to: "/admin-login" });
+          redirectToLoginPreservingPath();
         } else if (session?.user?.email) {
           setEmail(session.user.email);
         }
@@ -103,7 +113,7 @@ function AdminLayout() {
         const { ensureAdminSession } = await import("@/lib/admin-auth");
         const status = await ensureAdminSession();
         if (!status.ok) {
-          navigate({ to: "/admin-login" });
+          redirectToLoginPreservingPath();
         } else if (status.email) {
           setEmail(status.email);
         }

@@ -9,7 +9,7 @@ const SAFE_ADMIN_REDIRECT_RE = /^\/admin\/[a-zA-Z0-9/_-]+(\?[a-zA-Z0-9_=&%-]*)?$
 function resolveSafeAdminRedirect(raw?: string): string {
   if (!raw || typeof raw !== "string") return "/admin/dashboard";
   const trimmed = raw.trim();
-  if (!SAFE_ADMIN_REDIRECT_RE.test(trimmed) || trimmed.includes("..")) {
+  if (!SAFE_ADMIN_REDIRECT_RE.test(trimmed) || trimmed.includes("..") || trimmed.includes("//")) {
     return "/admin/dashboard";
   }
   return trimmed;
@@ -40,7 +40,7 @@ function AdminLoginPage() {
   useEffect(() => {
     ensureAdminSession().then((status) => {
       if (status.ok) {
-        navigate({ to: targetAfterLogin });
+        navigate({ href: targetAfterLogin, replace: true });
       } else {
         setChecking(false);
       }
@@ -72,7 +72,7 @@ function AdminLoginPage() {
       return;
     }
 
-    navigate({ to: targetAfterLogin });
+    navigate({ href: targetAfterLogin, replace: true });
   };
 
   if (checking) {

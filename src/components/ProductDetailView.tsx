@@ -190,7 +190,7 @@ export function ProductDetailView({
   };
 
   return (
-    <div className="min-h-screen bg-[#FDFAF6]">
+    <div className="min-h-screen bg-[#FDFAF6] pb-20 lg:pb-0">
       <AnnouncementBar config={config} />
       <Header categorias={categorias} config={config} />
 

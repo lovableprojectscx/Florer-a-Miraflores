@@ -142,7 +142,7 @@ export function clearQueryCache(prefixOrKey?: string): void {
   purgeEdgeCache();
 }
 
-export function invalidateProductCache(productId?: string): void {
+export function invalidateProductCache(productId?: string, productSlug?: string): void {
   if (productId) {
     memoryCache.delete(`producto_id_${productId}`);
   }
@@ -157,7 +157,10 @@ export function invalidateProductCache(productId?: string): void {
       memoryCache.delete(key);
     }
   }
-  purgeEdgeCache(productId ? [`/producto/${productId}`] : undefined);
+  const paths: string[] = [];
+  if (productSlug) paths.push(`/producto/${productSlug}`);
+  if (productId && productId !== productSlug) paths.push(`/producto/${productId}`);
+  purgeEdgeCache(paths.length > 0 ? paths : undefined);
 }
 
 export function invalidateCategoryCache(categorySlug?: string): void {
