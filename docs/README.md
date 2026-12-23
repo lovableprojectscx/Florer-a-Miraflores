@@ -4,6 +4,7 @@
 
 ## Estructura
 
+- **`docs/INFORME-ENTREGA-FINAL-SOFIA.md`** — Informe ejecutivo de entrega final, arquitectura web (DNS, BD, CDN, Edge Functions), cuadro de cuentas y guía operativa para Sofía.
 - **`docs/ACTUALIZACIONES.md`** — Registro cronológico de actualizaciones y despliegues en producción.
 - **`docs/INFORME-AUDITORIA-Y-MEJORAS-2026-12-22.md`** — Informe técnico de auditoría UX, SKUs masivos, caché y deep-link admin.
 - **`docs/EXPORTACION-ADMIN-CSV.md`** y **`docs/UI-POLISH-FIXES.md`** — Documentación de exportación CSV y pulido visual.
