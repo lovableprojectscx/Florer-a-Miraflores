@@ -117,6 +117,11 @@ export const PEDIDOS_CSV_HEADERS = [
   "Descuento (S/)",
   "Delivery (S/)",
   "Total (S/)",
+  "Medio de pago",
+  "Estado pago",
+  "Autorización Izipay",
+  "Vía de llegada",
+  "Campaña UTM",
   "Notas / Dedicatoria",
 ] as const;
 
@@ -152,6 +157,11 @@ export function mapPedidosToCsvRows(
       formatMoney(p.descuento ?? 0),
       p.delivery != null && Number(p.delivery) === 0 ? "0.00 (GRATIS)" : formatMoney(p.delivery),
       formatMoney(p.total),
+      p.pago_metodo ?? (p.estado === "pagado" ? "Izipay (Tarjeta)" : ""),
+      p.pago_estado_detalle ?? (p.estado === "pagado" ? "PAID" : "PENDIENTE"),
+      p.pago_autorizacion ?? p.izi_transaction_id ?? "",
+      p.canal_origen ?? "Web directa",
+      [p.utm_source, p.utm_medium, p.utm_campaign].filter(Boolean).join(" / "),
       p.notas ?? "",
     ];
   });

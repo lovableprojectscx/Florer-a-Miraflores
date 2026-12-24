@@ -78,7 +78,26 @@ interface PedidoRow {
   delivery: number | null;
   total: number | null;
   estado: string | null;
+  izi_transaction_id?: string | null;
+  pago_metodo?: string | null;
+  pago_estado_detalle?: string | null;
+  pago_autorizacion?: string | null;
+  pago_autorizado_at?: string | null;
+  canal_origen?: string | null;
+  utm_source?: string | null;
+  utm_medium?: string | null;
+  utm_campaign?: string | null;
   correo_enviado_at: string | null;
+  correo_pago_enviado_at?: string | null;
+}
+
+function timingSafeEqualStr(a: string, b: string): boolean {
+  if (!a || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
 }
 
 function renderItemRows(items: ProductoSnapshot[]): string {
@@ -106,16 +125,32 @@ function renderItemText(items: ProductoSnapshot[]): string {
     .join("\n");
 }
 
-function buildAdminEmail(pedido: PedidoRow, distritoNombre: string) {
+function buildAdminEmail(
+  pedido: PedidoRow,
+  distritoNombre: string,
+  mode: "registro" | "pago_autorizado" = "registro",
+) {
   const items = Array.isArray(pedido.productos) ? pedido.productos : [];
   const horario = FRANJA_LABEL[pedido.hora_entrega ?? ""] ?? pedido.hora_entrega ?? "";
   const phoneDigits = (pedido.telefono ?? "").replace(/\D/g, "");
   const waHref = phoneDigits ? `https://wa.me/51${phoneDigits.replace(/^51/, "")}` : "";
-  const estadoLabel = pedido.estado === "pagado" ? "Pagado online (Izipay)" : "Pendiente de confirmación";
+  const isPaid = mode === "pago_autorizado" || pedido.estado === "pagado";
+  const estadoLabel = isPaid
+    ? `AUTORIZADO / PAGADO (${pedido.pago_estado_detalle?.trim() || "PAID"})`
+    : "Pendiente de confirmación";
+  const metodoPagoLabel = pedido.pago_metodo?.trim() || (isPaid ? "Izipay (Tarjeta)" : "Pendiente");
+  const autorizacionLabel = pedido.pago_autorizacion?.trim() || pedido.izi_transaction_id?.trim() || "";
+  const canalLabel = pedido.canal_origen?.trim() || "Web directa";
+  const utmDetalle = [pedido.utm_source, pedido.utm_medium, pedido.utm_campaign]
+    .filter((v): v is string => Boolean(v && v.trim()))
+    .join(" / ");
 
   const text = [
-    `NUEVO PEDIDO — ${pedido.numero}`,
-    `Estado: ${estadoLabel}`,
+    isPaid ? `PAGO AUTORIZADO — ${pedido.numero}` : `NUEVO PEDIDO — ${pedido.numero}`,
+    `Estado de pago: ${estadoLabel}`,
+    `Medio de pago: ${metodoPagoLabel}`,
+    autorizacionLabel ? `Autorización / Operación Izipay: ${autorizacionLabel}` : null,
+    `Vía de llegada: ${canalLabel}${utmDetalle ? ` (${utmDetalle})` : ""}`,
     "",
     `Cliente: ${pedido.nombre_cliente ?? ""}`,
     `Teléfono: +51 ${pedido.telefono ?? ""}`,
@@ -149,21 +184,37 @@ function buildAdminEmail(pedido: PedidoRow, distritoNombre: string) {
     .filter((line): line is string => line !== null)
     .join("\n");
 
+  const headerBg = isPaid ? "#14532D" : "#2C2420";
+  const headerEyebrow = isPaid
+    ? "Florería Miraflores · Pago Autorizado"
+    : "Florería Miraflores · Nuevo Pedido";
+  const statusBoxBg = isPaid ? "#ECFDF5" : "#FEF3C7";
+  const statusBoxBorder = isPaid ? "#A7F3D0" : "#FDE68A";
+  const statusBoxColor = isPaid ? "#065F46" : "#92400E";
+
   const html = `<!DOCTYPE html>
 <html lang="es">
 <body style="margin:0;padding:24px;background-color:#FDFAF6;font-family:Arial,Helvetica,sans-serif;color:#2C2420;">
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;margin:0 auto;background:#FFFFFF;border:1px solid #E8DDD0;border-radius:8px;overflow:hidden;">
     <tr>
-      <td style="background:#2C2420;padding:20px 24px;color:#FFFFFF;">
-        <p style="margin:0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#C4848A;">Florería Miraflores · Nuevo Pedido</p>
+      <td style="background:${headerBg};padding:20px 24px;color:#FFFFFF;">
+        <p style="margin:0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#E8DDD0;">${headerEyebrow}</p>
         <h1 style="margin:6px 0 0;font-size:22px;font-weight:600;">Pedido ${escapeHtml(pedido.numero)}</h1>
       </td>
     </tr>
     <tr>
       <td style="padding:24px;">
-        <p style="margin:0 0 16px;font-size:14px;color:#5C4D42;">
-          <strong>Estado:</strong> ${escapeHtml(estadoLabel)}
-        </p>
+        <div style="margin:0 0 18px;padding:12px 14px;background:${statusBoxBg};border:1px solid ${statusBoxBorder};border-radius:6px;font-size:13px;line-height:1.6;color:${statusBoxColor};">
+          <strong>Estado de pago:</strong> ${escapeHtml(estadoLabel)}<br/>
+          <strong>Medio de pago:</strong> ${escapeHtml(metodoPagoLabel)}${
+            autorizacionLabel
+              ? `<br/><strong>Autorización / Operación:</strong> <span style="font-family:monospace;">${escapeHtml(autorizacionLabel)}</span>`
+              : ""
+          }<br/>
+          <strong>Vía de llegada:</strong> ${escapeHtml(canalLabel)}${
+            utmDetalle ? ` <span style="font-size:11px;opacity:0.85;">(${escapeHtml(utmDetalle)})</span>` : ""
+          }
+        </div>
         <h2 style="margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:1px;color:#8A7A6E;">Datos del cliente</h2>
         <p style="margin:0 0 16px;font-size:14px;line-height:1.6;">
           <strong>Nombre:</strong> ${escapeHtml(pedido.nombre_cliente)}<br/>
@@ -220,7 +271,9 @@ function buildAdminEmail(pedido: PedidoRow, distritoNombre: string) {
 </html>`;
 
   return {
-    subject: `Nuevo pedido ${pedido.numero} — ${formatPen(Number(pedido.total ?? 0))}`,
+    subject: isPaid
+      ? `✅ Pago autorizado ${pedido.numero} — ${formatPen(Number(pedido.total ?? 0))} (${metodoPagoLabel})`
+      : `Nuevo pedido ${pedido.numero} — ${formatPen(Number(pedido.total ?? 0))}`,
     text,
     html,
   };
@@ -361,10 +414,21 @@ Deno.serve(async (req: Request) => {
     const body = (await req.json().catch(() => null)) as {
       numeroPedido?: string;
       email?: string;
+      mode?: "registro" | "pago_autorizado";
     } | null;
 
     const numeroPedido = body?.numeroPedido?.trim() ?? "";
     const email = body?.email?.trim().toLowerCase() ?? "";
+    const mode: "registro" | "pago_autorizado" =
+      body?.mode === "pago_autorizado" ? "pago_autorizado" : "registro";
+
+    if (mode === "pago_autorizado") {
+      const authHeader = req.headers.get("authorization") ?? "";
+      const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+      if (!timingSafeEqualStr(token, serviceRoleKey)) {
+        return jsonResponse({ error: "No autorizado." }, 401, cors);
+      }
+    }
 
     if (!/^FM-\d{6}$/.test(numeroPedido)) {
       return jsonResponse({ error: "Número de pedido inválido." }, 400, cors);
@@ -380,7 +444,7 @@ Deno.serve(async (req: Request) => {
     const { data: pedido, error: dbError } = await supabase
       .from("pedidos")
       .select(
-        "id, numero, nombre_cliente, nombre_destinatario, es_anonimo, telefono, email, distrito_id, direccion, referencia, fecha_entrega, hora_entrega, notas, productos, subtotal, cupon_codigo, descuento, delivery, total, estado, correo_enviado_at",
+        "id, numero, nombre_cliente, nombre_destinatario, es_anonimo, telefono, email, distrito_id, direccion, referencia, fecha_entrega, hora_entrega, notas, productos, subtotal, cupon_codigo, descuento, delivery, total, estado, izi_transaction_id, pago_metodo, pago_estado_detalle, pago_autorizacion, pago_autorizado_at, canal_origen, utm_source, utm_medium, utm_campaign, correo_enviado_at, correo_pago_enviado_at",
       )
       .eq("numero", numeroPedido)
       .maybeSingle<PedidoRow>();
@@ -395,16 +459,23 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: "Pedido no encontrado." }, 404, cors);
     }
 
-    if (pedido.correo_enviado_at) {
+    if (mode === "pago_autorizado" && pedido.estado !== "pagado") {
+      return jsonResponse({ ok: true, skipped: true, reason: "not_paid" }, 200, cors);
+    }
+
+    const claimCol = mode === "pago_autorizado" ? "correo_pago_enviado_at" : "correo_enviado_at";
+    const alreadySent =
+      mode === "pago_autorizado" ? pedido.correo_pago_enviado_at : pedido.correo_enviado_at;
+    if (alreadySent) {
       return jsonResponse({ ok: true, skipped: true }, 200, cors);
     }
 
     // Marca atómica antes de enviar para evitar envíos duplicados concurrentes
     const { data: claimed, error: claimError } = await supabase
       .from("pedidos")
-      .update({ correo_enviado_at: new Date().toISOString() })
+      .update({ [claimCol]: new Date().toISOString() })
       .eq("id", pedido.id)
-      .is("correo_enviado_at", null)
+      .is(claimCol, null)
       .select("id")
       .maybeSingle();
 
@@ -442,8 +513,12 @@ Deno.serve(async (req: Request) => {
       whatsappPedidosDigits = formatWhatsappDigits(cfg.whatsapp_pedidos || cfg.whatsapp);
     }
 
-    const adminEmail = buildAdminEmail(pedido, distritoNombre);
+    const adminEmail = buildAdminEmail(pedido, distritoNombre, mode);
     const clientEmail = buildClientEmail(pedido, distritoNombre, whatsappPedidosDigits);
+    const clientSubject =
+      mode === "pago_autorizado"
+        ? `✅ Pago confirmado ${pedido.numero} — Florería Miraflores`
+        : clientEmail.subject;
 
     try {
       await transporter.sendMail({
@@ -459,13 +534,13 @@ Deno.serve(async (req: Request) => {
         from: smtpFrom,
         to: pedidoEmail,
         replyTo: adminTo,
-        subject: clientEmail.subject,
+        subject: clientSubject,
         text: clientEmail.text,
         html: clientEmail.html,
       });
     } catch (mailError) {
-      // Revertir correo_enviado_at si falló el SMTP para permitir reintento posterior
-      await supabase.from("pedidos").update({ correo_enviado_at: null }).eq("id", pedido.id);
+      // Revertir marca atómica si falló el SMTP para permitir reintento posterior
+      await supabase.from("pedidos").update({ [claimCol]: null }).eq("id", pedido.id);
       console.error(
         "[send-order-email] Error enviando SMTP:",
         mailError instanceof Error ? mailError.message : String(mailError),

@@ -14,6 +14,7 @@
   - `SEGURIDAD.md` — Políticas RLS, anti-tampering de precios, CSP y hardening.
   - `INTEGRACION-IZIPAY.md` — Pasarela Krypton V4, 3 Edge Functions HMAC-SHA256 y failover WhatsApp.
   - `META-PIXEL.md` — Meta Pixel (`1571387174798452`) + Meta Conversions API (CAPI) deduplicado.
+  - `SDD-CONFIRMACION-PAGO-Y-ORIGEN.md` — Confirmación automática de pago autorizado (Izipay), detalle de medio de pago y vía de llegada del cliente.
   - `ADMIN-DATE-PICKER.md` — Calendario visual cross-browser en Panel Admin (fix Safari macOS).
   - `REQUISITOS-FUNCIONALES.md` — Alcance funcional de la tienda y panel admin.
   - `TESTING.md` — Pruebas unitarias (Vitest), RLS y E2E (Playwright).

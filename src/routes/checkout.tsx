@@ -12,6 +12,7 @@ import { useCartStore, getCartItemKey } from "@/store/cart";
 import { getDistritos, getCategorias, getConfig, crearPedido, validarCupon } from "@/lib/queries";
 import { imagenUrl } from "@/lib/image-utils";
 import { trackGa4BeginCheckout, trackGa4WhatsappLead } from "@/lib/ga4";
+import { captureOrderAttribution } from "@/lib/attribution";
 import {
   getMetaAttributionContext,
   trackMetaContact,
@@ -303,6 +304,7 @@ function CheckoutPage() {
       // Reutiliza el pedido ya creado si el usuario cerró y reabrió el modal sin cambiar datos
       let numero = numeroPedido;
       if (!numero || lastOrderKey !== orderFingerprint) {
+        const orderAttribution = captureOrderAttribution();
         const metaAttribution = getMetaAttributionContext();
         numero = await crearPedido({
           nombre_cliente: data.nombre,
@@ -320,6 +322,10 @@ function CheckoutPage() {
           fbp: metaAttribution.fbp,
           fbc: metaAttribution.fbc,
           client_user_agent: metaAttribution.client_user_agent,
+          canal_origen: orderAttribution.canal_origen,
+          utm_source: orderAttribution.utm_source,
+          utm_medium: orderAttribution.utm_medium,
+          utm_campaign: orderAttribution.utm_campaign,
           productos: items.map((item) => ({
             id: item.id,
             nombre: item.nombre,

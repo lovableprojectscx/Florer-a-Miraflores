@@ -340,6 +340,63 @@ function DetalleModal({ pedido, onClose, onUpdate }: DetalleModalProps) {
             </div>
           </section>
 
+          {/* Pago y Vía de llegada */}
+          <section className="bg-[#FDFAF6] border border-[#E8DDD0] p-4 space-y-2">
+            <p className="font-body text-xs tracking-widest uppercase text-[#8A7A6E]">
+              Pago y vía de llegada
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-body">
+              <div>
+                <p className="text-[10px] uppercase tracking-wider text-[#8A7A6E]">
+                  Estado de pago
+                </p>
+                <p className="text-sm font-medium text-[#2C2420] mt-0.5">
+                  {pedido.estado === "pagado" || pedido.pago_autorizado_at ? (
+                    <span className="text-emerald-700">
+                      Autorizado ({pedido.pago_estado_detalle || "PAID"})
+                    </span>
+                  ) : (
+                    <span className="text-amber-700">Pendiente de confirmación</span>
+                  )}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10px] uppercase tracking-wider text-[#8A7A6E]">Medio de pago</p>
+                <p className="text-sm text-[#2C2420] mt-0.5">
+                  {pedido.pago_metodo ||
+                    (pedido.estado === "pagado" ? "Izipay (Tarjeta)" : "Por confirmar")}
+                </p>
+              </div>
+              {(pedido.pago_autorizacion || pedido.izi_transaction_id) && (
+                <div className="sm:col-span-2">
+                  <p className="text-[10px] uppercase tracking-wider text-[#8A7A6E]">
+                    Autorización / Operación Izipay
+                  </p>
+                  <p className="font-mono text-xs text-[#2C2420] mt-0.5 break-all">
+                    {pedido.pago_autorizacion || pedido.izi_transaction_id}
+                  </p>
+                </div>
+              )}
+              <div className="sm:col-span-2">
+                <p className="text-[10px] uppercase tracking-wider text-[#8A7A6E]">
+                  Vía de llegada del cliente
+                </p>
+                <p className="text-sm text-[#2C2420] mt-0.5">
+                  {pedido.canal_origen || "Web directa"}
+                  {(pedido.utm_source || pedido.utm_campaign) && (
+                    <span className="ml-2 font-mono text-[11px] text-[#8A7A6E]">
+                      (
+                      {[pedido.utm_source, pedido.utm_medium, pedido.utm_campaign]
+                        .filter(Boolean)
+                        .join(" / ")}
+                      )
+                    </span>
+                  )}
+                </p>
+              </div>
+            </div>
+          </section>
+
           {/* Cambiar estado */}
           <section className="bg-[#FDFAF6] border border-[#E8DDD0] p-4">
             <p className="font-body text-xs tracking-widest uppercase text-[#8A7A6E] mb-3">

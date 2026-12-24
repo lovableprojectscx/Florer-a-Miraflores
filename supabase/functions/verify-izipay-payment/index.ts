@@ -104,7 +104,22 @@ Deno.serve(async (req: Request) => {
         orderTotalAmount?: number;
         orderCurrency?: string;
       };
-      transactions?: Array<{ uuid?: string; status?: string }>;
+      transactions?: Array<{
+        uuid?: string;
+        status?: string;
+        detailedStatus?: string;
+        paymentMethodType?: string;
+        transactionDetails?: {
+          cardDetails?: {
+            effectiveBrand?: string;
+            legacyTransId?: string;
+            pan?: string;
+            authorizationResponse?: {
+              authorizationNumber?: string;
+            };
+          };
+        };
+      }>;
     };
     try {
       answer = JSON.parse(rawClientAnswer);
@@ -116,8 +131,28 @@ Deno.serve(async (req: Request) => {
     const orderStatus = answer.orderStatus ?? "";
     const amountCents = answer.orderDetails?.orderTotalAmount;
     const currency = answer.orderDetails?.orderCurrency;
-    const paidTx = answer.transactions?.find((t) => t.status === "PAID");
-    const transactionUuid = paidTx?.uuid ?? answer.transactions?.at(-1)?.uuid ?? null;
+    const paidTx = answer.transactions?.find((t) => t.status === "PAID") ?? answer.transactions?.at(-1);
+    const transactionUuid = paidTx?.uuid ?? null;
+
+    // Extraer detalle legible del medio de pago y autorización bancaria desde Izipay
+    const cardDetails = paidTx?.transactionDetails?.cardDetails;
+    const rawBrand = cardDetails?.effectiveBrand?.trim();
+    const brandLabel = rawBrand
+      ? rawBrand.charAt(0).toUpperCase() + rawBrand.slice(1).toLowerCase()
+      : null;
+    const rawPan = cardDetails?.pan?.trim() ?? "";
+    const last4Match = rawPan.match(/(\d{4})$/);
+    const last4 = last4Match ? `•••• ${last4Match[1]}` : null;
+    const pagoMetodo = brandLabel
+      ? `Izipay · ${brandLabel}${last4 ? ` ${last4}` : ""}`
+      : paidTx?.paymentMethodType
+        ? `Izipay · ${paidTx.paymentMethodType}`
+        : "Izipay · Tarjeta";
+    const pagoEstadoDetalle = (paidTx?.detailedStatus ?? orderStatus ?? "PAID").trim();
+    const pagoAutorizacion =
+      cardDetails?.authorizationResponse?.authorizationNumber?.trim() ||
+      cardDetails?.legacyTransId?.trim() ||
+      transactionUuid;
 
     if (!/^FM-\d{6}$/.test(orderId)) {
       return jsonResponse({ error: "Número de pedido inválido en la respuesta." }, 400, cors);
@@ -146,7 +181,9 @@ Deno.serve(async (req: Request) => {
 
     const { data: pedido, error: fetchErr } = await supabase
       .from("pedidos")
-      .select("id, numero, total, estado, izi_transaction_id, meta_capi_sent_at")
+      .select(
+        "id, numero, email, total, estado, izi_transaction_id, meta_capi_sent_at, correo_pago_enviado_at",
+      )
       .eq("numero", orderId)
       .maybeSingle();
 
@@ -193,6 +230,31 @@ Deno.serve(async (req: Request) => {
       }
     };
 
+    const dispatchPaymentEmail = (numero: string, pedidoEmail?: string | null) => {
+      if (!pedidoEmail?.trim()) return;
+      const task = fetch(`${supabaseUrl.replace(/\/+$/, "")}/functions/v1/send-order-email`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: serviceRoleKey,
+          Authorization: `Bearer ${serviceRoleKey}`,
+        },
+        body: JSON.stringify({
+          numeroPedido: numero,
+          email: pedidoEmail.trim(),
+          mode: "pago_autorizado",
+        }),
+        signal: AbortSignal.timeout(5000),
+      }).catch((err) => {
+        console.warn("[verify-izipay-payment] Error invocando send-order-email (pago):", err);
+      });
+      const runtime = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } })
+        .EdgeRuntime;
+      if (runtime?.waitUntil) {
+        runtime.waitUntil(task);
+      }
+    };
+
     // Actualización idempotente (evita condiciones de carrera con el IPN)
     if (pedido.estado === "pagado") {
       const { error: stockErr } = await supabase.rpc("descontar_stock_pedido", {
@@ -206,6 +268,9 @@ Deno.serve(async (req: Request) => {
       }
       if (!pedido.meta_capi_sent_at) {
         dispatchMetaCapi(pedido.id);
+      }
+      if (!pedido.correo_pago_enviado_at) {
+        dispatchPaymentEmail(orderId, pedido.email);
       }
       return jsonResponse(
         {
@@ -236,6 +301,10 @@ Deno.serve(async (req: Request) => {
       .update({
         estado: "pagado",
         izi_transaction_id: transactionUuid,
+        pago_metodo: pagoMetodo,
+        pago_estado_detalle: pagoEstadoDetalle,
+        pago_autorizacion: pagoAutorizacion,
+        pago_autorizado_at: new Date().toISOString(),
       })
       .eq("id", pedido.id)
       .eq("estado", "pendiente")
@@ -256,9 +325,12 @@ Deno.serve(async (req: Request) => {
       console.error("[verify-izipay-payment] Error descontando stock:", stockErr.message);
     }
 
-    // Disparo server-side a Meta Conversions API (CAPI) en segundo plano sin añadir latencia al pago
+    // Disparo server-side a Meta Conversions API (CAPI) y correo de Pago Autorizado sin añadir latencia
     if (!alreadyPaid || !pedido.meta_capi_sent_at) {
       dispatchMetaCapi(pedido.id);
+    }
+    if (!alreadyPaid || !pedido.correo_pago_enviado_at) {
+      dispatchPaymentEmail(orderId, pedido.email);
     }
 
     return jsonResponse(

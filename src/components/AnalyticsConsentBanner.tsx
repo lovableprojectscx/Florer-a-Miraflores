@@ -9,6 +9,7 @@ import {
   trackGa4PageView,
   type AnalyticsConsentState,
 } from "@/lib/ga4";
+import { captureOrderAttribution } from "@/lib/attribution";
 import {
   captureFbclidFromUrl,
   initMetaPixel,
@@ -40,7 +41,9 @@ export function AnalyticsConsentBanner() {
 
   // Registrar 1 vista sanitizada por cambio de ruta salvo rechazo explícito
   useEffect(() => {
-    if (!hydrated || consent === "denied") return;
+    if (!hydrated) return;
+    captureOrderAttribution(searchStr);
+    if (consent === "denied") return;
     captureFbclidFromUrl(searchStr);
     trackGa4PageView(pathname, searchStr);
     trackMetaPageView(pathname, searchStr);

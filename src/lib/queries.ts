@@ -892,6 +892,10 @@ export interface CrearPedidoInput {
   fbp?: string | null;
   fbc?: string | null;
   client_user_agent?: string | null;
+  canal_origen?: string | null;
+  utm_source?: string | null;
+  utm_medium?: string | null;
+  utm_campaign?: string | null;
 }
 
 /**
@@ -964,7 +968,7 @@ export async function crearPedido(input: CrearPedidoInput): Promise<string> {
     // Generar número de pedido aleatorio FM-XXXXXX
     const numero = `FM-${Math.floor(100000 + Math.random() * 900000)}`;
 
-    const { error } = await supabase.from("pedidos").insert({
+    const basePayload = {
       numero,
       nombre_cliente: input.nombre_cliente,
       nombre_destinatario: input.nombre_destinatario?.trim() || null,
@@ -990,7 +994,25 @@ export async function crearPedido(input: CrearPedidoInput): Promise<string> {
       fbp: input.fbp ?? null,
       fbc: input.fbc ?? null,
       client_user_agent: input.client_user_agent ?? null,
+    };
+
+    const attributionPayload = {
+      canal_origen: input.canal_origen ?? null,
+      utm_source: input.utm_source ?? null,
+      utm_medium: input.utm_medium ?? null,
+      utm_campaign: input.utm_campaign ?? null,
+    };
+
+    let { error } = await supabase.from("pedidos").insert({
+      ...basePayload,
+      ...attributionPayload,
     });
+
+    // Compatibilidad segura si la migración 029 aún no fue aplicada en BD
+    if (error && (error.code === "PGRST204" || error.code === "42703")) {
+      const retry = await supabase.from("pedidos").insert(basePayload);
+      error = retry.error;
+    }
 
     if (!error) {
       return numero;
