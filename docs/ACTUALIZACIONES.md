@@ -4,6 +4,16 @@ Historial cronológico de mejoras, correcciones y despliegues en producción (`h
 
 ---
 
+## 2026-12-24 — Confirmación de Pago Autorizado, Medio de Pago y Canal de Origen (`e39682b`, `2307600`)
+
+- **Migración SQL (`docs/sql/029-pedidos-pago-y-origen.sql`):** nuevas columnas en `pedidos` (`pago_metodo`, `pago_estado_detalle`, `pago_autorizacion`, `pago_autorizado_at`, `correo_pago_enviado_at`, `canal_origen`, `utm_source`, `utm_medium`, `utm_campaign`) y protección anti-tampering en el trigger `pedidos_integridad_y_precios()` contra escritura por `anon`.
+- **Extracción Izipay + Correo de Pago Autorizado:** `verify-izipay-payment` v24 e `izipay-webhook` v24 extraen marca de tarjeta, últimos 4 dígitos, estado `AUTHORISED` y código de autorización bancaria, y disparan en segundo plano (`EdgeRuntime.waitUntil`, timeout 15s) `send-order-email` v15 (`mode: "pago_autorizado"`, idempotente con `correo_pago_enviado_at` y envíos SMTP aislados para admin y cliente).
+- **Atribución First-Touch (`src/lib/attribution.ts`):** captura automática de UTMs, `fbclid`, `gclid` y `document.referrer` traducida a `canal_origen` legible (`Meta Ads · Instagram`, `Google Ads`, `Web directa`, etc.).
+- **Panel `/admin/pedidos` y CSV:** nuevo bloque **«Pago y Origen»**, manejo correcto de pedidos `cancelado` y 5 nuevas columnas en exportación CSV.
+- **Documentación e Informe:** [SDD-CONFIRMACION-PAGO-Y-ORIGEN.md](./arquitectura/SDD-CONFIRMACION-PAGO-Y-ORIGEN.md) e [INFORME-ANTES-Y-DESPUES-2026-12-24.md](./INFORME-ANTES-Y-DESPUES-2026-12-24.md).
+
+---
+
 ## 2026-12-22 — Auditoría UX, SKUs Masivos, Caché en Vivo y Deep-Link Admin (`adeb231`, `f6f8c3b`)
 
 - **Barra fija de compra (`ProductDetailView`):** muestra siempre el precio vigente (`precio_oferta` o variante seleccionada) con precio regular tachado, nombre de variante y estado **Agotado** cuando el stock es `0`, más `pb-20 lg:pb-0` para no cubrir el footer.
