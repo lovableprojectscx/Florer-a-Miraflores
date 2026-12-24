@@ -135,7 +135,8 @@ Deno.serve(async (req: Request) => {
       : paidTx?.paymentMethodType
         ? `Izipay · ${paidTx.paymentMethodType}`
         : "Izipay · Tarjeta";
-    const pagoEstadoDetalle = (paidTx?.detailedStatus ?? orderStatus ?? "PAID").trim();
+    const pagoEstadoDetalle =
+      paidTx?.detailedStatus?.trim() || orderStatus.trim() || "PAID";
     const pagoAutorizacion =
       cardDetails?.authorizationResponse?.authorizationNumber?.trim() ||
       cardDetails?.legacyTransId?.trim() ||
@@ -215,7 +216,7 @@ Deno.serve(async (req: Request) => {
           email: pedidoEmail.trim(),
           mode: "pago_autorizado",
         }),
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(15000),
       }).catch((err) => {
         console.warn("[izipay-webhook] Error invocando send-order-email (pago):", err);
       });

@@ -355,6 +355,8 @@ function DetalleModal({ pedido, onClose, onUpdate }: DetalleModalProps) {
                     <span className="text-emerald-700">
                       Autorizado ({pedido.pago_estado_detalle || "PAID"})
                     </span>
+                  ) : pedido.estado === "cancelado" ? (
+                    <span className="text-red-700">Cancelado</span>
                   ) : (
                     <span className="text-amber-700">Pendiente de confirmación</span>
                   )}
@@ -383,7 +385,7 @@ function DetalleModal({ pedido, onClose, onUpdate }: DetalleModalProps) {
                 </p>
                 <p className="text-sm text-[#2C2420] mt-0.5">
                   {pedido.canal_origen || "Web directa"}
-                  {(pedido.utm_source || pedido.utm_campaign) && (
+                  {(pedido.utm_source || pedido.utm_medium || pedido.utm_campaign) && (
                     <span className="ml-2 font-mono text-[11px] text-[#8A7A6E]">
                       (
                       {[pedido.utm_source, pedido.utm_medium, pedido.utm_campaign]

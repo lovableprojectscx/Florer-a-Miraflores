@@ -286,17 +286,33 @@ function formatWhatsappDigits(raw: string | null | undefined, fallback = "519909
   return digits;
 }
 
-function buildClientEmail(pedido: PedidoRow, distritoNombre: string, whatsappPedidosDigits: string) {
+function buildClientEmail(
+  pedido: PedidoRow,
+  distritoNombre: string,
+  whatsappPedidosDigits: string,
+  mode: "registro" | "pago_autorizado" = "registro",
+) {
   const items = Array.isArray(pedido.productos) ? pedido.productos : [];
   const horario = FRANJA_LABEL[pedido.hora_entrega ?? ""] ?? pedido.hora_entrega ?? "";
   const waUrl = `https://wa.me/${whatsappPedidosDigits}?text=${encodeURIComponent(
     `Hola Florería Miraflores, mi pedido es ${pedido.numero}`,
   )}`;
+  const isPaid = mode === "pago_autorizado";
+  const metodoPagoLabel = pedido.pago_metodo?.trim() || "Izipay (Tarjeta)";
+  const autorizacionLabel = pedido.pago_autorizacion?.trim() || pedido.izi_transaction_id?.trim() || "";
 
   const text = [
-    `¡Gracias por tu pedido en Florería Miraflores, ${pedido.nombre_cliente ?? ""}!`,
+    isPaid
+      ? `¡Tu pago fue confirmado en Florería Miraflores, ${pedido.nombre_cliente ?? ""}!`
+      : `¡Gracias por tu pedido en Florería Miraflores, ${pedido.nombre_cliente ?? ""}!`,
     "",
     `Código de pedido: ${pedido.numero}`,
+    ...(isPaid
+      ? [
+          `Estado del pago: Autorizado (${metodoPagoLabel})`,
+          ...(autorizacionLabel ? [`Código de operación: ${autorizacionLabel}`] : []),
+        ]
+      : []),
     "",
     "Resumen:",
     renderItemText(items),
@@ -325,16 +341,28 @@ function buildClientEmail(pedido: PedidoRow, distritoNombre: string, whatsappPed
 <body style="margin:0;padding:24px;background-color:#FDFAF6;font-family:Arial,Helvetica,sans-serif;color:#2C2420;">
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;margin:0 auto;background:#FFFFFF;border:1px solid #E8DDD0;border-radius:8px;overflow:hidden;">
     <tr>
-      <td style="background:#F5EFE6;padding:24px;text-align:center;border-bottom:1px solid #E8DDD0;">
-        <p style="margin:0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#C4848A;">Florería Miraflores</p>
-        <h1 style="margin:8px 0 4px;font-size:24px;font-weight:600;color:#2C2420;">¡Recibimos tu pedido!</h1>
+      <td style="background:${isPaid ? "#ECFDF5" : "#F5EFE6"};padding:24px;text-align:center;border-bottom:1px solid ${isPaid ? "#A7F3D0" : "#E8DDD0"};">
+        <p style="margin:0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:${isPaid ? "#065F46" : "#C4848A"};">Florería Miraflores</p>
+        <h1 style="margin:8px 0 4px;font-size:24px;font-weight:600;color:#2C2420;">${isPaid ? "¡Tu pago fue confirmado!" : "¡Recibimos tu pedido!"}</h1>
         <p style="margin:0;font-size:14px;color:#5C4D42;">Código de pedido: <strong>${escapeHtml(pedido.numero)}</strong></p>
       </td>
     </tr>
     <tr>
       <td style="padding:24px;">
+        ${
+          isPaid
+            ? `<div style="margin:0 0 16px;padding:12px 14px;background:#ECFDF5;border:1px solid #A7F3D0;border-radius:6px;font-size:13px;line-height:1.6;color:#065F46;">
+          <strong>Estado del pago:</strong> Autorizado y confirmado<br/>
+          <strong>Medio de pago:</strong> ${escapeHtml(metodoPagoLabel)}${
+            autorizacionLabel
+              ? `<br/><strong>Código de operación:</strong> <span style="font-family:monospace;">${escapeHtml(autorizacionLabel)}</span>`
+              : ""
+          }
+        </div>`
+            : ""
+        }
         <p style="margin:0 0 16px;font-size:14px;line-height:1.6;">
-          Hola <strong>${escapeHtml(pedido.nombre_cliente)}</strong>, gracias por elegirnos. Aquí tienes el resumen de tu pedido:
+          Hola <strong>${escapeHtml(pedido.nombre_cliente)}</strong>, ${isPaid ? "tu pago se procesó con éxito y ya estamos preparando tu pedido:" : "gracias por elegirnos. Aquí tienes el resumen de tu pedido:"}
         </p>
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-bottom:16px;">
           ${renderItemRows(items)}
@@ -514,7 +542,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const adminEmail = buildAdminEmail(pedido, distritoNombre, mode);
-    const clientEmail = buildClientEmail(pedido, distritoNombre, whatsappPedidosDigits);
+    const clientEmail = buildClientEmail(pedido, distritoNombre, whatsappPedidosDigits, mode);
     const clientSubject =
       mode === "pago_autorizado"
         ? `✅ Pago confirmado ${pedido.numero} — Florería Miraflores`
@@ -529,7 +557,17 @@ Deno.serve(async (req: Request) => {
         text: adminEmail.text,
         html: adminEmail.html,
       });
+    } catch (mailError) {
+      // Revertir marca atómica solo si falló el correo principal al admin
+      await supabase.from("pedidos").update({ [claimCol]: null }).eq("id", pedido.id);
+      console.error(
+        "[send-order-email] Error enviando SMTP al admin:",
+        mailError instanceof Error ? mailError.message : String(mailError),
+      );
+      return jsonResponse({ error: "No se pudo enviar el correo." }, 502, cors);
+    }
 
+    try {
       await transporter.sendMail({
         from: smtpFrom,
         to: pedidoEmail,
@@ -538,14 +576,12 @@ Deno.serve(async (req: Request) => {
         text: clientEmail.text,
         html: clientEmail.html,
       });
-    } catch (mailError) {
-      // Revertir marca atómica si falló el SMTP para permitir reintento posterior
-      await supabase.from("pedidos").update({ [claimCol]: null }).eq("id", pedido.id);
-      console.error(
-        "[send-order-email] Error enviando SMTP:",
-        mailError instanceof Error ? mailError.message : String(mailError),
+    } catch (clientMailErr) {
+      // No revertir la marca para evitar duplicar el correo al admin en reintentos
+      console.warn(
+        "[send-order-email] Correo al admin enviado, pero falló envío al cliente:",
+        clientMailErr instanceof Error ? clientMailErr.message : String(clientMailErr),
       );
-      return jsonResponse({ error: "No se pudo enviar el correo." }, 502, cors);
     }
 
     return jsonResponse({ ok: true, sent: true }, 200, cors);
