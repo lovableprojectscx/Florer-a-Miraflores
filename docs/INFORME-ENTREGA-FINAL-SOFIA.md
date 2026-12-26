@@ -72,6 +72,17 @@ flowchart LR
 | `send-order-email` | **v15** | Envía correo transaccional en dos modos: registro inicial y **`✅ Pago autorizado`** (idempotente con `correo_pago_enviado_at`, SMTP aislado para admin y cliente, incluye tarjeta, autorización y vía de llegada) |
 | `meta-capi` | **v5** | Envía evento `Purchase` server-side a **Meta Conversions API** con hash SHA-256 de datos del cliente y deduplicación por `event_id = FM-XXXXXX` |
 
+### 2.5 Automatización CI/CD, Convertidor WebP, Migración SEO 301 y Scripts
+
+| Capacidad | Archivos / Herramientas | Qué hace en producción |
+|---|---|---|
+| **CI/CD con GitHub Actions** | `.github/workflows/verify.yml` (Node.js 22 en `ubuntu-latest`) | En cada `push` a `master`/`main`/`fase-**` y Pull Request ejecuta automáticamente `npm run verify`: **ESLint + TypeScript (`tsc --noEmit`) + Vitest (329 tests) + `vite build` + `postbuild.js`** |
+| **Convertidor WebP automático** | `src/lib/image-optimizer.ts`, `src/lib/image-utils.ts`, `src/components/ResponsiveImage.tsx` | Al subir fotos JPG/PNG desde `/admin`, las redimensiona y convierte automáticamente a **WebP** en el navegador (Canvas API) antes de subirlas a Supabase Storage, sirviendo variantes `480px`/`960px`/`1920px` vía **Bunny CDN** |
+| **Redirecciones SEO 301 (WordPress → Nueva Web)** | `src/lib/legacy-redirects.ts` + `src/server.ts` | Redirige permanentemente (`301`) URLs históricas de WordPress/WooCommerce (`/producto-categoria/*`, `/category/*`, `/tag/*`, `/wp-sitemap.xml`) a las rutas canónicas actuales para conservar el posicionamiento en Google sin errores 404 |
+| **Sitemap y Postbuild automático** | `src/lib/sitemap.ts`, `scripts/generate-sitemap.mjs`, `scripts/postbuild.js` | Genera y actualiza `/sitemap.xml` dinámicamente con productos, categorías, blog y recuerdos |
+| **Scripts de Optimización y Carga** | `scripts/generar-miniaturas.mjs`, `generar-miniaturas-recuerdos.mjs`, `saneamiento-storage-egress.mjs`, `verificar-imagenes.mjs`, `load-test.mjs` | Generación masiva de miniaturas WebP con **Sharp 0.34**, saneamiento de Storage para reducir egress, auditoría de imágenes rotas/pesadas y pruebas de carga |
+| **Worker Edge y Manejo de Errores** | `wrangler.jsonc` (`floreria-miraflores`, `nodejs_compat`), `src/lib/error-capture.ts`, `src/lib/error-page.ts` | Ejecución SSR en Cloudflare Workers con captura controlada de errores y páginas de error seguras sin filtrar trazas |
+
 ---
 
 ## 3. Alcance Completo de Funcionalidades Entregadas
