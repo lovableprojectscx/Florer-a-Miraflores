@@ -4,6 +4,15 @@ Historial cronológico de mejoras, correcciones y despliegues en producción (`h
 
 ---
 
+## 2026-12-28 — Descripción SEO Editable por Categoría y Subcategoría (`RF-125`, Migración `030`)
+
+- **Migración SQL (`docs/sql/030-categorias-descripcion.sql`):** nueva columna opcional `descripcion text` en `public.categorias` (retrocompatible, `NULL` por defecto, RLS intacta).
+- **Panel Admin (`/admin/categorias`):** campo **«Descripción SEO (opcional)»** (hasta 1200 caracteres) al crear/editar categorías y subcategorías, columna `Descripción` en exportación CSV y purga automática de caché al guardar.
+- **Tienda pública (`/categoria/$slug` y `/categoria/$slug/$sub`):** bloque editorial superior (`CategoryDescription`) debajo del `H1` y antes de los productos con recorte inteligente **«Ver más / Ver menos»** en textos largos (mantiene 100% del contenido en el DOM SSR para Google sin empujar los productos en móvil), `<meta name="description">`, `og:description` y Schema.org `CollectionPage` automáticos.
+- **Documentación y pruebas:** [SDD-DESCRIPCION-CATEGORIAS-SEO.md](./arquitectura/SDD-DESCRIPCION-CATEGORIAS-SEO.md), `BASE-DE-DATOS.md`, `REQUISITOS-FUNCIONALES.md` y 7 nuevos tests en `tests/unit/category-description.test.tsx` (336/336 Vitest en verde).
+
+---
+
 ## 2026-12-24 — Confirmación de Pago Autorizado, Medio de Pago y Canal de Origen (`e39682b`, `2307600`)
 
 - **Migración SQL (`docs/sql/029-pedidos-pago-y-origen.sql`):** nuevas columnas en `pedidos` (`pago_metodo`, `pago_estado_detalle`, `pago_autorizacion`, `pago_autorizado_at`, `correo_pago_enviado_at`, `canal_origen`, `utm_source`, `utm_medium`, `utm_campaign`) y protección anti-tampering en el trigger `pedidos_integridad_y_precios()` contra escritura por `anon`.

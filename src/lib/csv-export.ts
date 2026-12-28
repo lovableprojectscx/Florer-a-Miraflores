@@ -333,6 +333,7 @@ export const CATEGORIAS_CSV_HEADERS = [
   "Mostrar en menú",
   "Activo",
   "Orden",
+  "Descripción",
 ] as const;
 
 export function mapCategoriasToCsvRows(categorias: readonly CategoriaRow[]): string[][] {
@@ -345,6 +346,7 @@ export function mapCategoriasToCsvRows(categorias: readonly CategoriaRow[]): str
     c.mostrar_en_menu !== false ? "Sí" : "No",
     c.activo ? "Sí" : "No",
     String(c.orden ?? 0),
+    c.descripcion ?? "",
   ]);
 }
 

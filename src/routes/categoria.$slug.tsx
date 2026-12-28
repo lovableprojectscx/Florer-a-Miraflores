@@ -12,6 +12,7 @@ import { Footer } from "@/components/Footer";
 import { WhatsappFab } from "@/components/WhatsappFab";
 import { ProductGrid } from "@/components/ProductGrid";
 import { ProductFiltersBar, useProductFilters } from "@/components/ProductFilters";
+import { CategoryDescription } from "@/components/CategoryDescription";
 import {
   clearQueryCache,
   getCategoriaPorSlug,
@@ -19,7 +20,7 @@ import {
   getConfig,
   getProductosPorCategorias,
 } from "@/lib/queries";
-import { normalizarSlugCategoria } from "@/lib/categorias-utils";
+import { buildCategoriaMetaDescription, normalizarSlugCategoria } from "@/lib/categorias-utils";
 import { safeJsonLd } from "@/lib/utils";
 import { imagenUrl, onImageThumbError } from "@/lib/image-utils";
 import { buildWhatsappContactoUrl } from "@/lib/whatsapp-pedido";
@@ -69,7 +70,10 @@ export const Route = createFileRoute("/categoria/$slug")({
       loaderData.cat.slug === "defuncion" && loaderData.productos.length === 0;
 
     const title = `${loaderData.cat.nombre} | Florería Miraflores`;
-    const description = `Explora ${loaderData.cat.nombre} en Florería Miraflores. Delivery en Lima.`;
+    const description = buildCategoriaMetaDescription(
+      loaderData.cat.nombre,
+      loaderData.cat.descripcion,
+    );
 
     return {
       meta: [
@@ -126,11 +130,23 @@ function CategoriaPage() {
     ],
   };
 
+  const collectionSchema = {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: cat.nombre,
+    url: `https://floreriamiraflores.com/categoria/${cat.slug}`,
+    description: buildCategoriaMetaDescription(cat.nombre, cat.descripcion),
+  };
+
   return (
     <div className="min-h-screen bg-[#FDFAF6]">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbSchema) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(collectionSchema) }}
       />
       {config && <AnnouncementBar config={config} />}
       <Header categorias={categorias} config={config} />
@@ -164,6 +180,8 @@ function CategoriaPage() {
               rango={rango}
               onRangoChange={setRango}
             />
+
+            <CategoryDescription descripcion={cat.descripcion} className="-mt-2" />
 
             {hijasVisibles.length > 0 && (
               <div className="flex flex-wrap items-center gap-2 mb-6 -mt-2">
@@ -239,6 +257,7 @@ function CategoriaPage() {
             <h1 className="font-display text-2xl sm:text-[26px] md:text-[32px] lg:text-[34px] text-[#2C2420] leading-tight mb-6">
               {cat.nombre}
             </h1>
+            <CategoryDescription descripcion={cat.descripcion} />
             {hijasVisibles.length > 0 ? (
               <section className="mb-12">
                 <h2 className="font-display text-xl sm:text-2xl text-[#2C2420] mb-5">

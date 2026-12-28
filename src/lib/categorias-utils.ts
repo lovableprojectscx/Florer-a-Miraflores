@@ -335,3 +335,31 @@ export function resolverRedireccionSubcategoria(
 
   return null;
 }
+
+/**
+ * Construye una meta description SEO limpia (≤ maxLength caracteres) a partir de la
+ * descripción editorial de una categoría o subcategoría, con fallback seguro si está vacía.
+ */
+export function buildCategoriaMetaDescription(
+  nombre: string,
+  descripcion?: string | null,
+  padreNombre?: string | null,
+  maxLength = 160,
+): string {
+  const clean = (descripcion ?? "").replace(/\s+/g, " ").trim();
+  if (!clean) {
+    if (padreNombre?.trim()) {
+      return `${nombre} en Florería Miraflores. Delivery en Lima.`;
+    }
+    return `Explora ${nombre} en Florería Miraflores. Delivery en Lima.`;
+  }
+
+  if (clean.length <= maxLength) {
+    return clean;
+  }
+
+  const sliced = clean.slice(0, Math.max(1, maxLength - 1));
+  const lastSpace = sliced.lastIndexOf(" ");
+  const truncated = lastSpace > maxLength * 0.6 ? sliced.slice(0, lastSpace) : sliced;
+  return `${truncated.replace(/[,.;:\-\s]+$/, "")}…`;
+}

@@ -48,6 +48,7 @@ const BUCKET = "categorias";
 interface FormState {
   nombre: string;
   slug: string;
+  descripcion: string;
   imagen_url: string;
   parent_id: string;
   activo: boolean;
@@ -57,6 +58,7 @@ interface FormState {
 const EMPTY_FORM: FormState = {
   nombre: "",
   slug: "",
+  descripcion: "",
   imagen_url: "",
   parent_id: "",
   activo: true,
@@ -68,6 +70,13 @@ function isMissingMenuColumnError(err: unknown): boolean {
   const e = err as { code?: string; message?: string };
   const msg = (e.message ?? "").toLowerCase();
   return e.code === "42703" || msg.includes("mostrar_en_menu");
+}
+
+function isMissingDescripcionColumnError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const e = err as { code?: string; message?: string };
+  const msg = (e.message ?? "").toLowerCase();
+  return e.code === "42703" || e.code === "PGRST204" || msg.includes("descripcion");
 }
 
 // --- Helpers ---
@@ -257,6 +266,34 @@ function CategoriaForm({ initial, parents, saving, onClose, onSave, titulo }: Ca
               className="w-full h-10 px-3 bg-[#FDFAF6] border border-[#E8DDD0] font-body text-sm text-[#2C2420] outline-none focus:border-[#C4956A] transition-colors"
             />
             {errors.slug && <p className="mt-1 font-body text-xs text-red-500">{errors.slug}</p>}
+          </div>
+
+          {/* Descripción SEO (opcional) */}
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label
+                htmlFor="descripcion"
+                className="block font-body text-xs tracking-widest uppercase text-[#8A7A6E]"
+              >
+                Descripción SEO (opcional)
+              </label>
+              <span className="font-body text-[10px] text-[#8A7A6E]">
+                {form.descripcion.length} / 1200
+              </span>
+            </div>
+            <textarea
+              id="descripcion"
+              rows={3}
+              maxLength={1200}
+              value={form.descripcion}
+              onChange={(e) => setField("descripcion", e.target.value)}
+              placeholder="Ej: Coronas fúnebres elegantes con flores frescas del día. Entrega rápida en velatorios de Miraflores, Surco, San Borja y todo Lima."
+              className="w-full px-3 py-2 bg-[#FDFAF6] border border-[#E8DDD0] font-body text-sm text-[#2C2420] outline-none focus:border-[#C4956A] transition-colors resize-y"
+            />
+            <p className="mt-1 font-body text-[10px] text-[#8A7A6E] leading-relaxed">
+              Aparece en la parte superior de la categoría/subcategoría y alimenta la meta
+              descripción de Google. Si supera 2 líneas en celular, se muestra con «Ver más».
+            </p>
           </div>
 
           {/* Relación Padre (Ubicación en menú) */}
@@ -556,25 +593,35 @@ function CategoriasPage() {
         activo: form.activo,
         orden: maxOrden + 1,
       };
+      const descripcionVal = form.descripcion.trim() || null;
 
       let { error } = await supabase.from("categorias").insert({
         ...payloadBase,
+        descripcion: descripcionVal,
         mostrar_en_menu: form.mostrar_en_menu,
       });
 
       let pendingSql017 = false;
-      if (error && isMissingMenuColumnError(error)) {
-        pendingSql017 = true;
-        ({ error } = await supabase.from("categorias").insert(payloadBase));
+      let pendingSql030 = false;
+      if (error && (isMissingMenuColumnError(error) || isMissingDescripcionColumnError(error))) {
+        pendingSql017 = isMissingMenuColumnError(error);
+        pendingSql030 = isMissingDescripcionColumnError(error);
+        ({ error } = await supabase.from("categorias").insert({
+          ...payloadBase,
+          ...(pendingSql030 ? {} : { descripcion: descripcionVal }),
+          ...(pendingSql017 ? {} : { mostrar_en_menu: form.mostrar_en_menu }),
+        }));
       }
 
       if (error) throw error;
       invalidateCategoryCache(form.slug);
       setShowCreate(false);
       toast.success(
-        pendingSql017
-          ? "Categoría creada (ejecuta la migración SQL 017 para activar el switch de barra PC)."
-          : "Categoría creada correctamente.",
+        pendingSql030
+          ? "Categoría creada (ejecuta la migración SQL 030 para activar la descripción SEO)."
+          : pendingSql017
+            ? "Categoría creada (ejecuta la migración SQL 017 para activar el switch de barra PC)."
+            : "Categoría creada correctamente.",
       );
       await cargarDatos();
     } catch (err) {
@@ -615,19 +662,30 @@ function CategoriasPage() {
         parent_id: form.parent_id || null,
         activo: form.activo,
       };
+      const descripcionVal = form.descripcion.trim() || null;
 
       let { error } = await supabase
         .from("categorias")
         .update({
           ...payloadBase,
+          descripcion: descripcionVal,
           mostrar_en_menu: form.mostrar_en_menu,
         })
         .eq("id", editando.id);
 
       let pendingSql017 = false;
-      if (error && isMissingMenuColumnError(error)) {
-        pendingSql017 = true;
-        ({ error } = await supabase.from("categorias").update(payloadBase).eq("id", editando.id));
+      let pendingSql030 = false;
+      if (error && (isMissingMenuColumnError(error) || isMissingDescripcionColumnError(error))) {
+        pendingSql017 = isMissingMenuColumnError(error);
+        pendingSql030 = isMissingDescripcionColumnError(error);
+        ({ error } = await supabase
+          .from("categorias")
+          .update({
+            ...payloadBase,
+            ...(pendingSql030 ? {} : { descripcion: descripcionVal }),
+            ...(pendingSql017 ? {} : { mostrar_en_menu: form.mostrar_en_menu }),
+          })
+          .eq("id", editando.id));
       }
 
       if (error) throw error;
@@ -637,9 +695,11 @@ function CategoriasPage() {
       }
       setEditando(null);
       toast.success(
-        pendingSql017
-          ? "Categoría actualizada (ejecuta la migración SQL 017 para activar el switch de barra PC)."
-          : "Categoría actualizada correctamente.",
+        pendingSql030
+          ? "Categoría actualizada (ejecuta la migración SQL 030 para activar la descripción SEO)."
+          : pendingSql017
+            ? "Categoría actualizada (ejecuta la migración SQL 017 para activar el switch de barra PC)."
+            : "Categoría actualizada correctamente.",
       );
       await cargarDatos();
     } catch (err) {
@@ -1384,6 +1444,7 @@ function CategoriasPage() {
           initial={{
             nombre: editando.nombre,
             slug: editando.slug,
+            descripcion: editando.descripcion ?? "",
             imagen_url: editando.imagen_url ?? "",
             parent_id: editando.parent_id ?? "",
             activo: editando.activo,

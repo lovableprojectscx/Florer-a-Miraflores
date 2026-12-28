@@ -5,6 +5,7 @@ import { Footer } from "@/components/Footer";
 import { WhatsappFab } from "@/components/WhatsappFab";
 import { ProductGrid } from "@/components/ProductGrid";
 import { ProductFiltersBar, useProductFilters } from "@/components/ProductFilters";
+import { CategoryDescription } from "@/components/CategoryDescription";
 import {
   getCategoriaPorSlug,
   getCategorias,
@@ -12,7 +13,10 @@ import {
   getProductosPorCategoria,
   getTodasCategoriasActivas,
 } from "@/lib/queries";
-import { resolverRedireccionSubcategoria } from "@/lib/categorias-utils";
+import {
+  buildCategoriaMetaDescription,
+  resolverRedireccionSubcategoria,
+} from "@/lib/categorias-utils";
 import { safeJsonLd } from "@/lib/utils";
 import { buildWhatsappContactoUrl } from "@/lib/whatsapp-pedido";
 import type { CategoriaRow } from "@/types/database";
@@ -48,7 +52,11 @@ export const Route = createFileRoute("/categoria/$slug/$sub")({
     if (!loaderData) return { meta: [] };
     const isEmpty = loaderData.productos.length === 0;
     const title = `${loaderData.subcat.nombre} — ${loaderData.cat.nombre} | Florería Miraflores`;
-    const description = `${loaderData.subcat.nombre} en Florería Miraflores. Delivery en Lima.`;
+    const description = buildCategoriaMetaDescription(
+      loaderData.subcat.nombre,
+      loaderData.subcat.descripcion,
+      loaderData.cat.nombre,
+    );
     return {
       meta: [
         { title },
@@ -108,11 +116,23 @@ function SubPage() {
     ],
   };
 
+  const collectionSchema = {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: `${subcat.nombre} — ${cat.nombre}`,
+    url: `https://floreriamiraflores.com/categoria/${cat.slug}/${subcat.slug}`,
+    description: buildCategoriaMetaDescription(subcat.nombre, subcat.descripcion, cat.nombre),
+  };
+
   return (
     <div className="min-h-screen bg-[#FDFAF6]">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbSchema) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(collectionSchema) }}
       />
       <AnnouncementBar config={config} />
       <Header categorias={categorias} config={config} />
@@ -156,6 +176,7 @@ function SubPage() {
               rango={rango}
               onRangoChange={setRango}
             />
+            <CategoryDescription descripcion={subcat.descripcion} className="-mt-2" />
             {filtrados.length > 0 ? (
               <ProductGrid products={filtrados} tamanoLote={24} />
             ) : (
@@ -166,9 +187,10 @@ function SubPage() {
           </>
         ) : (
           <div>
-            <h1 className="font-display text-2xl sm:text-[26px] md:text-[32px] lg:text-[34px] text-[#2C2420] leading-tight mb-6">
+            <h1 className="font-display text-2xl sm:text-[26px] md:text-[32px] lg:text-[34px] text-[#2C2420] leading-tight mb-4">
               {subcat.nombre}
             </h1>
+            <CategoryDescription descripcion={subcat.descripcion} />
             <section className="border border-[#E8DDD0] p-8 md:p-16 bg-[#F5EFE6]/40 text-center">
               <p className="font-italic-serif text-rose-accent mb-2">— próximamente</p>
               <p className="font-body font-light text-[#2C2420]/75 max-w-md mx-auto">

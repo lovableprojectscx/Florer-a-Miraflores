@@ -94,6 +94,7 @@ export interface CategoriaRow {
   id: string;
   nombre: string;
   slug: string;
+  descripcion?: string | null;
   imagen_url: string | null;
   parent_id: string | null;
   orden: number;
