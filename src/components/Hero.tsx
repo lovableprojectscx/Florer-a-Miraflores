@@ -83,13 +83,21 @@ export function Hero({ banners }: Props) {
     setTouchEnd(null);
   };
 
-  // Proporción exacta de banner 2560x960 px (ratio 8:3)
-  // en todos los dispositivos para que el banner se vea 100% completo sin recortes verticales ni horizontales.
+  const activeBanner = displayBanners[activeIndex] ?? displayBanners[0];
+  const activeHasMobileImg = Boolean(activeBanner?.imagen_mobile_url);
+  const containerAspectClasses = activeHasMobileImg
+    ? "aspect-[4/5] md:aspect-[2560/960]"
+    : "aspect-[2560/960]";
+
+  // El contenedor adopta el aspect-ratio del banner actualmente activo y el track usa
+  // `absolute inset-0` para que un banner vertical (4:5 móvil) nunca estire con hueco blanco
+  // a los banners que solo tienen versión desktop (8:3).
   return (
     <section className="w-full bg-white">
       {/* Contenedor del banner */}
       <div
-        className="w-full relative group overflow-hidden bg-background"
+        data-testid="hero-viewport"
+        className={`w-full relative group overflow-hidden bg-background ${containerAspectClasses}`}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
         onTouchStart={handleTouchStart}
@@ -98,7 +106,8 @@ export function Hero({ banners }: Props) {
       >
         {/* Slider track */}
         <div
-          className="flex items-start transition-transform duration-700 ease-in-out w-full"
+          data-testid="hero-track"
+          className="absolute inset-0 flex items-start transition-transform duration-700 ease-in-out w-full"
           style={{ transform: `translateX(-${activeIndex * 100}%)` }}
         >
           {displayBanners.map((ban, banIdx) => {
